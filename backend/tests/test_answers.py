@@ -100,3 +100,19 @@ def test_retirement_plan_joins_the_goals(client):
     assert ret["name"] == "Retire at 55" and ret["target"] > 0 and ret["status"] in ("on_track", "at_risk", "off_track", "achieved")
     if ret["status"] not in ("on_track", "achieved"):
         assert ret["extra"] > 0 and ret["extra"] % 100 == 0
+
+
+def test_broker_deposit_is_capital_in_and_leaves_returns_alone(client):
+    """Activity › Cash / + › Cash in / out: money moved to the broker is a manual Capital In entry; returns come from
+    the trades, so the overview's totals and yearly return do not move."""
+    h = auth(USER, "user")
+    client.post("/api/transactions", headers=h, json={"type": "BUY", "date": "2024-01-10", "quantity": 10, "amount": 15000,
+                                                      "instrument": {"asset_class": "equity", "name": "Sample Ltd", "market": "India"}})
+    before = client.get("/api/overview", headers=h).json["totals"]
+    r = client.post("/api/cash", headers=h, json={"account": "capital", "date": "2024-01-09", "direction": "in", "amount": 20000,
+                                                  "category": "Equity/Commodity", "kind": "Deposit", "notes": "Broker funds added"})
+    assert r.status_code == 201 and r.json["transaction_id"] is None
+    rows = client.get("/api/cash?account=capital", headers=h).json
+    assert any(c["category"] == "Equity/Commodity" and c["direction"] == "in" and c["amount"] == 20000 for c in rows)
+    after = client.get("/api/overview", headers=h).json["totals"]
+    assert (after["value"], after["put_in"], after["xirr"]) == (before["value"], before["put_in"], before["xirr"])

@@ -43,13 +43,15 @@ export class TxnDialogService {
   readonly fdMature = signal<FdMatureState | null>(null);
   readonly whatIf = signal<WhatIfState | null>(null);
   /** The redesign's "what would you like to add?" sheet. */
-  readonly picker = signal<false | 'pick' | 'wallet'>(false);
+  readonly picker = signal<false | 'pick' | 'wallet' | 'cash'>(false);
   add(kind?: AddKind, extra: Partial<TxnDialogState> = {}) { this.picker.set(false); this.state.set({ mode: 'add', kind, ...extra }); }
   /** Opens the Add sheet (pick what to add first). */
   openPicker() { this.picker.set('pick'); }
   readonly wallet = signal<WalletPrefill | null>(null);
   /** Opens the Add sheet on the P2P wallet form (money added from the bank, or withdrawn to it). */
   openWallet(prefill: WalletPrefill | null = null) { this.wallet.set(prefill); this.picker.set('wallet'); }
+  /** Opens the Add sheet on the Cash in / out form (bank ↔ broker and other capital moves). */
+  openCash() { this.wallet.set(null); this.picker.set('cash'); }
   closePicker() { this.picker.set(false); this.wallet.set(null); }
   edit(txn: Transaction) { this.state.set({ mode: 'edit', txn }); }
   close() { this.state.set(null); }

@@ -36,6 +36,27 @@ interface Tile { label: string; icon: string; color: string; kind: AddKind; mark
         @if (balance() !== null) { <p class="v-mut hint">Wallet now: {{ money(balance()) }}</p> }
         <div class="row2"><button class="v-btn" (click)="mode.set('pick')">Back</button>
           <button class="v-btn primary" (click)="saveWallet()" [disabled]="saving() || !validAmount() || !date">{{ dir() === 'in' ? 'Add money' : 'Withdraw' }}</button></div>
+      } @else if (mode() === 'cash') {
+        <h2 id="add-title">Cash in / out</h2>
+        <p class="v-mut sub">Money moved between your bank and your investments, e.g. adding funds to your broker or withdrawing to the bank.
+          Recorded as Capital {{ dir() === 'in' ? 'In' : 'Out' }}.</p>
+        <div class="v-seg soft" style="margin-bottom:12px">
+          <button [class.on]="dir() === 'in'" (click)="dir.set('in')">Money in</button>
+          <button [class.on]="dir() === 'out'" (click)="dir.set('out')">Money out</button>
+        </div>
+        <label class="fld"><span>Amount (₹)</span><input class="v-input" type="number" min="1" step="100" [(ngModel)]="amount" name="amount" /></label>
+        <label class="fld"><span>Date</span><input class="v-input" type="date" [(ngModel)]="date" name="date" /></label>
+        <label class="fld"><span>For</span>
+          <select class="v-input" [(ngModel)]="category" name="category">@for (c of cashFor; track c.value) { <option [value]="c.value">{{ c.label }}</option> }</select></label>
+        @if (dir() === 'out') {
+          <label class="fld"><span>Kind</span>
+            <select class="v-input" [(ngModel)]="outKind" name="kind"><option value="Withdrawal">Withdrawal</option><option value="Profit Withdrawal">Profit withdrawal</option></select></label>
+        }
+        <label class="fld"><span>Notes (optional)</span><input class="v-input" [(ngModel)]="notes" name="notes" placeholder="e.g. Zerodha funds added" /></label>
+        <p class="v-mut hint">For US stocks use <button class="lnk" (click)="dialog.add('forex')">USD transfer</button>; for P2P use the
+          <button class="lnk" (click)="mode.set('wallet')">P2P wallet</button>. Mutual fund, FD and P2P transactions already record their own cash entries.</p>
+        <div class="row2"><button class="v-btn" (click)="mode.set('pick')">Back</button>
+          <button class="v-btn primary" (click)="saveCash()" [disabled]="saving() || !validAmount() || !date">Save</button></div>
       } @else {
       <h2 id="add-title">Add an entry</h2>
       <p class="v-mut sub">What would you like to add?</p>
@@ -45,6 +66,7 @@ interface Tile { label: string; icon: string; color: string; kind: AddKind; mark
         }
       </div>
       <div class="more">
+        <button class="v-btn sm" (click)="mode.set('cash')">Cash in / out</button>
         <button class="v-btn sm" (click)="mode.set('wallet')">P2P wallet top-up / withdrawal</button>
         @for (m of more; track m.label) { <button class="v-btn sm" (click)="dialog.add(m.kind)">{{ m.label }}</button> }
       </div>
@@ -72,6 +94,8 @@ interface Tile { label: string; icon: string; color: string; kind: AddKind; mark
     .fld { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
     .hint { font-size: 12.5px; margin: 0 0 10px; }
     .row2 { display: flex; gap: 8px; justify-content: flex-end; }
+    .lnk { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; font-weight: 700; }
+    .lnk:hover { text-decoration: underline; }
     .import .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; color: var(--text); }
     .import small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
   `],
@@ -95,7 +119,17 @@ export class AddSheetComponent {
   private store = inject(StoreService);
   private toast = inject(ToastService);
   money = money;
-  mode = signal<'pick' | 'wallet'>(this.dialog.picker() === 'wallet' ? 'wallet' : 'pick');
+  mode = signal<'pick' | 'wallet' | 'cash'>(this.dialog.picker() === 'wallet' ? 'wallet' : this.dialog.picker() === 'cash' ? 'cash' : 'pick');
+  /** Where cash in / out goes ("category" on the Cash flows page). P2P and US money have their own forms. */
+  cashFor = [
+    { value: 'Equity/Commodity', label: 'Broker: India stocks, ETFs, gold' },
+    { value: 'Mutual Funds', label: 'Mutual funds' },
+    { value: 'Fixed Deposits', label: 'Fixed deposits' },
+    { value: 'Other', label: 'Other' },
+  ];
+  category = 'Equity/Commodity';
+  outKind: 'Withdrawal' | 'Profit Withdrawal' = 'Withdrawal';
+  notes = '';
   dir = signal<'in' | 'out'>('in');
   amount: number | null = this.dialog.wallet()?.amount ?? null;
   date = new Date().toISOString().slice(0, 10);
@@ -120,6 +154,18 @@ export class AddSheetComponent {
       done?.();
     } catch (e) { this.toast.error(errorMessage(e)); } finally { this.saving.set(false); }
   }
+  async saveCash() {
+    this.saving.set(true);
+    try {
+      const out = this.dir() === 'out';
+      await firstValueFrom(this.api.addCash({ account: 'capital', date: this.date, direction: out ? 'out' : 'in', amount: +this.amount!,
+        category: this.category, kind: out ? this.outKind : 'Deposit', notes: this.notes.trim() || null }));
+      this.toast.ok(`Capital ${out ? 'out' : 'in'} of ${money(+this.amount!)} saved`);
+      await this.store.changed();
+      this.dialog.closePicker();
+    } catch (e) { this.toast.error(errorMessage(e)); } finally { this.saving.set(false); }
+  }
+
   more: { label: string; kind: AddKind }[] = [
     { label: 'Dividend', kind: 'dividend' }, { label: 'P2P repayment', kind: 'p2p_repayment' }, { label: 'Bonus / split', kind: 'corporate_action' },
   ];
