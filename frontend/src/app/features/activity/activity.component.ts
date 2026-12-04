@@ -6,14 +6,15 @@ import { firstValueFrom, map } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { errorMessage } from '../../core/http';
-import { fmtDate, inr, qty } from '../../core/format';
-import { AssetClass, CashRule, DataCheck, Trace, Transaction } from '../../core/models';
+import { fmtDate, inr, money, qty } from '../../core/format';
+import { AssetClass, CashMovement, CashRule, DataCheck, Trace, Transaction } from '../../core/models';
 import { StoreService } from '../../core/store.service';
 import { TxnDialogService } from '../../core/txn-dialog.service';
+import { ToastService } from '../../core/toast.service';
 import { IconComponent } from '../../shared/icon.component';
 import { HoldingSheetComponent } from '../../shared/v2/holding-sheet.component';
 
-type Tab = 'entries' | 'flow' | 'checks' | 'rules';
+type Tab = 'entries' | 'cash' | 'flow' | 'checks' | 'rules';
 const TYPE: Record<string, { label: string; icon: string; tone: string }> = {
   BUY: { label: 'Buy', icon: 'plus', tone: 'brand' }, SELL: { label: 'Sell', icon: 'arrowUpRight', tone: 'good' },
   DIVIDEND: { label: 'Dividend', icon: 'sparkles', tone: 'good' }, INTEREST: { label: 'Interest', icon: 'sparkles', tone: 'good' },
@@ -135,6 +136,39 @@ const ACCOUNT: Record<string, string> = { capital: 'Money invested', p2p_escrow:
       } @else { <div class="v-skel" style="height:240px"></div> }
     }
 
+    <!-- ══ CASH ══ -->
+    @case ('cash') {
+      <section class="v-card cashsum">
+        <div><small>Money in</small><b class="v-gain">{{ money(cashTotals().in) }}</b></div>
+        <div><small>Money out</small><b class="v-loss">{{ money(cashTotals().out) }}</b></div>
+        <div><small>Net put in</small><b>{{ money(cashTotals().in - cashTotals().out) }}</b></div>
+        @if (auth.canWrite()) { <button class="v-btn sm primary" (click)="dialog.openCash()"><app-icon name="plus" [size]="15" /> Cash in / out</button> }
+      </section>
+      <div class="v-filters">
+        @for (f of cashFilters; track f.key) { <button [class.on]="cashFilter() === f.key" (click)="cashFilter.set(f.key)">{{ f.label }}</button> }
+      </div>
+      <section class="v-card tight">
+        @for (c of cashRows(); track c.id; let i = $index) {
+          @if (i === 0 || month(c.date) !== month(cashRows()[i - 1].date)) { <div class="mhd">{{ monthLabel(c.date) }}</div> }
+          <div class="v-row cashrow">
+            <span class="v-tone" [class.good]="c.direction === 'in'" [class.warn]="c.direction === 'out'"><app-icon [name]="c.direction === 'in' ? 'arrowDownRight' : 'arrowUpRight'" [size]="16" /></span>
+            <div class="grow"><div class="t">{{ c.kind || (c.direction === 'in' ? 'Deposit' : 'Withdrawal') }}{{ c.category ? ' · ' + c.category : '' }}</div>
+              <div class="s">{{ dayLabel(c.date) }}{{ c.notes ? ' · ' + c.notes : '' }} · {{ c.transaction_id ? 'from an entry' : 'added by you' }}</div></div>
+            <div class="r"><b [class.v-gain]="c.direction === 'in'">{{ c.direction === 'in' ? '+' : '−' }}{{ money(c.amount) }}</b></div>
+            @if (auth.canWrite()) {
+              @if (!c.transaction_id) { <button class="del" (click)="removeCash(c)" [attr.aria-label]="'Delete cash entry of ' + money(c.amount)"><app-icon name="trash" [size]="15" /></button> }
+              @else { <span class="del ph" aria-hidden="true"></span> }
+            }
+          </div>
+        } @empty {
+          <div class="v-empty">{{ cashLoaded() ? 'No cash entries yet. Add money moved to your broker with "Cash in / out".' : 'Loading…' }}</div>
+        }
+      </section>
+      <p class="v-mut lead">Capital in / out: money between your bank and your investments. Entries "from an entry" are made automatically by a
+        transaction (see Rules) and change with it; stock and commodity trades make none, so record broker deposits and withdrawals here.
+        These entries don't change your returns, which come from the transactions themselves.</p>
+    }
+
     <!-- ══ RULES ══ -->
     @case ('rules') {
       <p class="v-mut lead">What each kind of entry records as money in or out. This table is produced by running the app's own code on a sample of each entry.</p>
@@ -162,6 +196,13 @@ const ACCOUNT: Record<string, string> = { capital: 'Money invested', p2p_escrow:
   @if (holding(); as id) { <v-holding-sheet [id]="id" (closed)="holding.set(null)" /> }
   `,
   styles: [`
+    .cashsum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 12px; align-items: center; }
+    .cashsum small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+    .cashsum b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    @media (max-width: 560px) { .cashsum { grid-template-columns: repeat(3, minmax(0, 1fr)); } .cashsum .v-btn { grid-column: 1 / -1; } }
+    .cashrow .del { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--border); background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; flex: none; }
+    .cashrow .del:hover { color: var(--neg); border-color: var(--neg); }
+    .cashrow .del.ph { border-color: transparent; cursor: default; }
     .cnt { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 5px; border-radius: 99px;
       background: var(--warn); color: #fff; font-size: 11px; }
     .bar { display: flex; gap: 8px; align-items: center; }
@@ -202,11 +243,12 @@ export class ActivityComponent {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private store = inject(StoreService);
-  private dialog = inject(TxnDialogService);
+  dialog = inject(TxnDialogService);
+  private toast = inject(ToastService);
   auth = inject(AuthService);
 
   inr = inr; qty = qty; fmtDate = fmtDate; classes = CLASSES;
-  tabs: { key: Tab; label: string }[] = [{ key: 'entries', label: 'Entries' }, { key: 'flow', label: 'Entry flow' }, { key: 'checks', label: 'Checks' }, { key: 'rules', label: 'Rules' }];
+  tabs: { key: Tab; label: string }[] = [{ key: 'entries', label: 'Entries' }, { key: 'cash', label: 'Cash' }, { key: 'flow', label: 'Entry flow' }, { key: 'checks', label: 'Checks' }, { key: 'rules', label: 'Rules' }];
   type = (t: string) => TYPE[t] ?? { label: t, icon: 'info', tone: 'info' };
   account = (a: string) => ACCOUNT[a] ?? a;
   month = (d: string) => d.slice(0, 7);
@@ -214,7 +256,7 @@ export class ActivityComponent {
 
   private qp = toSignal(this.route.queryParamMap.pipe(map(q => ({ tab: q.get('tab'), txn: q.get('txn'), instrument: q.get('instrument') }))),
     { initialValue: { tab: null as string | null, txn: null as string | null, instrument: null as string | null } });
-  tab = computed<Tab>(() => (['entries', 'flow', 'checks', 'rules'].includes(this.qp().tab ?? '') ? this.qp().tab : 'entries') as Tab);
+  tab = computed<Tab>(() => (['entries', 'cash', 'flow', 'checks', 'rules'].includes(this.qp().tab ?? '') ? this.qp().tab : 'entries') as Tab);
   txnId = computed(() => { const n = Number(this.qp().txn); return n > 0 ? n : null; });
   instrumentId = computed(() => { const n = Number(this.qp().instrument); return n > 0 ? n : null; });
   holding = signal<number | null>(null);
@@ -236,6 +278,24 @@ export class ActivityComponent {
   checkCount = computed(() => (this.checks() ?? []).filter(c => c.severity !== 'info').reduce((s, c) => s + c.count, 0));
   openCheck = signal<string | null>(null);
   rules = signal<CashRule[]>([]);
+  // ── cash (capital in / out) ──
+  cash = signal<CashMovement[]>([]);
+  cashLoaded = signal(false);
+  cashFilters: { key: 'all' | 'mine' | 'auto'; label: string }[] = [{ key: 'all', label: 'All' }, { key: 'mine', label: 'Added by you' }, { key: 'auto', label: 'Automatic' }];
+  cashFilter = signal<'all' | 'mine' | 'auto'>('all');
+  cashRows = computed(() => {
+    const f = this.cashFilter();
+    return this.cash().filter(c => f === 'all' || (f === 'mine' ? !c.transaction_id : !!c.transaction_id))
+      .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  });
+  cashTotals = computed(() => this.cash().reduce((t, c) => (c.direction === 'in' ? t.in += c.amount : t.out += c.amount, t), { in: 0, out: 0 }));
+  money = money;
+  dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  async removeCash(c: CashMovement) {
+    if (!confirm(`Delete this ${c.direction === 'in' ? 'money in' : 'money out'} entry of ${money(c.amount)}?`)) return;
+    try { await firstValueFrom(this.api.deleteCash(c.id)); await this.store.changed(); }
+    catch (e) { this.toast.error(errorMessage(e)); }
+  }
   ruleGroups = computed(() => {
     const out: { cls: string; label: string; rules: CashRule[] }[] = [];
     for (const r of this.rules()) {
@@ -247,6 +307,11 @@ export class ActivityComponent {
   });
 
   constructor() {
+    effect(() => {
+      this.store.version();
+      if (this.tab() !== 'cash') return;
+      untracked(() => void firstValueFrom(this.api.cash('capital')).then(r => { this.cash.set(r); this.cashLoaded.set(true); }).catch(() => this.cashLoaded.set(true)));
+    });
     effect(() => {
       const q = this.q(), cls = this.cls();
       this.store.version();
