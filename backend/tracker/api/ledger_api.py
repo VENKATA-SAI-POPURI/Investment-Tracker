@@ -25,6 +25,8 @@ def S():
 
 
 def body() -> dict:
+    if "body" in g:          # another endpoint is calling this one with its own body (smart_api)
+        return g.body
     return request.get_json(silent=True) or {}
 
 
@@ -606,13 +608,14 @@ def _lenden_reports() -> list[dict]:
 
 
 def _p2p_state(scope):
-    """LOAN_ID -> instrument, and per-instrument totals of what is already recorded."""
+    """LOAN_ID -> instrument, and per-instrument totals of what is already recorded. EMIs the owner only confirmed as
+    expected don't count: the report has the real figures and replaces them."""
     data = L().load(scope)
     loans = {(i.get("ref2") or "").upper(): i for i in data["instruments"] if i["asset_class"] == d.P2P and i.get("ref2")}
     ids = {i["id"] for i in loans.values()}
     posted = defaultdict(lambda: {"amount": 0.0, "principal": 0.0, "fees": 0.0, "lent": 0.0, "last": None})
     for t in data["transactions"]:
-        if t["instrument_id"] not in ids:
+        if t["instrument_id"] not in ids or t["source"] == "expected":
             continue
         x = posted[t["instrument_id"]]
         if t["type"] == d.BUY:
@@ -714,7 +717,9 @@ def p2p_import_commit():
                   if k in lenden.FILLABLE and inst and inst.get(k) in (None, "")}  # fill gaps only, never overwrite
         if fields:
             field_updates.append((inst["id"], fields))
-    L().bulk_add(g.owner, entries, status_updates, field_updates=field_updates)
+    real = {e["instrument"]["id"] for e in entries if e.get("instrument")}
+    guessed = [t["id"] for t in L().load(g.scope)["transactions"] if t["source"] == "expected" and t["instrument_id"] in real]
+    L().bulk_add(g.owner, entries, status_updates, field_updates=field_updates, remove_txns=guessed)
     return jsonify({"loans_added": added, "repayments": paid, "status_updated": len(status_updates),
                     "details_filled": len(field_updates), "errors": errors})
 
