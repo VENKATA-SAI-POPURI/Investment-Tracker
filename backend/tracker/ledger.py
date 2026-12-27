@@ -126,8 +126,23 @@ class Ledger:
                 (f"SELECT * FROM transactions WHERE {w} ORDER BY date, id", p),
                 (f"SELECT * FROM cash_movements WHERE {w} ORDER BY date, id", p),
             ], atomic=False)
+            self._known_prices(res[0].rows)
             return {"instruments": res[0].rows, "transactions": res[1].rows, "cash_movements": res[2].rows}
         return self._cached(("load", scope), fetch)
+
+    def _known_prices(self, instruments: list[dict]):
+        """Fill in a price that hasn't been fetched yet: the same ticker's price on another holding, else its last
+        stored close. Without it the holding would count at cost while the value chart used the stored close."""
+        for i in instruments:
+            if not i.get("symbol") or i.get("last_price") or i["asset_class"] == d.CASH:
+                continue
+            q = self.db.one("SELECT last_price, prev_close, last_price_at FROM instruments WHERE symbol = ? AND last_price > 0 "
+                            "ORDER BY last_price_at DESC LIMIT 1", (i["symbol"],))
+            if not q:
+                c = self.db.query("SELECT date, close FROM price_history WHERE symbol = ? ORDER BY date DESC LIMIT 2", (i["symbol"],))
+                q = {"last_price": c[0]["close"], "prev_close": c[1]["close"] if len(c) > 1 else None, "last_price_at": c[0]["date"]} if c else None
+            if q:
+                i.update(q)
 
     def instrument(self, iid: int, scope: str | None) -> dict:
         w, p = self._where(scope)

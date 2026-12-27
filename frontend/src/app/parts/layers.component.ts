@@ -21,11 +21,11 @@ const ROW = 60;
         @for (l of layers(); track l.key) { <path [attr.d]="l.lead" [attr.stroke]="l.color" stroke-width="2.5" fill="none" /> }
         @if (cursor(); as c) { <line [attr.x1]="c.x" [attr.x2]="c.x" [attr.y1]="0" [attr.y2]="height()" stroke="#f2ede2" stroke-width="2" /> }
       </svg>
-      <div class="names">
+      <div class="names" [class.tight]="w() < 345">
         @for (l of layers(); track l.key) {
           <button [style.height.px]="row" (click)="open(l.key)">
             <i [style.background]="l.color" [style.view-transition-name]="going() === l.key ? 'band' : null"></i>
-            <span class="n">{{ l.name }}</span><span class="v">{{ money(l.value) }}</span><span class="x" [class.bad]="(l.xirr ?? 0) <= -0.05">{{ pct(l.xirr) }}</span>
+            <span class="n">{{ l.name }}</span><span class="v">{{ money(l.value) }}</span><span class="x" [class.bad]="(l.xirr ?? 0) <= -0.05">@if (l.xirr !== null) { {{ pct(l.xirr) }}/yr }</span>
           </button>
         }
       </div>
@@ -34,14 +34,13 @@ const ROW = 60;
     :host { display: block; }
     .wrap { position: relative; }
     svg { position: absolute; inset: 0; touch-action: pan-y; cursor: crosshair; }
-    .names { position: absolute; right: 0; top: 0; width: 44%; }
+    .names { position: absolute; right: 0; top: 0; width: 47%; }
     button { position: relative; display: grid; grid-template-columns: 1fr auto; align-content: center; column-gap: 8px; width: 100%; padding-left: 14px; line-height: 1.3; }
     i { position: absolute; left: 0; top: 12px; bottom: 12px; width: 5px; border-radius: 3px; }
     .n { grid-column: 1 / -1; font-weight: 650; }
-    .v, .x { font-size: 15.5px; color: var(--soft); } .x.bad { color: var(--bad); }
+    .v, .x { font-size: 15.5px; color: var(--soft); white-space: nowrap; } .tight { width: 52%; } .tight .v, .tight .x { font-size: 14px; } .x.bad { color: var(--bad); }
     .bands { animation: rise .9s cubic-bezier(.2, .8, .2, 1); transform-origin: bottom; transform-box: fill-box; }
     @keyframes rise { from { transform: scaleY(.02); } }
-    @media (max-width: 350px) { .v, .x { font-size: 14px; } }
     @media (hover: hover) { button:hover .n { text-decoration: underline; text-underline-offset: 4px; } }
     @media (min-width: 960px) { .names { width: 250px; } }
   `],
@@ -69,7 +68,7 @@ export class LayersComponent implements OnDestroy {
   private order = computed(() => this.groups().filter(g => g.value > 0.5).sort((a, b) => a.value - b.value));
   height = computed(() => Math.max(this.order().length, 1) * ROW);
   /** Where the picture ends and the names begin. */
-  private edge = computed(() => this.w() - (matchMedia('(min-width: 960px)').matches ? 250 : this.w() * 0.44) - 26);
+  private edge = computed(() => this.w() - (matchMedia('(min-width: 960px)').matches ? 250 : this.w() * (this.w() < 345 ? 0.52 : 0.47)) - 26);
 
   /** The history, thinned to what the width can show, always ending on today's figures. */
   private points = computed(() => {

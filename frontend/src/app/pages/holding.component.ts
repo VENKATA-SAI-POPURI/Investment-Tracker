@@ -5,7 +5,7 @@ import { Api, reason } from '../data/api';
 import { AuthService } from '../data/auth';
 import { Data } from '../data/data';
 import { Draft, Position, Txn } from '../data/types';
-import { day, group, money, num, pct, price, rupees, some } from '../data/words';
+import { day, group, money, num, pct, price, rupees, today, unit } from '../data/words';
 import { EntriesComponent } from '../parts/entries.component';
 import { EntryFormComponent } from '../parts/entry-form.component';
 import { LineComponent } from '../parts/line.component';
@@ -25,7 +25,7 @@ interface Move { units_received: number; cost_moved: number; cost_left: number; 
     <div class="page">
       @if (points().length > 2) { <line-chart class="chart" [values]="points()" [level]="level()" [color]="g().color" [label]="'Price of ' + x.name + ' over time, now ' + price(x.price, x.currency)" /><small class="key">The dashed line is your average cost, {{ price(us() ? x.avg_cost_fc : x.avg_cost, x.currency) }}</small> }
       <dl>@for (f of facts(); track f[0]) { <div><dt>{{ f[0] }}</dt><dd>{{ f[1] }}</dd></div> }</dl>
-      @if (sale(); as s) { <p class="sell">{{ s.tax_now > 0.5 ? 'Selling it all today would cost about ' + money(s.tax_now) + ' in tax.' : s.tax_now < -0.5 ? 'Selling it all today would save about ' + money(-s.tax_now) + ' in tax.' : 'Selling it all today would cost no tax.' }}@if (s.wait) { Waiting until {{ day(s.wait.date) }} saves {{ money(s.wait.saving) }}. }</p> }
+      @if (sale(); as s) { <p class="sell">{{ s.tax_now > 0.5 ? 'Selling ' + (x.elss?.locked_qty ? 'the unlocked units' : 'it all') + ' today would cost about ' + money(s.tax_now) + ' in tax.' : s.tax_now < -0.5 ? 'Selling ' + (x.elss?.locked_qty ? 'the unlocked units' : 'it all') + ' today would save about ' + money(-s.tax_now) + ' in tax.' : 'Selling ' + (x.elss?.locked_qty ? 'the unlocked units' : 'it all') + ' today would cost no tax.' }}@if (s.wait) { Waiting until {{ day(s.wait.date) }} saves {{ money(s.wait.saving) }}. }</p> }
       @if (auth.canWrite() && !mode()) {
         <div class="row2 do"><button class="btn main" (click)="mode.set('add')">Add an entry</button><button class="btn line" (click)="startEdit()">Details</button>@if (movable()) { <button class="btn line" (click)="mode.set('move')">Demerger or move</button> }</div>
       }
@@ -110,22 +110,24 @@ export class HoldingComponent {
     if (x.asset_class === 'cash') return `$${num(x.balance_usd ?? 0)} waiting to be invested.`;
     if (!x.is_open) return `You ${gain < 0 ? 'lost' : 'made'} ${a} on this${x.xirr !== null ? `, ${pct(x.xirr)} a year` : ''}.`;
     if (this.units() && !x.has_price) return 'Shown at what you paid, because it has no price yet. Add its ticker or price under Details.';
-    const yearly = x.xirr !== null && Date.now() - new Date(x.first_date ?? 0).getTime() > 90 * 864e5 ? `, ${pct(x.xirr)} a year` : '';
+    const yearly = x.xirr !== null && !['fixed_deposit', 'epf'].includes(x.asset_class) && Date.now() - new Date(x.first_date ?? 0).getTime() > 90 * 864e5 ? `, ${pct(x.xirr)} a year` : '';
     return `${a} ${gain < 0 ? 'lost' : 'gained'} so far${yearly}.`;
   });
 
   facts = computed<[string, string][]>(() => {
     const x = this.p()!, f: [string, string][] = [], add = (k: string, v: string | null | undefined) => { if (v && v !== '–') f.push([k, v]); };
-    if (this.units()) {
-      add(x.asset_class === 'equity' ? 'Shares' : 'Units', num(x.quantity, 3));
-      add('Price', price(x.price, x.currency)); add('Paid', rupees(x.cost)); add('Today', x.is_open ? rupees(x.day_change) : null);
-      if (x.realized) add('Booked on sales', rupees(x.realized));
+    if (this.units() && !x.is_open) { add('Gain from selling', rupees(x.realized)); if (x.income) add('Dividends and interest', rupees(x.income)); }
+    else if (this.units()) {
+      add({ share: 'Shares', gram: 'Grams', unit: 'Units' }[unit(x)], num(x.quantity, 3));
+      add('Price', price(x.price, x.currency)); add('You paid', rupees(x.cost)); add('Change on the last day', x.has_price ? rupees(x.day_change) : null);
+      if (x.realized) add('Gain from selling some', rupees(x.realized));
       if (x.income) add('Dividends and interest', rupees(x.income));
-      if (this.us()) add('From the rupee moving', rupees(x.fx_gain));
-    } else if (x.asset_class === 'fixed_deposit') { add('Deposited', rupees(x.invested)); add('Interest rate', pct(x.rate, 2)); add('Matures', day(x.maturity_date)); add('You will get', rupees(x.maturity_value)); add('Interest so far', rupees((x.accrued_interest ?? 0) + x.income)); }
-    else if (x.asset_class === 'p2p') { add('Lent', rupees(x.invested)); add('Still owed', rupees(x.outstanding)); add('Interest received', rupees(x.interest)); add('EMIs', x.emis_total ? `${x.emis_paid} of ${x.emis_total}` : null); add('Next EMI', x.next_due ? day(x.next_due) : null); if (x.overdue_days) add('Late by', some(x.overdue_days, 'day')); }
-    else if (x.asset_class === 'epf') { add('Paid in', rupees(x.invested)); add('Interest added', rupees(x.interest_credited)); add('Interest since', rupees(x.accrued_interest)); add('Rate', pct(x.rate, 2)); }
-    else if (x.asset_class === 'cash') { add('Average rate', price(x.avg_rate)); }
+      if (x.elss?.locked_qty) { add('Still locked', `${num(x.elss.locked_qty, 3)} units`); add('Next to unlock', day(x.elss.next_unlock)); }
+      if (this.us()) add("From the dollar's move", rupees(x.fx_gain));
+    } else if (x.asset_class === 'fixed_deposit') { add('Deposited', rupees(x.invested)); add('Interest rate', pct(x.rate, 2)); add('Matures', day(x.maturity_date)); add('At maturity you get', rupees(x.maturity_value)); add('Interest so far', rupees((x.accrued_interest ?? 0) + x.income)); }
+    else if (x.asset_class === 'p2p') { add('Lent', rupees(x.invested)); add('Still owed', rupees(x.outstanding)); add('Interest received', rupees(x.interest)); add('EMIs', x.emis_total ? `${x.emis_paid} of ${x.emis_total}` : null); if (x.overdue_days) add('Late since', day(x.next_due ?? x.maturity_date)); else add(x.next_due && x.next_due < today() ? 'EMI due' : 'Next EMI', day(x.next_due)); }
+    else if (x.asset_class === 'epf') { add('Paid in', rupees(x.invested)); add('Interest added', rupees(x.interest_credited)); add('Interest not credited yet', rupees(x.accrued_interest)); add('Rate', pct(x.rate, 2)); }
+    else if (x.asset_class === 'cash') { add('Average rate you paid', x.avg_rate ? price(x.avg_rate) + ' for $1' : null); }
     return f;
   });
   next = computed<Partial<Draft>>(() => ({ instrument_id: this.p()!.id, asset_class: this.p()!.asset_class, name: this.p()!.name, type: ({ p2p: 'REPAYMENT', fixed_deposit: 'INTEREST', cash: 'FX_IN' } as Record<string, string>)[this.p()!.asset_class] ?? 'BUY' }));
@@ -139,7 +141,8 @@ export class HoldingComponent {
     if (id !== this.shown) { this.points.set([]); this.sale.set(null); this.mode.set(''); this.shown = id; }
     if (!x || !this.units() || !x.is_open) return;
     if (x.symbol) void this.api.get<{ points: [string, number][] }>(`/instruments/${id}/history`).then(h => this.points.set(h.points.map(q => q[1]))).catch(() => undefined);
-    if (x.has_price && x.asset_class !== 'nps') void this.api.get<Sale>('/tax/what-if', { instrument_id: id, qty: x.quantity }).then(s => this.sale.set(s)).catch(() => undefined);
+    const qty = x.elss ? x.elss.unlocked_qty : x.quantity;      // a tax saver fund can only be sold after three years
+    if (qty && x.has_price && x.asset_class !== 'nps') void this.api.get<Sale>('/tax/what-if', { instrument_id: id, qty }).then(s => this.sale.set(s)).catch(() => undefined);
   }
 
   startEdit() {

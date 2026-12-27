@@ -137,7 +137,7 @@ def test_cumulative_fd_is_unchanged():
 def test_epf_uncredited_years_compound_on_31_march():
     e = inst(d.EPF, rate=8.25)
     v = port([e], [txn(e, d.BUY, "2024-04-01", 100000)], today=date(2026, 3, 31))["positions"][0]["value"]
-    assert v == pytest.approx(100000 * (1 + 0.0825 * 334 / 365) * 1.0825, abs=1)      # earns from 1 May
+    assert v == pytest.approx(100000 * (1 + 0.0825 * 11 / 12) * 1.0825, abs=0.01)      # earns from 1 May
 
 
 @pytest.mark.parametrize("day", ["2026-03-01", "2026-03-28", "2026-03-31", "2026-04-02"])
@@ -145,14 +145,14 @@ def test_epf_interest_posted_around_the_year_end_is_counted_once(day):
     e = inst(d.EPF, rate=8.25)
     tx = [txn(e, d.BUY, "2025-04-01", 100000), txn(e, d.CREDIT, day, 7549.32)]
     p = port([e], tx, today=date(2026, 12, 31))["positions"][0]
-    assert p["accrued_interest"] == pytest.approx(107549.32 * 0.0825 * 275 / 365, abs=2)
+    assert p["accrued_interest"] == pytest.approx(107549.32 * 0.0825 * 9 / 12, abs=0.01)
 
 
 def test_epf_interest_posted_late_does_not_lose_the_months_since_march():
     e = inst(d.EPF, rate=8.25)
     tx = [txn(e, d.BUY, "2025-04-01", 100000), txn(e, d.CREDIT, "2026-09-15", 7549.32)]     # 334 days at 8.25%
     v = port([e], tx, today=date(2026, 9, 15))["positions"][0]["value"]
-    assert v == pytest.approx(107549.32 * (1 + 0.0825 * 168 / 365), abs=1)
+    assert v == pytest.approx(107549.32 * (1 + 0.0825 * 5.5 / 12), abs=0.01)     # April to August and half of September
     before = port([e], tx[:1], today=date(2026, 9, 14))["positions"][0]["value"]
     assert v - before == pytest.approx(0, abs=30)      # posting the interest is not itself a gain
 
@@ -267,23 +267,44 @@ def test_ppf_earns_for_the_month_when_paid_in_by_the_5th():
     early, late = inst(d.EPF, category="PPF"), inst(d.EPF, category="PPF")
     on_5th = port([early], [txn(early, d.BUY, "2025-04-05", 100000)], today=date(2026, 3, 31))["positions"][0]
     on_6th = port([late], [txn(late, d.BUY, "2025-04-06", 100000)], today=date(2026, 3, 31))["positions"][0]
-    assert on_5th["accrued_interest"] == pytest.approx(7100, abs=25) and on_6th["accrued_interest"] == pytest.approx(7100 * 11 / 12, abs=25)
+    assert on_5th["accrued_interest"] == pytest.approx(7100, abs=0.01) and on_6th["accrued_interest"] == pytest.approx(7100 * 11 / 12, abs=0.01)
 
 
 def test_provident_fund_uses_each_years_rate():
     e = inst(d.EPF)
     v = port([e], [txn(e, d.BUY, "2021-03-10", 100000)], today=date(2023, 3, 31))["positions"][0]["value"]
-    assert v == pytest.approx(100000 * 1.081 * 1.0815, abs=30)      # 8.10% for 2021-22, 8.15% for 2022-23
+    assert v == pytest.approx(100000 * 1.081 * 1.0815, abs=0.01)      # 8.10% for 2021-22, 8.15% for 2022-23
 
 
 def test_ppf_interest_changes_with_the_quarterly_rate():
     from tracker import rates
     from tracker.analytics.portfolio import epf_accrued
     assert [round(rates.fund_year(y, True), 4) for y in (2015, 2016, 2017, 2018, 2019, 2020, 2025)] == [8.7, 8.05, 7.775, 7.8, 7.925, 7.1, 7.1]
-    # 1 lakh from 1 April 2017 to 31 March 2018: 91 days at 7.9, 184 at 7.8, 90 at 7.6
+    # 1 lakh from 1 April 2017 to 31 March 2018: 3 months at 7.9, 6 at 7.8, 3 at 7.6
     ts = [{"type": "BUY", "date": "2017-04-01", "amount": 100000.0}]
     got = epf_accrued(ts, None, date(2018, 3, 31), True)
-    assert got == pytest.approx(100000 * (91 * 7.9 + 184 * 7.8 + 90 * 7.6) / 36500, abs=100000 * 0.079 / 365 + 1)
+    assert got == pytest.approx(100000 * (3 * 7.9 + 6 * 7.8 + 3 * 7.6) / 1200, abs=0.01)
     # a rate typed on the account counts only where none is declared yet
     assert rates.fund_rate(date(2026, 11, 1), True, 6.9) == 7.1 and rates.fund_rate(date(2027, 1, 5), True, 6.9) == 6.9
     assert rates.fund_rate(date(2019, 6, 1)) == 8.5 and rates.fund_rate(date(2018, 6, 1)) == 8.65
+
+
+def test_epf_interest_matches_a_passbook_worked_out_by_hand():
+    """₹10,000 on the 15th of each month of 2025-26: the April money earns for 11 months, March's for none, so the year's
+    interest is 10,000 x (11 + 10 + ... + 0) x 8.25% / 12."""
+    e = inst(d.EPF, rate=8.25)
+    tx = [txn(e, d.BUY, f"{2025 + (m > 12)}-{(m - 1) % 12 + 1:02d}-15", 10000) for m in range(4, 16)]
+    by_hand = 10000 * 66 * 8.25 / 1200
+    assert port([e], tx, today=date(2026, 3, 31))["positions"][0]["accrued_interest"] == pytest.approx(by_hand, abs=0.01)
+    # the same money, whether the interest has been posted yet or not
+    posted = [*tx, txn(e, d.CREDIT, "2026-08-20", by_hand)]
+    a, b = (port([e], x, today=date(2026, 10, 10))["positions"][0]["value"] for x in (tx, posted))
+    assert a == pytest.approx(b, abs=0.01)
+
+
+def test_ppf_withdrawal_and_yearly_compounding():
+    p = inst(d.EPF, category="PPF")
+    tx = [txn(p, d.BUY, "2024-04-02", 100000), txn(p, d.SELL, "2025-08-20", 40000)]
+    v = port([p], tx, today=date(2026, 3, 31))["positions"][0]["value"]
+    after_one = 100000 * 1.071
+    assert v == pytest.approx(after_one - 40000 + (after_one * 4 + (after_one - 40000) * 8) * 7.1 / 1200, abs=0.01)

@@ -123,6 +123,7 @@ def realized_lots(portfolio: dict, inst: dict[int, dict], fy: str) -> list[dict]
         tc = i.get("tax_class") or d.default_tax_class(i.get("asset_class", ""), i.get("market"), i.get("category"), i.get("name"))
         term, rate, exempt = classify(tc, r["buy_date"], r["sell_date"], r["intraday"])
         cost, proceeds = r["cost"], r["proceeds"]
+        paid = cost
         how = buyback_as(r)
         if how == "exempt":
             continue
@@ -136,8 +137,8 @@ def realized_lots(portfolio: dict, inst: dict[int, dict], fy: str) -> list[dict]
         lots.append({
             "instrument_id": r["instrument_id"], "name": i.get("name"), "asset_class": i.get("asset_class"),
             "tax_class": tc, "buy_date": r["buy_date"], "sell_date": r["sell_date"], "holding_days": r["holding_days"],
-            "qty": round(r["qty"], 6), "cost": round(cost, 2), "proceeds": round(proceeds, 2),
-            "gain": round(proceeds - cost, 2), "term": term, "rate": rate, "exempt_eligible": exempt,
+            "qty": round(r["qty"], 6), "cost": round(cost, 2), "paid": round(paid, 2), "proceeds": round(proceeds, 2),
+            "fmv_2018": _f(i.get("fmv_2018")) or None, "gain": round(proceeds - cost, 2), "term": term, "rate": rate, "exempt_eligible": exempt,
         })
     return lots
 
@@ -270,8 +271,50 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
                      "surcharge": round(surcharge, 2), "surcharge_rate": round(sur * 100, 2),
                      "cess": round((cg_tax + income_tax + surcharge) * CESS, 2), "total": round(total_tax, 2)},
         "opportunities": harvesting(portfolio, instruments, remaining_exemption, slab_rate, today,
-                                    realized_gain=sum(v for k, v in gains.items() if k[0] != "SP"),
+                                    taxed_gain={g: sum(l["taxable"] for l in lines if l["group"] == g) for g in ("ST", "LT")},
                                     is_current_fy=start <= today.isoformat() <= end) if with_opportunities else None,
+    }
+
+
+def _add(dicts: list[dict]) -> dict:
+    keys = [k for x in dicts for k in x]
+    return {k: round(sum(x.get(k) or 0.0 for x in dicts), 2) for k in dict.fromkeys(keys)}
+
+
+def family_tax(parts: list[tuple[str, dict]]) -> dict:
+    """Several people's tax side by side. Each person has their own slab, tax-free limit and losses, so every figure
+    here is a sum of figures worked out for one person. `people` keeps what each one owes and has left."""
+    taxes = [t for _, t in parts]
+    first = taxes[0]
+    lines: dict[tuple, dict] = {}
+    for t in taxes:
+        for l in t["tax_lines"]:
+            k = (l["group"], l["rate"], l["slab"])
+            lines[k] = {**l, "taxable": round(lines[k]["taxable"] + l["taxable"], 2), "tax": round(lines[k]["tax"] + l["tax"], 2)} if k in lines else dict(l)
+    ops = [t["opportunities"] for t in taxes if t["opportunities"]]
+    opportunities = None
+    if ops:
+        lt, plans = [o["ltcg_harvest"] for o in ops], [o["harvest_plan"] for o in ops]
+        opportunities = {
+            "loss_harvest": sorted((r for o in ops for r in o["loss_harvest"]), key=lambda e: -(e["st_loss"] + e["lt_loss"])),
+            **_add([{k: o[k] for k in ("loss_harvest_total", "loss_harvest_offsettable")} for o in ops]),
+            "ltcg_harvest": {**_add([{k: v for k, v in x.items() if k != "lots"} for x in lt]), "lots": sorted((l for x in lt for l in x["lots"]), key=lambda l: -l["gain"])[:20]},
+            "upcoming_long_term": sorted((r for o in ops for r in o["upcoming_long_term"]), key=lambda l: l["days_to_lt"])[:20],
+            "open_lots": [l for o in ops for l in o["open_lots"]],
+            "harvest_plan": {**plans[0], "rows": [r for p in plans for r in p["rows"]], **_add([{k: p[k] for k in ("total_gain", "future_tax_saved")} for p in plans])},
+        }
+    slabs = {t["slab_rate"] for t in taxes}
+    return {
+        "fy": first["fy"], "start": first["start"], "end": first["end"], "slab_rate": slabs.pop() if len(slabs) == 1 else None,
+        "realized": sorted((l for t in taxes for l in t["realized"]), key=lambda l: l["sell_date"]),
+        "summary": _add([t["summary"] for t in taxes]), "total_realized": round(sum(t["total_realized"] for t in taxes), 2),
+        "set_off": _add([t["set_off"] for t in taxes]), "equity_exemption": _add([t["equity_exemption"] for t in taxes]),
+        "tax_lines": sorted(lines.values(), key=lambda l: (l["group"], -l["rate"])),
+        "income": _add([t["income"] for t in taxes]), "income_total": round(sum(t["income_total"] for t in taxes), 2),
+        "estimate": {**_add([{k: v for k, v in t["estimate"].items() if k != "surcharge_rate"} for t in taxes]),
+                     "surcharge_rate": max(t["estimate"]["surcharge_rate"] for t in taxes)},
+        "opportunities": opportunities,
+        "people": [{"owner": o, "total": t["estimate"]["total"], "exempt_left": t["equity_exemption"]["remaining"]} for o, t in parts],
     }
 
 
@@ -306,7 +349,8 @@ def open_lot_view(portfolio: dict, instruments: list[dict], today: date) -> list
 
 
 def harvesting(portfolio: dict, instruments: list[dict], remaining_exemption: float, slab_rate: float,
-               today: date, realized_gain: float, is_current_fy: bool) -> dict:
+               today: date, taxed_gain: dict[str, float], is_current_fy: bool) -> dict:
+    """`taxed_gain` {ST, LT}: this year's gains still being taxed, after losses and the tax-free limit."""
     lots = open_lot_view(portfolio, instruments, today)
     sellable = [l for l in lots if not l["locked_until"] or l["locked_until"] <= today.isoformat()]
 
@@ -323,6 +367,9 @@ def harvesting(portfolio: dict, instruments: list[dict], remaining_exemption: fl
     for e in loss_list:
         e["st_loss"], e["lt_loss"], e["qty"] = round(e["st_loss"], 2), round(e["lt_loss"], 2), round(e["qty"], 6)
     total_loss = sum(e["st_loss"] + e["lt_loss"] for e in loss_list)
+    # a long-term loss can only cancel long-term gains; a short-term loss cancels either
+    by_lt = min(sum(e["lt_loss"] for e in loss_list), taxed_gain["LT"])
+    offsettable = by_lt + min(sum(e["st_loss"] for e in loss_list), taxed_gain["ST"] + taxed_gain["LT"] - by_lt)
 
     # LTCG harvesting: realise long-term equity gains inside the tax-free limit and rebuy
     lt_equity = [l for l in sellable if l["tax_class"] == d.TAX_EQUITY and l["term"] == "LTCG" and l["gain"] > 0]
@@ -339,14 +386,16 @@ def harvesting(portfolio: dict, instruments: list[dict], remaining_exemption: fl
     for l in lots:
         if l["gain"] > 0 and 0 < l["days_to_lt"] <= 90:
             st = l["st_rate"] if l["st_rate"] is not None else slab_rate
-            saving = l["gain"] * (st - (l["lt_rate"] or 0))
+            # once long-term, share gains inside this year's tax-free limit pay nothing
+            later = max(l["gain"] - remaining_exemption, 0.0) if l["tax_class"] == d.TAX_EQUITY else l["gain"]
+            saving = (l["gain"] * st - later * (l["lt_rate"] or 0)) * (1 + CESS)
             if saving > 0:
                 upcoming.append({**l, "tax_saving": round(saving, 2)})
     upcoming.sort(key=lambda l: l["days_to_lt"])
 
     return {
         "loss_harvest": loss_list, "loss_harvest_total": round(total_loss, 2),
-        "loss_harvest_offsettable": round(min(total_loss, realized_gain), 2),
+        "loss_harvest_offsettable": round(offsettable, 2),
         "ltcg_harvest": {"unrealized_lt_equity_gain": round(lt_equity_gain, 2), "remaining_exemption": round(remaining_exemption, 2),
                          "suggested_booking": round(harvestable, 2), "future_tax_saved": plan["future_tax_saved"],
                          "lots": sorted(lt_equity, key=lambda l: -l["gain"])[:20]},

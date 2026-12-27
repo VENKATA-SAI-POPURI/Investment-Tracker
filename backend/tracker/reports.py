@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 from . import domain as d
-from .analytics.portfolio import compute_portfolio, to_date, with_principal
+from .analytics.portfolio import add_months, compute_portfolio, to_date, with_principal
 from .analytics.xirr import xirr
 
 ASSET_LABEL = {d.EQUITY: "Stocks", d.MUTUAL_FUND: "Mutual funds", d.COMMODITY: "Gold & silver", d.P2P: "P2P lending",
@@ -24,15 +24,15 @@ TXN_LABEL = {d.BUY: "Buy", d.SELL: "Sell", d.DIVIDEND: "Dividend", d.INTEREST: "
 # Filters each report understands: fy (financial year), period (from/to dates), asset, group, view
 CATALOG = [
     {"key": "summary", "group": "Portfolio", "title": "Portfolio summary", "filters": ["group"],
-     "description": "Invested, current value, gains and XIRR for each asset class or family member."},
+     "description": "What each kind of investment cost, what it is worth, its gain and yearly return."},
     {"key": "holdings", "group": "Portfolio", "title": "Holdings", "filters": ["asset"],
-     "description": "Every open holding with quantity, average cost, price, value and returns."},
-    {"key": "performance", "group": "Performance", "title": "Performance review", "filters": ["view"],
-     "description": "Returns over standard periods, or month-on-month, quarter-on-quarter and year-on-year."},
+     "description": "Everything you hold now: how much, what you paid, its price and its gain."},
+    {"key": "performance", "group": "Performance", "title": "Returns by period", "filters": ["view"],
+     "description": "Gain over the last month, quarter, year and since you started."},
     {"key": "capital_gains", "group": "Tax", "title": "Capital gains", "filters": ["fy", "asset"],
-     "description": "Realised gains lot by lot (FIFO) with short/long-term classification for the year."},
-    {"key": "schedule_112a", "group": "Tax", "title": "Schedule 112A (ITR)", "filters": ["fy"],
-     "description": "Long-term gains on listed equity in the column layout of ITR Schedule 112A."},
+     "description": "Every sale in the year, matched to its purchase, short or long term."},
+    {"key": "schedule_112a", "group": "Tax", "title": "Schedule 112A for your return", "filters": ["fy"],
+     "description": "Long-term gains on shares and funds, in the columns of the income tax form."},
     {"key": "income", "group": "Tax", "title": "Income", "filters": ["fy"],
      "description": "Dividends, FD and P2P interest, and EPF interest credited during the year."},
     {"key": "transactions", "group": "Transactions", "title": "Transactions", "filters": ["period", "asset"],
@@ -82,7 +82,7 @@ class ReportContext:
     @property
     def perf(self):
         if self._perf is None:
-            self._perf = self.svc.performance(self.scope, "ALL")
+            self._perf = self.svc.performance(self.scope, "ALL", every_day=True)
         return self._perf
 
     def member(self, owner: str) -> str:
@@ -110,10 +110,10 @@ def r_summary(ctx: ReportContext) -> dict:
     port, data = ctx.load()
     group = ctx.params.get("group") or "asset"
     cols = [col("name", "Member" if group == "member" else "Asset class"), col("count", "Holdings", "num"),
-            col("cost", "Invested", "inr"), col("value", "Current value", "inr"), col("day_change", "Today's gain", "inr"),
-            col("unrealized", "Unrealised gain", "inr"), col("unrealized_pct", "Unrealised %", "pct"),
-            col("realized", "Realised gain", "inr"), col("income", "Income", "inr"), col("total", "Total gain", "inr"),
-            col("xirr", "XIRR", "pct"), col("share", "Allocation", "pct")]
+            col("cost", "Cost of what you hold", "inr"), col("value", "Worth now", "inr"), col("day_change", "Change on the last day", "inr"),
+            col("unrealized", "Gain on what you hold", "inr"), col("unrealized_pct", "Gain on cost", "pct"),
+            col("realized", "Gain from sales", "inr"), col("income", "Dividends and interest", "inr"), col("total", "Total gain", "inr"),
+            col("xirr", "Yearly return (XIRR)", "pct"), col("share", "Share of total", "pct")]
     total_value = port["totals"]["value"] or 0
     rows = []
     if group == "member":
@@ -149,21 +149,22 @@ def r_summary(ctx: ReportContext) -> dict:
 def r_holdings(ctx: ReportContext) -> dict:
     asset = ctx.asset()
     cols = [col("name", "Holding"), *_member_col(ctx), col("asset", "Asset class"), col("quantity", "Quantity", "qty"),
-            col("avg_cost", "Avg cost", "inr"), col("price", "Price", "inr"), col("cost", "Invested", "inr"),
-            col("value", "Current value", "inr"), col("unrealized", "Unrealised gain", "inr"),
-            col("unrealized_pct", "Return %", "pct"), col("day_change", "Today", "inr"), col("xirr", "XIRR", "pct"),
-            col("weight", "Weight", "pct"), col("first_date", "Since", "date")]
+            col("avg_cost", "Average cost", "inr"), col("price", "Price in rupees", "inr"), col("cost", "Cost", "inr"),
+            col("value", "Worth now", "inr"), col("unrealized", "Gain", "inr"),
+            col("unrealized_pct", "Gain on cost", "pct"), col("day_change", "Change on the last day", "inr"), col("xirr", "Yearly return (XIRR)", "pct"),
+            col("weight", "Share of total", "pct"), col("first_date", "Since", "date")]
     rows = []
     for p in ctx.port["positions"]:
         if not p.get("is_open") or (asset and p["asset_class"] != asset):
             continue
         rows.append({"id": p["id"], "name": p["name"], "member": ctx.member(p["owner"]),
                      "asset": ASSET_LABEL.get(p["asset_class"], p["asset_class"]),
-                     "quantity": p.get("quantity"), "avg_cost": p.get("avg_cost"), "price": p.get("price"), "cost": p["cost"],
+                     "quantity": p.get("quantity"), "avg_cost": p.get("avg_cost"), "price": _r(p["value"] / p["quantity"]) if p.get("has_price") and p.get("quantity") and p["asset_class"] != d.CASH else None, "cost": p["cost"],
                      "value": p["value"], "unrealized": p["unrealized"], "unrealized_pct": p.get("unrealized_pct"),
                      "day_change": p["day_change"], "xirr": p.get("xirr"), "weight": p["weight"], "first_date": p.get("first_date")})
     rows.sort(key=lambda r: -(r["value"] or 0))
     totals = {"name": f"{len(rows)} holdings", **_sum(rows, "cost", "value", "unrealized", "day_change", "weight")}
+    totals["weight"] = 100.0 if rows and not asset else totals["weight"]      # rounded shares can add up to 100.02
     totals["unrealized_pct"] = _r(totals["unrealized"] / totals["cost"] * 100) if totals["cost"] else None
     return {"columns": cols, "rows": rows, "totals": totals}
 
@@ -179,18 +180,20 @@ def _window(series: list[dict], start_iso: str) -> dict | None:
     gain = last["value"] - first["value"] - added
     twr = last["index"] / first["index"] - 1 if first.get("index") else None
     flows = [(to_date(first["date"]), -first["value"])] if first["value"] > 0 else []
-    prev = first
+    # the same money in the index: what it was worth at the start, then each day's index move and that day's flow
+    prev, nifty = first, first["value"] if first.get("NIFTY50") else None
     for p in pts:
         if p is first:
             continue
         f = p["net_invested"] - prev["net_invested"]
         if abs(f) > 0.5:
             flows.append((to_date(p["date"]), -f))
+        if nifty is not None:
+            nifty = nifty * (p["NIFTY50"] - f) / prev["NIFTY50"] + f if p.get("NIFTY50") and prev.get("NIFTY50") else None
         prev = p
     flows.append((to_date(last["date"]), last["value"]))
-    nifty = None
-    if first.get("NIFTY50") is not None and last.get("NIFTY50") is not None:
-        nifty = last["NIFTY50"] - first["NIFTY50"] - added
+    if nifty is not None:
+        nifty -= first["value"] + added
     # Indian convention: returns under a year are shown absolute, longer ones annualised
     long_enough = (to_date(last["date"]) - to_date(first["date"])).days >= 365
     return {"from": first["date"], "start": first["value"], "added": _r(added), "end": last["value"], "gain": _r(gain),
@@ -205,21 +208,20 @@ def r_performance(ctx: ReportContext) -> dict:
     if view == "periods":
         today = date.today()
         fy_start = d.fy_bounds(d.fy_of(today.isoformat()))[0]
-        periods = [("1 month", today - timedelta(days=30)), ("3 months", today - timedelta(days=91)),
-                   ("6 months", today - timedelta(days=182)), ("Calendar year to date", date(today.year, 1, 1)),
-                   ("Financial year to date", to_date(fy_start)), ("1 year", today - timedelta(days=365)),
-                   ("3 years", today - timedelta(days=1095)), ("Since start", date(1900, 1, 1))]
-        cols = [col("period", "Period"), col("from", "From", "date"), col("start", "Start value", "inr"),
-                col("added", "Net added", "inr"), col("end", "End value", "inr"), col("gain", "Gain", "inr"),
-                col("twr", "Return (TWR)", "pct"), col("xirr", "XIRR", "pct"), col("nifty_gain", "Same money in Nifty 50: gain", "inr")]
+        ago = lambda months: add_months(today, -months) + timedelta(days=1)      # from that day's close
+        periods = [("1 month", ago(1)), ("3 months", ago(3)), ("6 months", ago(6)), ("Calendar year to date", date(today.year, 1, 1)),
+                   ("Financial year to date", to_date(fy_start)), ("1 year", ago(12)), ("3 years", ago(36)), ("Since start", date(1900, 1, 1))]
+        cols = [col("period", "Period"), col("from", "From", "date"), col("start", "Worth then", "inr"),
+                col("added", "Money added", "inr"), col("end", "Worth now", "inr"), col("gain", "Gain", "inr"),
+                col("twr", "Growth in the period", "pct"), col("xirr", "Yearly return (XIRR)", "pct"), col("nifty_gain", "Gain if it were in the Nifty 50", "inr")]
         rows = []
         for label, start in periods:
             w = _window(series, start.isoformat())
             if w:
                 rows.append({"period": label, **w})
         return {"columns": cols, "rows": rows, "totals": None,
-                "note": "XIRR is shown for periods of a year or more and is estimated from the portfolio history; "
-                        "shorter periods show the time-weighted return. The XIRR report is exact per holding."}
+                "note": "Growth in the period leaves out the effect of when you added money (time-weighted). The yearly return "
+                        "counts it, and is shown for a year or more. The Nifty 50 figure is without dividends."}
     # month-on-month / quarter-on-quarter / year-on-year: chain monthly time-weighted returns
     monthly = [m for m in ctx.perf.get("monthly") or [] if m.get("return") is not None]
     month_end = {}
@@ -242,7 +244,7 @@ def r_performance(ctx: ReportContext) -> dict:
         b["ret"] *= 1 + m["return"] / 100
         b["months"].append(m["month"])
     cols = [col("label", {"monthly": "Month", "quarterly": "Quarter", "yearly": "Financial year"}[view]),
-            col("ret", "Return (TWR)", "pct"), col("value", "Value at end", "inr"), col("gain", "Gain in period", "inr")]
+            col("ret", "Growth", "pct"), col("value", "Worth at the end", "inr"), col("gain", "Gain in period", "inr")]
     rows, prev_end = [], None
     for label, b in groups.items():
         end = month_end.get(b["months"][-1])
@@ -273,7 +275,7 @@ def r_capital_gains(ctx: ReportContext) -> dict:
     st = sum(r["gain"] for r in rows if r["term"] == "STCG")
     lt = sum(r["gain"] for r in rows if r["term"] == "LTCG")
     return {"columns": cols, "rows": rows, "totals": {"name": "Total", **_sum(rows, "cost", "proceeds", "gain")},
-            "note": f"Short-term {d.inr(st)} · Long-term {d.inr(lt)} · {fy}. Lots are matched first-in, first-out."}
+            "note": f"Short-term {d.inr(st)}, long-term {d.inr(lt)}, {fy}. The oldest units are sold first."}
 
 
 def r_schedule_112a(ctx: ReportContext) -> dict:
@@ -291,10 +293,10 @@ def r_schedule_112a(ctx: ReportContext) -> dict:
         before = l["buy_date"] <= "2018-01-31"
         rows.append({"id": l["instrument_id"], "acquired": "BE" if before else "AE", "name": l["name"], "qty": l["qty"],
                      "sale_price": _r(l["proceeds"] / l["qty"]) if l["qty"] else None, "full_value": l["proceeds"],
-                     "cost": l["cost"], "coa": l["cost"], "fmv": None, "expenditure": 0.0, "deductions": l["cost"],
+                     "cost": l["paid"], "coa": l["cost"], "fmv": _r(l["fmv_2018"] * l["qty"]) if before and l["fmv_2018"] else None, "expenditure": 0.0, "deductions": l["cost"],
                      "balance": l["gain"]})
-    note = ("AE = acquired after 31 January 2018. For shares bought on or before that date (BE), fill in the 31-Jan-2018 "
-            "fair market value and use the higher of cost and the lower of FMV and sale value. ISINs are not stored; "
+    note = ("AE = acquired after 31 January 2018. For shares bought by that date (BE), the cost is the higher of what you "
+            "paid and the lower of the 31 January 2018 value and the sale value; add that price under the holding's Details if it is blank. ISINs are not stored; "
             "add them from your contract notes when filing.")
     return {"columns": cols, "rows": rows, "totals": {"acquired": "Total", **_sum(rows, "full_value", "cost", "coa", "deductions", "balance")},
             "note": note}

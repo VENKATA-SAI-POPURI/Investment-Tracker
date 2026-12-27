@@ -15,6 +15,7 @@ export interface Position {
   xirr: number | null; is_open: boolean; first_date: string | null; open_lots: Lot[]; invested: number;
   outstanding?: number; interest?: number; overdue_days?: number; emis_total?: number; emis_paid?: number; emis_behind?: number; next_due?: string | null;
   data_as_of?: string; accrued_interest?: number; interest_credited?: number; maturity_value?: number | null; days_to_maturity?: number | null;
+  elss?: { unlocked_qty: number; locked_qty: number; next_unlock: string | null };
   balance_usd?: number; avg_rate?: number | null; stock_gain?: number; fx_gain?: number;
 }
 export interface Portfolio { as_of: string; usd_inr: number | null; positions: Position[]; totals: { missing_prices: string[] }; prices?: { last_refresh: string | null }; }
@@ -22,7 +23,7 @@ export interface Portfolio { as_of: string; usd_inr: number | null; positions: P
 export interface GroupRow {
   key: GroupKey; label: string; value: number; pct: number; put_in: number; gain: number; xirr: number | null; day_change: number; count: number;
   target: number | null; suggested: number | null; gap: number | null;
-  bench: { label: string; xirr: number | null; end_value: number | null; diff: number | null; verdict: string | null } | null;
+  bench: { where: string; xirr: number | null; end_value: number | null; diff: number | null; verdict: string | null } | null;
 }
 export interface Overview {
   as_of: string;
@@ -62,7 +63,7 @@ export interface Draft {
   choices?: { id: number; name: string }[]; suggestions?: { symbol: string; name: string; exchange: string }[]; missing?: string[]; wait?: string;
 }
 export interface Tax {
-  fy: string; years: string[]; slab_rate: number; total_realized: number;
+  fy: string; years: string[]; slab_rate: number | null; people?: { owner: string; total: number; exempt_left: number }[]; total_realized: number;
   realized: { instrument_id: number; name: string; buy_date: string; sell_date: string; qty: number; cost: number; proceeds: number; gain: number; term: string }[];
   set_off: { brought_forward_st: number; brought_forward_lt: number; carry_forward_st: number; carry_forward_lt: number };
   equity_exemption: { limit: number; used: number; remaining: number };

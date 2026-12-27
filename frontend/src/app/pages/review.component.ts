@@ -39,37 +39,38 @@ interface Fill { rows: { key: string; action: string; amount: number }[]; shortf
       @if (o.market.xirr !== null && o.totals.xirr !== null) {
         <section id="market"><h2>{{ marketSays() }}</h2>
           <p>You {{ made(o.totals.xirr) }}. The same money, put in the market on the same days, would have {{ made(o.market.xirr) }}@if (o.market.end_value !== null) {, or {{ money(gap()) }} {{ o.market.end_value > o.totals.value ? 'more' : 'less' }} today}.</p>
-          @if (lag().length) { <h3>Costing you the most</h3><div class="rows">@for (d of lag(); track $index) { <a [routerLink]="d.id ? ['/h', d.id] : ['/g', d.key ?? d.group]"><span class="l"><b>{{ label(d) }}</b><small>{{ d.why }}</small></span><span class="r"><b>{{ money(d.amount) }}</b></span></a> }</div> }
+          @if (lag().length) { <h3>What held you back</h3><div class="rows">@for (d of lag(); track $index) { <a [routerLink]="d.id ? ['/h', d.id] : ['/g', d.key ?? d.group]"><span class="l"><b>{{ label(d) }}</b><small>{{ d.text }}</small></span><span class="r"><b>{{ money(d.amount) }}</b><small>{{ d.why }}</small></span></a> }</div> }
+          <details><summary>What counts as the market</summary><div class="rows">@for (g of o.groups; track g.key) { @if (g.bench) { <div><span class="l"><b>{{ name(g.key) }}</b><small>Same money {{ g.bench.where }}</small></span><span class="r"><b>{{ pct(g.bench.xirr) }}</b><small>yours {{ pct(g.xirr) }}</small></span></div> } }</div></details>
         </section>
       }
     }
 
     @if (tax(); as t) {
-      <section id="tax"><h2>{{ t.estimate.total > 0.5 ? 'About ' + money(t.estimate.total) + ' of tax so far this year' : 'No tax to pay so far this year' }}</h2>
-        <p>{{ t.equity_exemption.remaining > 0.5 ? 'You can still book ' + money(t.equity_exemption.remaining) + ' of long-term share and fund gains tax-free by 31 March.' : "This year's tax-free limit on share and fund gains is used up." }}</p>
+      <section id="tax"><h2>{{ t.estimate.total > 0.5 ? 'About ' + money(t.estimate.total) + ' of tax ' + when(t) : 'No tax to pay ' + when(t) }}</h2>
+        <p>{{ free(t) }}</p>
         @if (t.opportunities; as op) {
-          @if (op.harvest_plan.rows.length) { <details [open]="see() === 'tax'"><summary>Book {{ money(op.harvest_plan.total_gain) }} of gains tax-free</summary><p>Sell these and buy them back. The gain falls inside this year's limit, so it isn't taxed now or later.</p><div class="rows">@for (r of op.harvest_plan.rows; track r.instrument_id) { <a [routerLink]="['/h', r.instrument_id]"><span class="l"><b>{{ r.name }}</b><small>Sell {{ num(r.qty, 3) }}</small></span><span class="r"><b>{{ money(r.gain) }}</b><small>gain</small></span></a> }</div></details> }
-          @if (op.loss_harvest_offsettable > 0.5) { <details><summary>Use {{ money(op.loss_harvest_offsettable) }} of losses against your gains</summary><p>Selling these books a loss that cancels gains you already have this year.</p><div class="rows">@for (r of op.loss_harvest; track r.instrument_id) { <a [routerLink]="['/h', r.instrument_id]"><span class="l"><b>{{ r.name }}</b></span><span class="r"><b>{{ money(r.st_loss + r.lt_loss) }}</b></span></a> }</div></details> }
+          @if (op.harvest_plan.rows.length) { <details [open]="see() === 'tax'"><summary>Make {{ money(op.harvest_plan.total_gain) }} of gains tax-free</summary><p>Sell these before 31 March and buy them back on the next trading day, not the same day. The gain fits in this year's tax-free limit, so you never pay tax on it.</p><div class="rows">@for (r of op.harvest_plan.rows; track r.instrument_id) { <a [routerLink]="['/h', r.instrument_id]"><span class="l"><b>{{ r.name }}</b><small>Sell {{ num(r.qty, 3) }}{{ who(r.instrument_id) }}</small></span><span class="r"><b>{{ money(r.gain) }}</b><small>gain</small></span></a> }</div></details> }
+          @if (op.loss_harvest_offsettable > 0.5) { <details><summary>Use {{ money(op.loss_harvest_offsettable) }} of losses to cut this year's tax</summary><p>These are worth less than you paid. Selling one before 31 March cancels gains you are being taxed on this year. If you still want it, buy it back on the next trading day.</p><div class="rows">@for (r of op.loss_harvest; track r.instrument_id) { <a [routerLink]="['/h', r.instrument_id]"><span class="l"><b>{{ r.name }}</b><small>{{ who(r.instrument_id).slice(2) }}</small></span><span class="r"><b>{{ money(r.st_loss + r.lt_loss) }}</b><small>loss</small></span></a> }</div></details> }
           @for (w of waits(); track w.instrument_id + w.lt_on) { <p>Selling {{ w.name }}? Waiting until {{ day(w.lt_on) }} saves {{ money(w.tax_saving) }} of tax.</p> }
         }
         <details><summary>How the tax adds up</summary>
           @if (t.years.length > 1) { <div class="pick" role="group" aria-label="Tax year">@for (y of t.years.slice(0, 4); track y) { <button [class.on]="y === t.fy" [attr.aria-pressed]="y === t.fy" (click)="year(y)">{{ y.slice(2) }}</button> }</div> }
           <div class="rows">
-            @for (l of t.tax_lines; track $index) { <div><span class="l"><b>{{ l.group }}</b><small>{{ num(l.rate) }}% on {{ rupees(l.taxable) }}</small></span><span class="r"><b>{{ rupees(l.tax) }}</b></span></div> }
-            @if (t.income_total) { <div><span class="l"><b>Dividends and interest</b><small>{{ num(t.slab_rate) }}% on {{ rupees(t.income_total) }}</small></span><span class="r"><b>{{ rupees(t.estimate.income_tax) }}</b></span></div> }
+            @for (l of t.tax_lines; track $index) { <div><span class="l"><b>{{ kind(l.group) }}</b><small>{{ num(l.rate) }}% on {{ rupees(l.taxable) }}</small></span><span class="r"><b>{{ rupees(l.tax) }}</b></span></div> }
+            @if (t.income_total) { <div><span class="l"><b>Dividends and interest</b><small>{{ slab(t) }} on {{ rupees(t.income_total) }}, counted when it is paid to you</small></span><span class="r"><b>{{ rupees(t.estimate.income_tax) }}</b></span></div> }
             @if (t.estimate.surcharge) { <div><span class="l"><b>Surcharge</b></span><span class="r"><b>{{ rupees(t.estimate.surcharge) }}</b></span></div> }
-            <div><span class="l"><b>Cess, 4%</b></span><span class="r"><b>{{ rupees(t.estimate.cess) }}</b></span></div>
-            <div><span class="l"><b>Total</b><small>An estimate; brokerage and STT are not deducted</small></span><span class="r"><b>{{ rupees(t.estimate.total) }}</b></span></div>
+            <div><span class="l"><b>Health and education cess</b><small>4% of the tax</small></span><span class="r"><b>{{ rupees(t.estimate.cess) }}</b></span></div>
+            <div><span class="l"><b>Total</b><small>An estimate for these investments only; brokerage isn't deducted</small></span><span class="r"><b>{{ rupees(t.estimate.total) }}</b></span></div>
             @if (losses(); as c) { <div><span class="l"><b>Losses to carry forward</b><small>File your return on time to keep them, for up to 8 years</small></span><span class="r"><b>{{ rupees(c) }}</b></span></div> }
           </div>
-          @if (t.realized.length) { <h3>Sold this year</h3><div class="rows">@for (r of t.realized; track $index) { <a [routerLink]="['/h', r.instrument_id]"><span class="l"><b>{{ r.name }}</b><small>{{ num(r.qty, 3) }}, {{ day(r.buy_date) }} to {{ day(r.sell_date) }}</small></span><span class="r"><b [class.bad]="r.gain < 0">{{ rupees(r.gain) }}</b><small>{{ r.term === 'LTCG' ? 'long term' : r.term === 'STCG' ? 'short term' : 'same day' }}</small></span></a> }</div> }
+          @if (t.realized.length) { <h3>Sold in {{ t.fy.slice(2) }}</h3><div class="rows">@for (r of t.realized; track $index) { <a [routerLink]="['/h', r.instrument_id]"><span class="l"><b>{{ r.name }}</b><small>{{ num(r.qty, 3) }} units, bought {{ day(r.buy_date) }}, sold {{ day(r.sell_date) }}</small></span><span class="r"><b [class.bad]="r.gain < 0">{{ rupees(r.gain) }}</b><small>{{ r.term === 'LTCG' ? 'long term' : r.term === 'STCG' ? 'short term' : 'same day' }}</small></span></a> }</div> }
         </details>
       </section>
     }
 
     <section id="goals"><h2>{{ goalSays() }}</h2>
       @for (g of data.answers()?.goals ?? []; track g.id) {
-        <div class="goal"><button (click)="open(g)" [disabled]="g.kind === 'retirement' || !auth.canWrite()"><span class="l"><b>{{ g.name }}</b><small>{{ status(g) }}</small></span><b>{{ money(g.target) }}</b></button>
+        <div class="goal"><button (click)="open(g)" [disabled]="g.kind === 'retirement' || !auth.canWrite()"><span class="l"><b>{{ g.name }}</b><small>{{ money(g.current) }} so far. {{ status(g) }}</small></span><b>{{ money(g.target) }}</b></button>
           <span class="bar"><i [style.width.%]="share(g)"></i></span></div>
       }
       @if (goal(); as f) {
@@ -122,7 +123,7 @@ export class ReviewComponent {
   mixSays = computed(() => {
     const w = this.mix()[0], mine = this.data.overview()?.targets.has_mine, plan = mine ? 'your plan' : 'the suggested mix';
     if (!w || Math.abs(this.off(w)) < 3) return `Your money is spread close to ${plan}`;
-    return `${this.name(w.key)} ${w.key.startsWith('equity') || ['mutual_funds', 'others'].includes(w.key) ? 'are' : 'is'} ${num(Math.abs(this.off(w)), 0)} points ${this.off(w) > 0 ? 'over' : 'under'} ${plan}`;
+    return `${this.name(w.key)} ${['epf', 'p2p'].includes(w.key) ? 'is' : 'are'} ${num(w.pct, 0)}% of your money; ${plan} says ${num(this.aim(w), 0)}%`;
   });
   amount: number | null = null;
   fill = signal<Fill['rows'] | null>(null);
@@ -142,6 +143,17 @@ export class ReviewComponent {
   // ── tax ──
   tax = signal<Tax | null>(null);
   waits = computed(() => (this.tax()?.opportunities?.upcoming_long_term ?? []).filter(w => w.tax_saving > 500).slice(0, 2));
+  /** Whose it is, when the whole family is on screen. */
+  who(id: number) { const p = this.data.positions().find(x => x.id === id); return p && this.auth.canSwitch() && !this.auth.member() && this.auth.members().length > 1 ? ', ' + this.auth.nameOf(p.owner) : ''; }
+  kind = (k: string) => ({ ST: 'Short-term gains', LT: 'Long-term gains', SP: 'Same-day trades' } as Record<string, string>)[k] ?? k;
+  slab = (t: Tax) => t.slab_rate === null ? "Each person's slab" : num(t.slab_rate) + '%';
+  when = (t: Tax) => t.fy === t.years[0] ? 'so far this year' : `for ${t.fy.slice(2)}`;
+  free = (t: Tax) => {
+    const x = t.equity_exemption, many = t.people?.length ?? 1, now = t.fy === t.years[0];
+    const rule = `Long-term gains on shares and equity funds are tax-free up to ${money(x.limit / many)} a year${many > 1 ? ' for each person' : ''}.`;
+    if (many > 1) return `${rule} ${now ? 'Left until 31 March' : 'Left unused'}: ${t.people!.map(p => `${this.auth.nameOf(p.owner)} ${money(p.exempt_left)}`).join(', ')}.`;
+    return `${rule} ${x.remaining < 1 ? (now ? "You've used all of this year's." : 'You used all of it.') : now ? `You have ${money(x.remaining)} left until 31 March.` : `You left ${money(x.remaining)} unused.`}`;
+  };
   losses = computed(() => { const s = this.tax()?.set_off; return s ? s.carry_forward_st + s.carry_forward_lt : 0; });
   async year(fy?: string) { try { this.tax.set(await this.api.get<Tax>('/tax', { fy })); } catch { /* the rest of the page still stands */ } }
 
@@ -150,8 +162,8 @@ export class ReviewComponent {
   error = signal('');
   parts = computed(() => (this.data.settings()['segments'] as string[] | undefined) ?? []);
   goalSays = computed(() => { const g = this.data.answers()?.goals ?? [], late = g.filter(x => x.status === 'off_track' || x.status === 'at_risk').length; return !g.length ? 'No goals yet' : late ? `${some(late, 'goal')} behind` : g.length === 1 ? 'Your goal is on track' : 'Your goals are on track'; });
-  share = (g: Goal) => Math.max(1, Math.min(100, (g.projected / (g.target || 1)) * 100));
-  status = (g: Goal) => g.status === 'achieved' ? 'You already have it' : g.status === 'on_track' ? `On track for ${day(g.date)}` : g.extra > 0 ? `${money(g.extra)} more a month gets there by ${day(g.date)}` : `Heading for ${money(g.projected)} by ${day(g.date)}`;
+  share = (g: Goal) => Math.max(1, Math.min(100, (g.current / (g.target || 1)) * 100));
+  status = (g: Goal) => g.status === 'achieved' ? 'You already have it' : g.status === 'on_track' ? `On track for ${day(g.date)}` : g.extra > 0 ? `About ${money(g.extra)} more a month gets there by ${day(g.date)}` : `Heading for ${money(g.projected)} by ${day(g.date)}`;
   async open(g: Goal | null) {
     this.error.set('');
     this.goal.set(g ? { id: +g.id, name: g.name, target_amount: g.target, target_date: g.date, allocation: { ...(g.allocation ?? {}) } } : { name: '', target_amount: null, target_date: '', allocation: {} });

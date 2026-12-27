@@ -42,8 +42,9 @@ def _range_start(rng: str, first: date, today: date) -> date:
 
 def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[str, list], fx_hist: list,
                   bench_hist: dict[str, dict], today: date | None = None, rng: str = "ALL",
-                  usd_inr: float | None = None, p2p_recovery: float | None = None, cash: list[dict] | None = None) -> dict:
-    """Daily value history, returns, risk and benchmarks. Today's value uses the same prices and USD/INR rate as
+                  usd_inr: float | None = None, p2p_recovery: float | None = None, cash: list[dict] | None = None,
+                  every_day: bool = False) -> dict:
+    """Daily value history, returns, risk and benchmarks. `series` is thinned for drawing unless `every_day`. Today's value uses the same prices and USD/INR rate as
     compute_portfolio (`usd_inr`, each holding's last price), so the two engines agree on today."""
     today = today or date.today()
     if not txns:
@@ -395,7 +396,7 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
 
     # ── series, downsampled for transport ──
     window = list(range(i0, len(days)))
-    step = max(1, len(window) // 400)
+    step = 1 if every_day else max(1, len(window) // 400)
     picks = window[::step]
     if picks[-1] != window[-1]:
         picks.append(window[-1])

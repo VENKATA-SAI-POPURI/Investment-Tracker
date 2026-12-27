@@ -62,9 +62,9 @@ def test_market_comparison_needs_every_price():
 def test_bench_verdicts_and_labels():
     _, _, v = view()
     by = {g["key"]: g for g in v["groups"]}
-    assert by[d.GRP_EQ_IN]["bench"]["label"] == "Nifty 500"
-    assert by[d.GRP_EPF]["bench"]["label"] == "EPFO rate"
-    assert by[d.GRP_MF]["bench"]["label"].endswith("mix")      # one equity fund, one debt fund
+    assert by[d.GRP_EQ_IN]["bench"]["where"] == "in the Nifty 500"
+    assert by[d.GRP_EPF]["bench"]["where"] == "at EPFO's rate"
+    assert by[d.GRP_MF]["bench"]["where"] == "in the Nifty 500 and a 7% FD"      # one equity fund, one debt fund
     for g in v["groups"]:
         b = g["bench"]
         if b and b["diff"] is not None:

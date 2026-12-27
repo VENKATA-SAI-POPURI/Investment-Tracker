@@ -17,7 +17,7 @@ from .analytics import trace as trace_mod
 from .analytics import tax as tax_mod
 from .analytics.history import build_history
 from .analytics.portfolio import compute_portfolio, to_date
-from .analytics.tax import compute_tax
+from .analytics.tax import compute_tax, family_tax
 from .ledger import Ledger
 
 PRICE_TTL_MIN = 15
@@ -157,10 +157,19 @@ class Services:
     def _context(self, scope: str | None, settings: dict) -> dict:
         port, data = self.portfolio(scope, settings)
         fy = d.fy_of(date.today().isoformat())
-        tax = compute_tax(port, data["transactions"], data["instruments"], fy, self._slab(settings), other_income=self._income(settings))
+        tax = self._year_tax(scope, settings, fy)
         sips = self.ledger.sips(scope)
         return {"port": port, "data": data, "fy": fy, "tax": tax,
                 "goals": self._project_goals(scope, port, settings, sips), "sips": sips, "adherence": None}
+
+    def _year_tax(self, scope: str | None, settings: dict, fy: str) -> dict:
+        """One year's tax. The family's is each person's own tax added up: a tax-free limit, a slab and a loss belong to
+        one person and never touch another's."""
+        port, data = self.portfolio(scope, settings)
+        owners = sorted({i["owner"] for i in data["instruments"]})
+        if scope is None and len(owners) > 1:
+            return family_tax([(o, self._year_tax(o, self.ledger.get_settings(o, "user"), fy)) for o in owners])
+        return compute_tax(port, data["transactions"], data["instruments"], fy, self._slab(settings), other_income=self._income(settings))
 
     @staticmethod
     def _income(settings: dict) -> float | None:
@@ -199,15 +208,17 @@ class Services:
         Lets a fast endpoint use an expensive result (e.g. performance) only when it is already warm."""
         return self.ledger._peek(self._key(*key))
 
-    def performance(self, scope: str | None, rng: str = "ALL", segment: str | None = None) -> dict:
+    def performance(self, scope: str | None, rng: str = "ALL", segment: str | None = None, every_day: bool = False) -> dict:
         rec = self._request_recovery()
-        return self._memo("performance", scope, rng, segment, rec, fn=lambda: self._performance(scope, rng, segment, rec))
+        key = ("performance", scope, rng, segment, rec, *(["daily"] if every_day else []))
+        return self._memo(*key, fn=lambda: self._performance(scope, rng, segment, rec, every_day))
 
     def peek_performance(self, scope: str | None, rng: str = "ALL") -> dict | None:
         """The whole-portfolio history for `rng` if it is already built (never builds it)."""
         return self._peek("performance", scope, rng, None, self._request_recovery())
 
-    def _performance(self, scope: str | None, rng: str, segment: str | None, rec: float = P2P_DEFAULT_RECOVERY) -> dict:
+    def _performance(self, scope: str | None, rng: str, segment: str | None, rec: float = P2P_DEFAULT_RECOVERY,
+                     every_day: bool = False) -> dict:
         data = self.ledger.load(scope)
         insts, txns = data["instruments"], data["transactions"]
         if segment:
@@ -230,7 +241,7 @@ class Services:
         bench_hist = {k: {**px.BENCHMARKS[k], "points": hist.get(px.BENCHMARKS[k]["symbol"], [])} for k in bench_keys}
         result = build_history(insts, txns, {s: hist.get(s, []) for s in symbols}, hist.get(px.USDINR, []), bench_hist,
                                rng=rng, usd_inr=self.usd_inr(), p2p_recovery=rec,
-                               cash=data["cash_movements"] if segment in (None, d.SEG_P2P) else None)
+                               cash=data["cash_movements"] if segment in (None, d.SEG_P2P) else None, every_day=every_day)
         result["segment"] = segment
         return result
 
@@ -340,8 +351,7 @@ class Services:
         if fy == ctx["fy"]:
             base = ctx["tax"]
         else:
-            base = self._memo("tax", scope, settings, fy, date.today(), fn=lambda: compute_tax(
-                port, data["transactions"], data["instruments"], fy, self._slab(settings), other_income=self._income(settings)))
+            base = self._memo("tax", scope, settings, fy, date.today(), fn=lambda: self._year_tax(scope, settings, fy))
         years = {d.fy_of(r["sell_date"]) for r in port["realized_lots"]}
         years |= {d.fy_of(str(t["date"])) for t in data["transactions"]
                   if t["type"] in (d.DIVIDEND, d.REPAYMENT, d.INTEREST, d.MATURITY)}
@@ -464,6 +474,10 @@ class Services:
         ValueError), which the route turns into a 400. Memoised on ('whatif', scope, slab, iid, qty, price, date,
         today); an error is never memoised."""
         today = date.today()
+        if scope is None:      # the sale is taxed with its owner's other gains, not the family's
+            owner = next((i["owner"] for i in self.ledger.load(None)["instruments"] if i["id"] == iid), None)
+            if owner:
+                scope, settings = owner, self.ledger.get_settings(owner, "user")
         slab = self._slab(settings)
 
         def build() -> dict:

@@ -19,7 +19,7 @@ TYPE_LABEL = {d.BUY: "Buy", d.SELL: "Sell", d.DIVIDEND: "Dividend", d.INTEREST: 
 
 
 def _inr(v: float) -> str:
-    s = f"{abs(v):,.0f}" if abs(v) >= 100 else f"{abs(v):,.2f}"
+    s = f"{abs(v):,.0f}" if abs(v) >= 100 or round(v, 2) == int(v) else f"{abs(v):,.2f}"
     # Indian grouping: 1,23,45,678
     if abs(v) >= 1e5:
         whole, _, frac = f"{abs(v):.0f}".partition(".")
@@ -53,7 +53,7 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
     ac, typ = inst["asset_class"], t["type"]
     amt = _f(t["amount"])
     qty = _f(t.get("quantity"))
-    unit = "shares" if ac == d.EQUITY else "units"
+    unit = "shares" if ac == d.EQUITY else "grams" if (inst.get("category") or "").lower() == "physical" else "units"
     pos = next((p for p in port["positions"] if p["id"] == inst["id"]), None)
     ordered = sorted(inst_txns, key=_key)
     before = [x for x in ordered if _key(x) < _key(t)]
@@ -73,7 +73,7 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
                            f"You held only {_q(held)} {unit}: {_q(qty - held)} have no buy behind them",
                            tone="brand" if ok else "warn", icon="shieldCheck", code="ledger.py · Ledger._validate_txn"))
     elif unitised and typ == d.BUY and qty:
-        steps.append(_step("saved", "Saved", f"A new lot of {_q(qty)} {unit} at {_inr(amt / qty)} each",
+        steps.append(_step("saved", "Saved", f"{_q(qty)} {unit} at {_inr(amt / qty)} each",
                            icon="shieldCheck", code="ledger.py · Ledger.add_transaction"))
     else:
         steps.append(_step("saved", "Saved", f"{label} of {_inr(amt)} on {t['date']}"
@@ -93,8 +93,8 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
             steps.append(_step("cash", "Cash in and out", "None: automatic cash entries are switched off in Settings",
                                tone="warn", icon="wallet2", code=code))
         elif expected:
-            steps.append(_step("cash", "Cash in and out", "None linked, though this rule makes one. The entry may predate "
-                               "the rule, or the cash entry was deleted.", tone="warn", icon="wallet2", code=code))
+            steps.append(_step("cash", "Cash in and out", "None is linked to this entry, though there usually is one. "
+                               "It may have been deleted.", tone="warn", icon="wallet2", code=code))
         else:
             steps.append(_step("cash", "Cash in and out", "None: " + ((rule or {}).get("note") or "this kind of entry creates none"),
                                tone="warn" if (rule or {}).get("note") else "info", icon="wallet2", code=code))
@@ -105,15 +105,15 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
         if typ == d.BUY and qty:
             lot = next((l for l in lots_all if l.txn_id == t.get("id")), None)
             left = lot.qty if lot else 0.0
-            steps.append(_step("lots", "Lot recorded", f"{_q(left)} of {_q(qty)} still open" + (f", {_q(qty - left)} sold since" if qty - left > EPS else ""),
+            steps.append(_step("lots", "These units now", f"{_q(left)} of {_q(qty)} still with you" + (f", {_q(qty - left)} sold since" if qty - left > EPS else ""),
                                formula=f"{_inr(amt)} ÷ {_q(qty)} = {_inr(amt / qty)} each", icon="layers",
                                code="analytics/portfolio.py · run_fifo"))
         elif typ == d.SELL:
             mine = [r for r in realized_all if r.sell_txn_id == t.get("id")]
             cost = sum(r.cost for r in mine)
-            items = [f"{_q(r.qty)} from the lot of {r.buy_date} at {_inr(r.cost / r.qty) if r.qty else '—'} = {_inr(r.cost)}"
+            items = [f"{_q(r.qty)} bought on {r.buy_date} at {_inr(r.cost / r.qty) if r.qty else '—'} = {_inr(r.cost)}"
                      + (" (no buy found)" if r.cost == 0 and r.buy_date == r.sell_date else "") for r in mine]
-            steps.append(_step("lots", "Matched to the oldest lots (FIFO)", f"{len(mine)} lot{'s' if len(mine) != 1 else ''} used",
+            steps.append(_step("lots", "What the sold units had cost", f"The oldest units are sold first, from {len(mine)} purchase{'s' if len(mine) != 1 else ''}",
                                formula=f"cost = {_inr(cost)}", icon="layers", code="analytics/portfolio.py · run_fifo", items=items))
             gain = amt - cost
             tc = inst.get("tax_class") or d.default_tax_class(ac, inst.get("market"), inst.get("category"), inst["name"])
@@ -124,14 +124,14 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
             term = "mixed short- and long-term" if len(terms) > 1 else (terms.pop() if terms else "—")
             if rules and all(r["lt_months"] is None for r in rules):
                 term = "taxed at your slab rate (no long-term rate for this kind)"
-            steps.append(_step("gain", "Gain booked", f"{term[:1].upper() + term[1:]} · held up to {held} days",
+            steps.append(_step("gain", "Gain on the sale" if gain >= 0 else "Loss on the sale", f"{term[:1].upper() + term[1:]} · held up to {held} days",
                                formula=f"{_inr(amt)} − {_inr(cost)} = {_inr(gain)}", tone="good" if gain >= 0 else "bad",
                                icon="sparkles", code="analytics/portfolio.py · RealizedLot / analytics/tax.py · rule_for"))
         elif typ == d.BONUS:
-            steps.append(_step("lots", "Bonus lot", f"{_q(qty)} {unit} added at zero cost, dated {t['date']}",
+            steps.append(_step("lots", "Bonus shares", f"{_q(qty)} {unit} added at no cost, dated {t['date']}",
                                icon="layers", code="analytics/portfolio.py · run_fifo"))
         elif typ == d.SPLIT:
-            steps.append(_step("lots", "Split", f"Every open lot now has {_q(qty)}× the units; cost and dates unchanged",
+            steps.append(_step("lots", "Split", f"You now have {_q(qty)} for every one you had; what you paid and when stay the same",
                                icon="layers", code="analytics/portfolio.py · run_fifo"))
         if t.get("kind") in d.MOVES:
             steps.append(_step("move", {"demerger": "Demerger", "merger": "Merger", "transfer": "Moved within the family"}[t["kind"]],
@@ -142,8 +142,8 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
             la, _, _ = run_fifo(inst["id"], upto)
             qb, cb = sum(l.qty for l in lb), sum(l.cost for l in lb)
             qa, ca = sum(l.qty for l in la), sum(l.cost for l in la)
-            steps.append(_step("after", "Holding after", f"{_q(qb)} → {_q(qa)} {unit}" + (f" · avg cost {_inr(ca / qa)}" if qa > EPS else ""),
-                               formula=f"cost {_inr(cb)} → {_inr(ca)}", icon="pieChart", code="analytics/portfolio.py · _tradable_position"))
+            steps.append(_step("after", "Holding after", f"{_q(qb)} → {_q(qa)} {unit}" + (f", {_inr(ca / qa)} each on average" if qa > EPS else ""),
+                               formula=f"Total cost: {_inr(cb)} → {_inr(ca)}", icon="pieChart", code="analytics/portfolio.py · _tradable_position"))
     elif ac == d.P2P and typ == d.REPAYMENT:
         principal = t.get("principal")
         if principal is None:
@@ -155,12 +155,12 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
                                icon="pieChart", code="analytics/portfolio.py · _p2p_position"))
     elif ac == d.FIXED_DEPOSIT and typ == d.MATURITY:
         dep = sum(_f(x["amount"]) for x in ordered if x["type"] == d.BUY)
-        steps.append(_step("after", "FD closed", "Its value drops to zero; the gain is booked",
+        steps.append(_step("after", "FD closed", "The deposit and its interest came back to you",
                            formula=f"{_inr(amt)} − {_inr(dep)} deposited = {_inr(amt - dep)}", tone="good",
                            icon="pieChart", code="analytics/portfolio.py · _fd_position"))
     elif ac == d.EPF:
         bal = sum(_f(x["amount"]) * (1 if x["type"] in (d.BUY, d.CREDIT) else -1 if x["type"] == d.SELL else 0) for x in upto)
-        steps.append(_step("after", "EPF balance after", _inr(bal), icon="piggy", code="analytics/portfolio.py · epf_balance"))
+        steps.append(_step("after", "Balance after", _inr(bal), icon="piggy", code="analytics/portfolio.py · epf_balance"))
 
     # 4 · return (XIRR): is it a cash flow, and with which sign?
     if pos is not None:
@@ -168,17 +168,16 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
         fl = external_flows(pos, [t], owners, today)
         if fl:
             v = fl[0][1]
-            steps.append(_step("xirr", "Yearly return", f"Counted as {'+' if v > 0 else ''}{_inr(v)} on {fl[0][0].isoformat()} "
-                               f"({'money back to you' if v > 0 else 'money you put in'})", tone="info", icon="repeat",
+            steps.append(_step("xirr", "Yearly return", f"{'Money back to you' if v > 0 else 'Money you put in'}: {_inr(abs(v))} on {fl[0][0].isoformat()}", tone="info", icon="repeat",
                                code="analytics/portfolio.py · external_flows"))
         else:
-            why = ("it happens inside your US broker account; the rupee transfer to that account is the cash flow"
+            why = ("it happens inside your US broker account; the rupees you sent to that account are what count"
                    if pos["segment"] == d.SEG_EQ_US and pos["owner"] in owners and typ in (d.BUY, d.SELL, d.DIVIDEND, d.INTEREST)
-                   else "the loan is funded from your P2P wallet; money you added to the wallet is the cash flow "
+                   else "the loan came from your P2P wallet, so what counts is the money you added to the wallet "
                         "(or this amount on this date, if no top-up was recorded before it)"
                    if ac == d.P2P and typ == d.BUY
                    else "no money crossed into or out of the portfolio")
-            steps.append(_step("xirr", "Yearly return", f"Not a cash flow: {why}", tone="info", icon="repeat",
+            steps.append(_step("xirr", "Yearly return", f"Doesn't count as money in or out: {why}", tone="info", icon="repeat",
                                code="analytics/portfolio.py · external_flows"))
 
     # 5 · tax
@@ -186,16 +185,16 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
     tc = inst.get("tax_class") or d.default_tax_class(ac, inst.get("market"), inst.get("category"), inst["name"])
     if typ == d.SELL and ac in d.TRADABLE:
         r = rule_for(tc, str(t["date"])[:10])
-        text = f"{fy} · capital gain" + (" · equity: long-term gains up to ₹1.25 L a year are tax-free" if r["exempt"] else "")
+        text = f"Counts in your {fy[2:]} tax as a capital gain" + (". Long-term gains up to ₹1.25 L a year are tax-free" if r["exempt"] else "")
     elif typ == d.BUY and ac in d.TRADABLE:
         r = rule_for(tc, max(today.isoformat(), str(t["date"])[:10]), str(t["date"])[:10])
-        text = f"No tax on buying. Long-term after {r['lt_months']} months" if r["lt_months"] else "No tax on buying; gains are taxed at your slab rate"
+        text = f"No tax on buying. Held for more than {r['lt_months']} months, a gain counts as long-term" if r["lt_months"] else "No tax on buying; gains are taxed at your slab rate"
     elif typ in (d.DIVIDEND, d.INTEREST) or (typ == d.REPAYMENT and ac == d.P2P):
-        text = f"{fy} · income taxed at your slab rate"
+        text = f"{'The interest' if typ != d.DIVIDEND else 'The dividend'} is income for {fy[2:]}, taxed at your slab rate"
     elif tc == d.TAX_EXEMPT:
-        text = "EPF and NPS sit outside capital gains"
+        text = "Not taxed as a capital gain"
     else:
-        text = f"{fy} · nothing taxable from this entry by itself"
+        text = "Nothing to tax from this entry by itself"
     steps.append(_step("tax", "Tax", text, tone="info", icon="receiptText", code="analytics/tax.py · compute_tax"))
 
     # 6 · where it shows
@@ -227,8 +226,8 @@ def data_checks(port: dict, txns: list[dict], instruments: list[dict], settings:
         [{"instrument_id": p["id"], "name": p["name"], "detail": f"{_q(p['unmatched_sell_qty'])} units unmatched"}
          for p in pos if p.get("unmatched_sell_qty")], "Add the missing buy, or fix the sale's quantity.")
     add("missing-prices", "warn", "Holdings without a price",
-        "These are valued at what you paid until a ticker is added.",
-        [{"instrument_id": p["id"], "name": p["name"], "detail": "valued at cost"} for p in pos
+        "These count at what you paid, so their gain or loss doesn't show yet.",
+        [{"instrument_id": p["id"], "name": p["name"], "detail": f"counted at {_inr(_f(p['value']))}"} for p in pos
          if p.get("is_open") and p["asset_class"] in d.TRADABLE and not p.get("has_price")],
         "Open the holding, then Details, and add its ticker or today's price.")
     add("fd-past-maturity", "warn", "FDs past their maturity date",
@@ -245,9 +244,9 @@ def data_checks(port: dict, txns: list[dict], instruments: list[dict], settings:
         [{"instrument_id": t["instrument_id"], "name": inst_map.get(t["instrument_id"], {}).get("name", "?"),
           "detail": f"{t['date']} · {_inr(_f(t['amount']))}", "txn_id": t["id"]} for t in unsplit],
         "Edit each repayment and enter its interest; imports from LenDenClub fill this in.")
-    add("p2p-overdue", "warn", "P2P loans overdue more than 30 days",
-        "Still valued at the full amount left. If the platform shows them as defaulted, mark them so.",
-        [{"instrument_id": p["id"], "name": p["name"], "detail": f"{p['overdue_days']} days late · {_inr(_f(p.get('outstanding')))} left"}
+    add("p2p-overdue", "warn", "P2P loans more than 30 days late",
+        "They still count at the full amount left. If the platform calls one defaulted, mark it so and it counts as nothing.",
+        [{"instrument_id": p["id"], "name": p["name"], "detail": f"due {p.get('next_due') or p.get('maturity_date')}, not paid; {_inr(_f(p.get('outstanding')))} left"}
          for p in pos if p["asset_class"] == d.P2P and (p.get("overdue_days") or 0) > 30],
         "Open the loan, then Details, and set its status.")
     w = [p for p in pos if p.get("status") == "wallet" and (p.get("wallet") or {}).get("topups", 0) > 1]
@@ -255,7 +254,7 @@ def data_checks(port: dict, txns: list[dict], instruments: list[dict], settings:
         "Their amount counts as added to the wallet on the loan date. Record your top-ups under Add for exact "
         "money-in figures and an exact wallet balance.",
         [{"instrument_id": p["id"], "name": p["name"], "detail": f"{_inr(p['wallet']['topups'])} counted as added on loan dates"}
-         for p in w], "Add your bank → wallet top-ups, or your current wallet balance as one top-up.")
+         for p in w], "Under Add, choose P2P wallet and enter the money you moved into it.")
     add("wallet-negative", "bad", "USD wallet below zero",
         "US stock buys used more dollars than were sent to the account.",
         [{"instrument_id": p["id"], "name": p["name"], "detail": f"${p.get('balance_usd', 0):,.2f}"} for p in pos

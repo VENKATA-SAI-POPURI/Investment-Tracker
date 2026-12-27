@@ -21,7 +21,7 @@ import { ReviewComponent } from './review.component';
       <section class="left">
         <h1 class="big"><span class="sr">Worth </span>{{ money(shown()) }}</h1>
         <p class="say" aria-live="off">
-          @if (then(); as t) { {{ data.net()?.rows?.length ? 'in investments ' : '' }}on {{ day(t.date) }}, {{ money(t.net_invested) }} put in }
+          @if (then(); as t) { {{ data.net()?.rows?.length ? 'in investments ' : '' }}on {{ day(t.date) }}, {{ money(Math.abs(t.value - t.net_invested)) }} {{ t.value < t.net_invested ? 'less' : 'more' }} than you put in }
           @else if (o.totals.value > 0) { @if (data.net()?.rows?.length) { {{ money(o.totals.value) }} invested, }{{ money(gain()) }} {{ o.totals.gain < 0 ? 'less' : 'more' }} than you put in@if (o.totals.xirr !== null) {@if (o.totals.xirr >= 0) {, {{ pct(o.totals.xirr) }} a year} } }
         </p>
         @if (o.totals.value > 0) { <layers-chart [groups]="o.groups" [series]="data.series()" (at)="then.set($event)" /> }
@@ -66,6 +66,7 @@ import { ReviewComponent } from './review.component';
 export class HomeComponent {
   data = inject(Data);
   auth = inject(AuthService);
+  Math = Math;
   money = money;
   pct = pct;
   day = day;

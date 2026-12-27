@@ -35,7 +35,7 @@ interface Sip { id: number; name: string; amount: number; day_of_month: number |
         <form class="stack" (ngSubmit)="saveTax()"><div class="pair">
           <label class="field"><span>Your slab</span><select class="in" name="slab" [(ngModel)]="slab">@for (s of slabs; track s) { <option [ngValue]="s">{{ s }}%</option> }</select></label>
           <label class="field"><span>Other income a year</span><input class="in" type="number" inputmode="numeric" min="0" name="inc" [(ngModel)]="income" /></label></div>
-          <p>Income is used only to work out surcharge, which starts above ₹50 lakh.</p><div class="row2"><button class="btn main">Save tax details</button></div></form></details>
+          <p>{{ whose() }}Income is used only to work out surcharge, which starts above ₹50 lakh.</p><div class="row2"><button class="btn main">Save tax details</button></div></form></details>
 
       <details name="set" (toggle)="$any($event.target).open && loadSips()"><summary>Regular investments</summary>
         <p>The app asks you to confirm these each month. It also notices ones you make every month without setting them here.</p>
@@ -102,6 +102,8 @@ export class SettingsComponent {
   sure = signal('');
   missing = computed(() => this.data.portfolio()?.totals.missing_prices ?? []);
   who = computed(() => this.auth.canSwitch() ? (this.auth.member() ? `This is ${this.auth.showing()}'s plan.` : "This is the family's plan. To set one person's, choose their name on Home first.") : '');
+
+  whose = computed(() => !this.auth.canSwitch() ? '' : this.auth.member() ? `These are ${this.auth.showing()}'s. ` : "Used for everyone who hasn't set their own; to set one person's, choose their name on Home first. ");
 
   private async act(f: () => Promise<unknown>, said = '') {
     this.error.set(''); this.note.set(''); this.sure.set('');

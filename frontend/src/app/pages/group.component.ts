@@ -5,8 +5,8 @@ import { AuthService } from '../data/auth';
 import { Data } from '../data/data';
 import { group, grew, holds, made, money, pct, rupees, some, day } from '../data/words';
 
-interface Explain { value: number; put_in: number; taken_out: number; gain: number; xirr: number | null; flows: number; first_date: string | null;
-  market: { labels: string[]; xirr: number | null; end_value: number | null; how: string }; issues: { title: string; fix: string | null }[]; }
+interface Explain { value: number; put_in: number; taken_out: number; gain: number; xirr: number | null; times_in: number; times_out: number; first_date: string | null;
+  market: { where: string | null; xirr: number | null; end_value: number | null; how: string }; issues: { title: string; fix: string | null }[]; }
 
 /** One layer opened: what it is worth, how it did against its market, and what is in it. */
 @Component({
@@ -25,7 +25,7 @@ interface Explain { value: number; put_in: number; taken_out: number; gain: numb
     <div class="rows">
       @for (p of open(); track p.id) {
         @if (p.id > 0) { <a [routerLink]="['/h', p.id]"><span class="l"><b>{{ p.name }}</b><small>{{ holds(p) }}{{ who(p.owner) }}</small></span><span class="r"><b>{{ money(p.value) }}</b><small [class.bad]="grew(p).bad">{{ grew(p).text }}</small></span></a> }
-        @else { <div><span class="l"><b>{{ p.name }}</b><small>{{ holds(p) }}{{ who(p.owner) }}</small></span><span class="r"><b>{{ money(p.value) }}</b></span></div> }
+        @else { <div><span class="l"><b>{{ p.name }}</b><small>{{ holds(p) }}{{ who(p.owner) }}</small></span><span class="r"><b>{{ money(p.value) }}</b><small [class.bad]="grew(p).bad">{{ grew(p).text }}</small></span></div> }
       } @empty { <p>Nothing here yet.</p> }
     </div>
     @if (past().length) {
@@ -36,12 +36,12 @@ interface Explain { value: number; put_in: number; taken_out: number; gain: numb
       @for (i of w.issues; track i.title) { <div class="sheet fix"><b>{{ i.title }}</b><p>{{ i.fix }}</p></div> }
       <details><summary>How these figures are worked out</summary>
         <div class="rows">
-          <div><span class="l"><b>Put in</b><small>{{ some(w.flows, 'dated payment') }} since {{ day(w.first_date) }}</small></span><span class="r"><b>{{ rupees(w.put_in) }}</b></span></div>
-          <div><span class="l"><b>Taken out</b><small>Sales, dividends, interest, repayments</small></span><span class="r"><b>{{ rupees(w.taken_out) }}</b></span></div>
+          <div><span class="l"><b>Put in</b><small>{{ w.times_in === 1 ? 'One payment on ' : some(w.times_in, 'payment') + ' since ' }}{{ day(w.first_date) }}{{ into() }}</small></span><span class="r"><b>{{ rupees(w.put_in) }}</b></span></div>
+          <div><span class="l"><b>Taken out</b><small>{{ w.times_out ? some(w.times_out, 'payment') + ' back to you' : 'Nothing yet' }}</small></span><span class="r"><b>{{ rupees(w.taken_out) }}</b></span></div>
           <div><span class="l"><b>Worth now</b></span><span class="r"><b>{{ rupees(w.value) }}</b></span></div>
           <div><span class="l"><b>Gain</b><small>Worth now, plus taken out, minus put in</small></span><span class="r"><b [class.bad]="w.gain < 0">{{ rupees(w.gain) }}</b></span></div>
-          <div><span class="l"><b>A year</b><small>The yearly rate that turns those payments into today's worth, counting each from its own date (XIRR)</small></span><span class="r"><b>{{ pct(w.xirr) }}</b></span></div>
-          @if (w.market.end_value !== null) { <div><span class="l"><b>In {{ w.market.labels.join(' and ') }}</b><small>The same payments on the same days would now be worth {{ rupees(w.market.end_value) }}</small></span><span class="r"><b>{{ pct(w.market.xirr) }}</b></span></div> }
+          <div><span class="l"><b>Yearly return</b><small>Counts every payment from the day you made it (also called XIRR)</small></span><span class="r"><b>{{ pct(w.xirr) }}</b></span></div>
+          @if (w.market.end_value !== null) { <div><span class="l"><b>Same money {{ w.market.where }}</b><small>Paid in and out on the same days, it would now be worth {{ rupees(w.market.end_value) }}</small></span><span class="r"><b>{{ pct(w.market.xirr) }}</b></span></div> }
         </div></details>
     }
   </div>`,
@@ -62,6 +62,8 @@ export class GroupComponent {
   old = signal(false);
   why = signal<Explain | null>(null);
 
+  /** Where the money goes first, when that isn't the holding itself. */
+  into = computed(() => ({ equity_global: ', to your US account', p2p: ', to your P2P wallet' } as Record<string, string>)[this.key()] ?? '');
   g = computed(() => group(this.key()));
   row = computed(() => this.data.overview()?.groups.find(r => r.key === this.key()));
   private mine = computed(() => this.data.positions().filter(p => p.group === this.key()).sort((a, b) => b.value - a.value));
@@ -78,7 +80,7 @@ export class GroupComponent {
     const gain = `${money(Math.abs(r.gain))} ${r.gain < 0 ? 'less' : 'more'} than you put in`, b = r.bench;
     if (r.xirr === null) return gain + '.';
     if (!b || b.xirr === null || b.verdict === null) return `${gain}. You ${made(r.xirr)}.`;
-    return `${gain}. You ${made(r.xirr)}; ${b.verdict === 'same' ? 'so did' : `the same money ${/rates?$/.test(b.label) ? 'at' : 'in'}`} ${/(rates?|mix)$/.test(b.label) ? 'the ' : ''}${b.label}${b.verdict === 'same' ? '' : ` would have ${made(b.xirr)}`}.`;
+    return `${gain}. You ${made(r.xirr)}${b.verdict === 'same' ? `, about the same as ${b.where}` : `; ${b.where} the same money would have ${made(b.xirr)}`}.`;
   });
 
   constructor() {

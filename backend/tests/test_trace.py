@@ -33,20 +33,20 @@ def test_sell_matches_the_oldest_lot_and_books_the_gain():
     assert gain["formula"] == "₹7,600 − ₹7,450 = ₹150" and gain["text"].startswith("Long-term")
     after = step(res, "after")
     assert after["text"].startswith("30 → 25 shares") and "₹1,650" in after["text"]
-    assert after["formula"] == "cost ₹48,700 → ₹41,250"
-    assert "+₹7,600" in step(res, "xirr")["text"]
+    assert after["formula"] == "Total cost: ₹48,700 → ₹41,250"
+    assert "Money back to you: ₹7,600" in step(res, "xirr")["text"]
 
 
 def test_us_stock_buy_inside_the_wallet_is_not_a_cash_flow():
     res = run(7)   # Apple bought from the USD wallet
-    assert step(res, "xirr")["text"].startswith("Not a cash flow: it happens inside your US broker account")
+    assert step(res, "xirr")["text"].startswith("Doesn't count as money in or out: it happens inside your US broker account")
 
 
 def test_buy_lot_and_tax_clock():
     res = run(1)
-    assert "15 of 20 still open, 5 sold since" in step(res, "lots")["text"]
-    assert "Long-term after 12 months" in step(res, "tax")["text"]
-    assert "−₹29,800" in step(res, "xirr")["text"]
+    assert "15 of 20 still with you, 5 sold since" in step(res, "lots")["text"]
+    assert "Held for more than 12 months" in step(res, "tax")["text"]
+    assert "Money you put in: ₹29,800" in step(res, "xirr")["text"]
 
 
 def test_cash_step_explains_missing_entries():
@@ -54,7 +54,7 @@ def test_cash_step_explains_missing_entries():
     assert step(run(1, rule=rule), "cash")["text"].startswith("None: Stock buys")
     mf_rule = {"id": "R6", "entries": [{"account": "capital"}], "import_entries": None, "note": None}
     assert "switched off" in step(run(8, rule=mf_rule, auto=False), "cash")["text"]
-    assert "None linked" in step(run(8, rule=mf_rule), "cash")["text"]
+    assert "None is linked" in step(run(8, rule=mf_rule), "cash")["text"]
     linked = [{"account": "capital", "direction": "in", "amount": 70000, "category": "Mutual Funds"}]
     assert step(run(8, rule=mf_rule, linked=linked), "cash")["items"] == ["₹70,000 into your investments"]
 

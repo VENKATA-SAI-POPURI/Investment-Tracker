@@ -61,6 +61,7 @@ export function did(t: { type: string; kind?: string | null; asset_class?: strin
   return TYPE[t.type] ?? t.type;
 }
 
+export const unit = (p: Position) => p.asset_class === 'equity' ? 'share' : p.category?.toLowerCase() === 'physical' ? 'gram' : 'unit';
 /** The line under a holding's name: how much of it there is. */
 export function holds(p: Position): string {
   if (p.status === 'wallet') return 'Waiting to be lent';
@@ -68,19 +69,17 @@ export function holds(p: Position): string {
   if (p.asset_class === 'p2p') {
     if (!p.is_open) return 'Repaid';
     if (p.status === 'defaulted') return 'Defaulted';
-    return p.overdue_days ? `${some(p.overdue_days, 'day')} late` : p.emis_total ? `${p.emis_paid} of ${p.emis_total} EMIs, next ${day(p.next_due)}` : 'Being repaid';
+    if (p.overdue_days) return `Late since ${day(p.next_due ?? p.maturity_date)}`;
+    return p.emis_total ? `${p.emis_paid} of ${p.emis_total} EMIs${p.next_due ? `, ${p.next_due < today() ? 'due' : 'next'} ${day(p.next_due)}` : ''}` : 'Being repaid';
   }
   if (p.asset_class === 'fixed_deposit') return !p.is_open ? 'Closed' : p.maturity_date ? `${num(p.rate)}% until ${day(p.maturity_date)}` : `${num(p.rate)}%`;
   if (p.asset_class === 'epf') return `${rupees(p.invested)} paid in`;
-  const unit = p.asset_class === 'equity' ? 'share' : p.category?.toLowerCase() === 'physical' ? 'gram' : 'unit';
-  return p.is_open ? some(p.quantity ?? 0, unit) : 'Sold';
+  return p.is_open ? some(p.quantity ?? 0, unit(p)) : 'Sold';
 }
-/** The figure beside the value: growth on cost for things with a price, yearly return for the rest. */
+/** The gain or loss under a holding's value, in rupees, so a group's rows add up to the figure at its top. */
 export function grew(p: Position): { text: string; bad: boolean } {
-  if (p.status === 'wallet' || p.asset_class === 'cash') return { text: '', bad: false };
-  if (!p.is_open) return { text: `${money(p.total_return)} gain`.replace(/^−(.*) gain$/, '$1 loss'), bad: p.total_return < 0 };
-  const market = ['equity', 'mutual_fund', 'commodity', 'nps'].includes(p.asset_class);
-  if (market && !p.has_price) return { text: 'no price', bad: true };
-  const v = market ? p.unrealized_pct : p.xirr;
-  return { text: v === null ? '' : pct(v) + (market ? '' : ' a year'), bad: (v ?? 0) < 0 };
+  if (p.is_open && ['equity', 'mutual_fund', 'commodity', 'nps'].includes(p.asset_class) && !p.has_price) return { text: 'no price yet', bad: true };
+  const v = Math.round(p.total_return);
+  if (!v) return { text: p.status === 'wallet' || p.asset_class === 'cash' ? '' : 'no gain yet', bad: false };
+  return { text: `${money(Math.abs(v))} ${v < 0 ? 'loss' : 'gain'}`, bad: v < 0 };
 }

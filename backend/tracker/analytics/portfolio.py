@@ -5,6 +5,7 @@ Pure functions over instrument + transaction rows so they are easy to test and r
 """
 from __future__ import annotations
 
+from calendar import monthrange
 from collections import defaultdict
 from dataclasses import dataclass, asdict
 from datetime import date, timedelta
@@ -405,7 +406,8 @@ def _p2p_position(inst: dict, ts: list[dict], today: date, recovery: float | Non
 
 def add_months(dt: date, n: int) -> date:
     y, m = divmod(dt.month - 1 + n, 12)
-    return date(dt.year + y, m + 1, min(dt.day, 28))
+    year = dt.year + y
+    return date(year, m + 1, min(dt.day, monthrange(year, m + 1)[1]))
 
 
 def emi_principal_paid(lent: float, rate_pct: float, tenure: int) -> list[float]:
@@ -552,35 +554,32 @@ def is_ppf(inst: dict) -> bool:
 
 
 def epf_accrued(ts: list[dict], rate_pct: float | None, today: date, ppf: bool = False) -> float:
-    """Interest earned but not yet credited. EPFO works interest out for a financial year (to 31 March) and often
-    posts it months later, so a credit settles interest up to the 31 March on or before its date, not up to the
-    day it was posted. Interest accrues on the running balance; a year still uncredited joins the balance on
-    31 March, because that is when EPFO adds it."""
+    """Interest earned but not yet credited, worked out as EPFO and the PPF banks do: each month earns a twelfth of
+    that year's rate on that month's balance (`fund_effective` says which month money starts in), and a year's
+    interest joins the balance on 31 March. The month in progress counts for the days gone by. EPFO often posts
+    interest months late, so a credit settles everything up to the 31 March on or before its date."""
     if not ts:
         return 0.0
     credits = [t for t in ts if t["type"] == d.CREDIT]
-    first = min(to_date(ts[0]["date"]), fund_effective(ts[0], ppf))
-    anchor = max(epf_year_end(to_date(credits[-1]["date"])), first) if credits else first
-    # everything dated up to the anchor, plus every credit (they all belong to years already closed)
-    bal = sum(_f(t["amount"]) if t["type"] == d.BUY else -_f(t["amount"]) if t["type"] == d.SELL else 0.0
-              for t in ts if t["type"] != d.CREDIT and fund_effective(t, ppf) <= anchor) + sum(_f(t["amount"]) for t in credits)
-    moves = [(fund_effective(t, ppf), _f(t["amount"]) if t["type"] == d.BUY else -_f(t["amount"])) for t in ts
-             if t["type"] in (d.BUY, d.SELL) and anchor < fund_effective(t, ppf) <= today]
-    moves += [(x, 0.0) for x in rates.ppf_changes(anchor, today)] if ppf else []      # interest is split where the rate changed
-    year_ends = [date(y, 3, 31) for y in range(anchor.year, today.year + 1) if anchor < date(y, 3, 31) <= today]
-    def daily(frm: date) -> float:
-        return rates.fund_rate(frm + timedelta(days=1), ppf, rate_pct) / 100 / 365
-
-    accrued = pending = 0.0      # pending: this year's interest, not earning yet
-    cur = anchor
-    for day, amt in sorted([*moves, *((y, None) for y in year_ends)], key=lambda e: (e[0], e[1] is None)):
-        pending += (bal + accrued) * daily(cur) * (day - cur).days
-        cur = day
-        if amt is None:
+    month = min(fund_effective(t, ppf) for t in ts if t["type"] != d.CREDIT) if len(credits) < len(ts) else epf_year_end(to_date(ts[0]["date"]))
+    bal = sum(_f(t["amount"]) for t in credits)
+    if credits:
+        month = max(epf_year_end(to_date(credits[-1]["date"])) + timedelta(days=1), month)
+    month = month.replace(day=1)
+    moves = sorted((fund_effective(t, ppf), _f(t["amount"]) if t["type"] == d.BUY else -_f(t["amount"]))
+                   for t in ts if t["type"] in (d.BUY, d.SELL))
+    i, accrued, pending = 0, 0.0, 0.0      # pending: this year's interest, not earning yet
+    while month <= today:
+        while i < len(moves) and moves[i][0] <= month:
+            bal += moves[i][1]
+            i += 1
+        nxt = date(month.year + month.month // 12, month.month % 12 + 1, 1)
+        days = (nxt - month).days
+        gone = min((today - month).days + 1, days) / days
+        pending += max(bal + accrued, 0.0) * rates.fund_rate(month, ppf, rate_pct) / 1200 * gone
+        if nxt.month == 4 and nxt <= today + timedelta(days=1):
             accrued, pending = accrued + pending, 0.0
-        else:
-            bal += amt
-    pending += (bal + accrued) * daily(cur) * max((today - cur).days, 0)
+        month = nxt
     return max(accrued + pending, 0.0)
 
 

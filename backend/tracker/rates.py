@@ -5,7 +5,7 @@ applies from its date until the next row's.
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date
 
 # Capital gains by tax class: (sales from, months to be long-term, short-term rate, long-term rate).
 # None for months = never long-term. None for a rate = your slab.
@@ -61,12 +61,6 @@ def fund_rate(day: date, ppf: bool = False, own: float | None = None) -> float:
 def fund_year(year: int, ppf: bool = False) -> float:
     """The rate for the whole financial year starting in `year`: the average of its months."""
     return sum(fund_rate(date(year + (m > 12), (m - 1) % 12 + 1, 1), ppf) for m in range(4, 16)) / 12
-
-
-def ppf_changes(after: date, until: date) -> list[date]:
-    """The last day of each PPF rate between two dates."""
-    days = [date.fromisoformat(r[0]) - timedelta(days=1) for r in PPF[1:]] + [date.fromisoformat(PPF_KNOWN_TO)]
-    return [x for x in days if after < x < until]
 
 
 def surcharge(total_income: float) -> float:
