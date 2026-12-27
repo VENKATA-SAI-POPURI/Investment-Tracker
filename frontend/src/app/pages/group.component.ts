@@ -78,7 +78,7 @@ export class GroupComponent {
     const gain = `${money(Math.abs(r.gain))} ${r.gain < 0 ? 'less' : 'more'} than you put in`, b = r.bench;
     if (r.xirr === null) return gain + '.';
     if (!b || b.xirr === null || b.verdict === null) return `${gain}. You ${made(r.xirr)}.`;
-    return `${gain}. You ${made(r.xirr)}; ${b.verdict === 'same' ? 'so did' : 'the same money in'} ${b.label}${b.verdict === 'same' ? '' : ` would have ${made(b.xirr)}`}.`;
+    return `${gain}. You ${made(r.xirr)}; ${b.verdict === 'same' ? 'so did' : `the same money ${/rates?$/.test(b.label) ? 'at' : 'in'}`} ${/(rates?|mix)$/.test(b.label) ? 'the ' : ''}${b.label}${b.verdict === 'same' ? '' : ` would have ${made(b.xirr)}`}.`;
   });
 
   constructor() {

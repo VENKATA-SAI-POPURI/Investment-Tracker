@@ -17,18 +17,18 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .. import domain as d
+from .. import rates
 from .portfolio import EPS, _f, external_flows, to_date, wallet_owners
 from .xirr import xirr
 
 # ── market comparison ──
 FD_RATE = 7.0          # % a year: a typical 1–3 year bank FD
-EPF_RATE = 8.25        # % a year: the EPFO rate for FY2024-25
 DIV_YIELD = {"NIFTY500": 1.2, "SP500": 1.4, "GOLD": 0.0}   # % a year added back to price indices (estimate)
 BENCH_LABEL = {"NIFTY500": "Nifty 500", "SP500": "S&P 500 in ₹", "GOLD": "Gold in ₹", "FD": "FD rate",
-               "EPF": "EPFO rate", "NPS": "Nifty 500 + FD mix"}
+               "EPF": "EPFO rate", "PPF": "PPF rate", "NPS": "Nifty 500 + FD mix"}
 # A holding's market as legs (benchmark key, weight). NPS is roughly half equity, half bonds.
 LEGS = {"NIFTY500": [("NIFTY500", 1.0)], "SP500": [("SP500", 1.0)], "GOLD": [("GOLD", 1.0)], "FD": [("FD", 1.0)],
-        "EPF": [("EPF", 1.0)], "NPS": [("NIFTY500", 0.5), ("FD", 0.5)]}
+        "EPF": [("EPF", 1.0)], "PPF": [("PPF", 1.0)], "NPS": [("NIFTY500", 0.5), ("FD", 0.5)]}
 EQUIVALENT_PP = 0.1    # within ±0.1 percentage points a group is "in line with the market"
 
 
@@ -43,7 +43,7 @@ def bench_key(p: dict) -> str:
     if ac == d.COMMODITY:
         return "GOLD"
     if ac == d.EPF:
-        return "EPF"
+        return "PPF" if (p.get("category") or "").upper() == "PPF" else "EPF"
     if ac == d.NPS:
         return "NPS"
     return "FD"   # P2P and fixed deposits
@@ -51,9 +51,9 @@ def bench_key(p: dict) -> str:
 
 class Prices:
     """Benchmark price lookups: forward-filled index closes (USD ones converted to rupees), with the dividend
-    yield compounded in, and synthetic fixed-rate series for FD and EPF."""
+    yield compounded in, a fixed-rate series for FDs, and the declared yearly rates for EPF and PPF."""
 
-    def __init__(self, bench_hist: dict, fx_hist: list, fd_rate: float = FD_RATE, epf_rate: float = EPF_RATE):
+    def __init__(self, bench_hist: dict, fx_hist: list, fd_rate: float = FD_RATE):
         self.series: dict[str, tuple[list[str], list[float]]] = {}
         for key, b in (bench_hist or {}).items():
             pts = sorted(b.get("points") or [])
@@ -62,7 +62,8 @@ class Prices:
         self.usd = {k for k, b in (bench_hist or {}).items() if (b.get("currency") or "INR") == "USD"}
         fx = sorted(fx_hist or [])
         self.fx = ([p[0] for p in fx], [float(p[1]) for p in fx])
-        self.rates = {"FD": fd_rate, "EPF": epf_rate}
+        self.rates = {"FD": fd_rate}
+        self._funds: dict[tuple[str, int], float] = {}     # EPF / PPF index at 1 April of each year
         self.anchor = date(2000, 1, 1)
 
     @staticmethod
@@ -70,7 +71,22 @@ class Prices:
         i = bisect_right(s[0], iso) - 1
         return s[1][i] if i >= 0 else None
 
+    def _fund(self, key: str, day: date) -> float:
+        """₹1 left in EPF or PPF since 1 April 2000, at each year's declared rate."""
+        fy = day.year if day.month >= 4 else day.year - 1
+
+        def grow(year: int) -> float:
+            return 1 + rates.fund_rate(date(year, 4, 1), key == "PPF") / 100
+        if (key, fy) not in self._funds:
+            v = 1.0
+            for y in range(2000, fy):
+                v *= grow(y)
+            self._funds[(key, fy)] = v
+        return self._funds[(key, fy)] * grow(fy) ** ((day - date(fy, 4, 1)).days / 365.0)
+
     def price(self, key: str, day: date) -> float | None:
+        if key in ("EPF", "PPF"):
+            return self._fund(key, day)
         if key in self.rates:
             return (1 + self.rates[key] / 100) ** ((day - self.anchor).days / 365.0)
         s = self.series.get(key)
@@ -244,7 +260,7 @@ def group_view(port: dict, txns: list[dict], settings: dict, bench_hist: dict | 
             end = _pme(routed[g], prices, today)
             bx = xirr(fl_bench(routed[g], end, today)) if end is not None else None
             diff = (own - bx) * 100 if own is not None and bx is not None else None
-            bench = {"key": main, "label": BENCH_LABEL[main] if len(keys_used[g]) == 1 else BENCH_LABEL[main] + " mix",
+            bench = {"key": main, "label": BENCH_LABEL[main] if len(keys_used[g]) == 1 else "declared rates" if set(keys_used[g]) <= {"EPF", "PPF"} else BENCH_LABEL[main] + " mix",
                      "xirr": _pct(bx), "end_value": _r(end), "diff": _r(diff),
                      "verdict": None if diff is None else "same" if abs(diff) <= EQUIVALENT_PP else "ahead" if diff > 0 else "behind",
                      "estimate": any(DIV_YIELD.get(leg, 0) for k in keys_used[g] for leg, _ in LEGS[k])}

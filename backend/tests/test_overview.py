@@ -202,3 +202,11 @@ def test_contributors_add_up_to_the_window_gain_without_cash():
         # the USD wallet (cash) is left out: its gain is the currency move on a small balance
         assert total == pytest.approx(h["metrics"]["gain"], abs=200)
         assert [c["gain"] for c in h["contributors"]] == sorted((c["gain"] for c in h["contributors"]), reverse=True)
+
+
+def test_epf_and_ppf_are_compared_with_their_own_declared_rates():
+    p = ov.Prices({}, [])
+    year = lambda key, y: p.price(key, date(y + 1, 4, 1)) / p.price(key, date(y, 4, 1)) - 1  # noqa: E731
+    assert year("EPF", 2021) == pytest.approx(0.0810) and year("EPF", 2023) == pytest.approx(0.0825)
+    assert year("PPF", 2023) == pytest.approx(0.071, abs=2e-4)          # a leap year is a day longer
+    assert ov.bench_key({"asset_class": d.EPF, "category": "PPF"}) == "PPF" and ov.bench_key({"asset_class": d.EPF}) == "EPF"

@@ -100,7 +100,7 @@ export class LayersComponent implements OnDestroy {
 
   scrub(e: PointerEvent) {
     const s = this.series();
-    if (s.length < 2 || (e.pointerType !== 'mouse' && e.type === 'pointermove' && !e.pressure)) return;
+    if (s.length < 2 || (e.pointerType === 'pen' && !e.buttons)) return;
     const x = Math.max(0, Math.min(this.edge(), e.offsetX));
     if (e.offsetX > this.edge() + 4) return this.done();
     this.cursor.set({ x });

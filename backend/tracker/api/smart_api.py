@@ -284,6 +284,8 @@ def save_entry():
         name, ac = str(spec.get("name") or "").strip(), spec.get("asset_class")
         if not name or ac not in d.TRADABLE + (d.EPF, d.NPS):
             raise ValidationError("Choose a holding, or give the new one's name and type")
+        if ac == d.EQUITY:       # the ticker says which market it is, whatever was picked first
+            spec = {**spec, "market": px.market_of(spec.get("symbol")) or spec.get("market") or ("USA" if txn["amount_fc"] else "India")}
         same = [i for i in L().load(g.scope)["instruments"] if i["owner"] == g.owner and i["asset_class"] == ac
                 and (i["name"].lower() == name.lower() or (spec.get("symbol") and i.get("symbol") == spec["symbol"]))]
         inst = same[0] if same else None

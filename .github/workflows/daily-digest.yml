@@ -1,6 +1,5 @@
-# Every day at 09:15 IST (03:45 UTC), weekends included (tax and FD dates do not stop on Saturdays), ask the API
-# to push each opted-in person up to three "do now" actions they have not been pushed yet. Needs the same two
-# repository secrets as the market scan:
+# Every day at 09:15 IST (03:45 UTC), ask the API to remind each person who turned it on of anything new that needs
+# doing (at most three things, each sent once). Needs the same two repository secrets as the market scan:
 #   API_URL    e.g. https://investment-tracker-nrm5.onrender.com
 #   JOB_TOKEN  the same value as the JOB_TOKEN environment variable on the API host
 name: Daily digest

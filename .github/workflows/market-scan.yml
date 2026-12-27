@@ -1,5 +1,5 @@
 # Every 30 minutes while NSE is open (09:15–15:30 IST = 03:45–10:00 UTC, Monday–Friday), ask the API to
-# refresh prices, warm the Markets page and send price alerts. Needs two repository secrets:
+# refresh prices and send price alerts. Needs two repository secrets:
 #   API_URL    e.g. https://investment-tracker-nrm5.onrender.com
 #   JOB_TOKEN  the same value as the JOB_TOKEN environment variable on the API host
 name: Market scan

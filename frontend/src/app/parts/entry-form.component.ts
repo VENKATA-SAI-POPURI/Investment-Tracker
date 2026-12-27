@@ -101,7 +101,7 @@ export class EntryFormComponent implements OnInit {
   busy = signal(false);
   error = signal('');
 
-  holdings = computed(() => this.data.positions().filter(p => p.id > 0 && (p.is_open || p.asset_class === 'equity') && (!this.auth.canSwitch() || this.auth.member() || p.owner === this.auth.user()?.email))
+  holdings = computed(() => this.data.positions().filter(p => p.id > 0 && (p.is_open || p.asset_class === 'equity') && (!this.auth.canSwitch() || this.auth.member() || p.owner.toLowerCase() === this.auth.user()?.email.toLowerCase()))
     .sort((a, b) => a.name.localeCompare(b.name)));
   held = computed(() => this.data.positions().find(p => p.id === this.d().instrument_id));
   ac = computed(() => this.held()?.asset_class ?? this.d().asset_class);
@@ -137,7 +137,8 @@ export class EntryFormComponent implements OnInit {
   async search() {
     const { name, asset_class: a, symbol, category } = this.d();
     if (symbol || !name || name.length < 3 || !['equity', 'mutual_fund', 'commodity'].includes(a ?? '') || category === 'Physical') { this.hits.set([]); return; }
-    try { this.hits.set((await this.api.get<{ symbol: string; name: string; exchange: string }[]>('/symbols/search', { q: name, asset_class: a })).slice(0, 5)); } catch { this.hits.set([]); }
+    try { const all = await this.api.get<{ symbol: string; name: string; exchange: string; market?: string }[]>('/symbols/search', { q: name, asset_class: a }), at = a === 'mutual_fund' ? undefined : this.us() ? 'USA' : 'India';
+      this.hits.set(all.filter(h => h.market === at).slice(0, 5)); } catch { this.hits.set([]); }
   }
   choose(h: { symbol: string; name: string }) { this.set({ symbol: this.d().symbol === h.symbol ? null : h.symbol, name: h.name }); }
 

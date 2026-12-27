@@ -132,10 +132,11 @@ export class HoldingComponent {
 
   constructor() { effect(() => { this.id(); this.data.version(); untracked(() => void this.reload()); }); }
 
+  private shown = 0;
   async reload() {
     const id = +this.id(), x = this.p();
     void this.api.get<Txn[]>('/transactions', { instrument_id: id }).then(t => this.txns.set(t)).catch(() => undefined);
-    this.points.set([]); this.sale.set(null);
+    if (id !== this.shown) { this.points.set([]); this.sale.set(null); this.mode.set(''); this.shown = id; }
     if (!x || !this.units() || !x.is_open) return;
     if (x.symbol) void this.api.get<{ points: [string, number][] }>(`/instruments/${id}/history`).then(h => this.points.set(h.points.map(q => q[1]))).catch(() => undefined);
     if (x.has_price && x.asset_class !== 'nps') void this.api.get<Sale>('/tax/what-if', { instrument_id: id, qty: x.quantity }).then(s => this.sale.set(s)).catch(() => undefined);

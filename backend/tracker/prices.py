@@ -234,6 +234,12 @@ def ensure_history(db: Database, symbols: list[str], start: date, max_age_hours:
 
 # ── Symbol search ──
 
+def market_of(symbol: str | None) -> str | None:
+    """Where a Yahoo symbol trades: India (NSE, BSE), the US (no suffix), or None for anywhere else."""
+    s = (symbol or "").upper()
+    return None if not s else "India" if s.endswith((".NS", ".BO")) else None if "." in s or s.startswith("AMFI:") or "=" in s or s.startswith("^") else "USA"
+
+
 def search_symbols(query: str, asset_class: str | None = None) -> list[dict]:
     q = query.strip()
     if len(q) < 2:
@@ -253,7 +259,9 @@ def search_symbols(query: str, asset_class: str | None = None) -> list[dict]:
             for m in j.get("quotes", []):
                 if not m.get("symbol"):
                     continue
-                results.append({"symbol": m["symbol"], "name": m.get("longname") or m.get("shortname") or m["symbol"],
+                if not market_of(m["symbol"]):
+                    continue      # an exchange the app has no currency for
+                results.append({"symbol": m["symbol"], "market": market_of(m["symbol"]), "name": m.get("longname") or m.get("shortname") or m["symbol"],
                                 "exchange": m.get("exchDisp") or m.get("exchange"), "type": m.get("typeDisp"),
                                 "source": "yahoo"})
         except Exception as e:  # noqa: BLE001

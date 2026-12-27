@@ -19,8 +19,8 @@ const minus = (v: number) => v < 0 ? '−' : '';
 const two = (v: number) => v.toFixed(2).replace(/\.00$/, '');
 export function money(v: number | null | undefined): string {
   if (v === null || v === undefined || isNaN(v)) return '–';
-  const a = Math.abs(v);
-  return minus(v) + '₹' + (a >= 1e7 ? two(a / 1e7) + ' Cr' : a >= 1e5 ? two(a / 1e5) + ' L' : n0.format(a));
+  const a = Math.abs(v);       // the limits sit where rounding would otherwise show 100 L or 1,00,000
+  return minus(Math.round(v)) + '₹' + (a >= 9999500 ? two(a / 1e7) + ' Cr' : a >= 99999.5 ? two(a / 1e5) + ' L' : n0.format(a));
 }
 /** Every rupee, in Indian grouping. */
 export const rupees = (v: number | null | undefined) => v === null || v === undefined || isNaN(v) ? '–' : minus(Math.round(v)) + '₹' + n0.format(Math.abs(v));

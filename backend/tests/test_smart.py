@@ -189,3 +189,18 @@ BOOK = [dict(id=1, name="Infosys", symbol="INFY.NS", asset_class="equity"), dict
 def test_sentences(text, want):
     got = smart.parse(text, BOOK, date(2026, 12, 27))
     assert {k: got.get(k) for k in want} == want
+
+
+def test_the_ticker_decides_the_market_of_a_new_share(client, offline_prices):
+    """A US ticker picked under "India share" would otherwise be valued in rupees at a dollar price."""
+    h = auth(USER, "user")
+    def add(symbol, market, **kw):
+        r = client.post("/api/smart/entry", headers=h, json={"type": "BUY", "date": "2026-01-05", "quantity": 1, "amount": 9000, **kw,
+                                                             "instrument": {"name": symbol or "Unlisted", "asset_class": "equity", "symbol": symbol, "market": market}})
+        assert r.status_code == 201, r.json
+    add("AAPL", "India", amount_fc=100)
+    add("INFY.NS", "USA")
+    add(None, None)
+    got = {p["name"]: (p["market"], p["currency"], p["group"]) for p in client.get("/api/portfolio", headers=h).json["positions"] if p["asset_class"] == "equity"}
+    assert got == {"AAPL": ("USA", "USD", "equity_global"), "INFY.NS": ("India", "INR", "equity_india"), "Unlisted": ("India", "INR", "equity_india")}
+    assert [px.market_of(s) for s in ("TCS.BO", "BRK-B", "VOD.L", "AMFI:1", "^NSEI", None)] == ["India", "USA", None, None, None, None]

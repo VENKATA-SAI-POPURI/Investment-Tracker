@@ -21,7 +21,7 @@ import { EntriesComponent } from '../parts/entries.component';
       @for (c of checks(); track c.id) { <div class="c"><b>{{ c.title }}</b><p>{{ plain(c.detail) }}</p>@for (i of c.items.slice(0, 4); track $index) { <a class="txt" [routerLink]="['/h', i.instrument_id]">{{ i.name }}: {{ plain(i.detail) }}</a> }<p>{{ plain(c.fix) }}</p></div> }</details> }
     <div class="pick tabs" role="group" aria-label="Show"><button [class.on]="tab() === 'entries'" [attr.aria-pressed]="tab() === 'entries'" (click)="tab.set('entries')">Entries</button><button [class.on]="tab() === 'cash'" [attr.aria-pressed]="tab() === 'cash'" (click)="tab.set('cash')">Cash in and out</button></div>
     @if (tab() === 'entries') {
-      <label class="sr" for="q">Find an entry</label><input id="q" class="in" type="search" [ngModel]="q()" (ngModelChange)="q.set($event); limit.set(40)" placeholder="Find by name, type or year" />
+      <h2 class="sr">Entries</h2><label class="sr" for="q">Find an entry</label><input id="q" class="in" type="search" [ngModel]="q()" (ngModelChange)="q.set($event); limit.set(40)" placeholder="Find by name, type or year" />
       <entry-list [rows]="shown()" [named]="true" [empty]="loaded() ? (q() ? 'Nothing matches.' : 'No entries yet.') : 'Loading…'" (changed)="load()" />
       @if (found().length > limit()) { <button class="btn line more" (click)="limit.set(limit() + 100)">Show older</button> }
     } @else {

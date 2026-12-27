@@ -51,10 +51,10 @@ const WHY: Record<string, string> = { sip: 'Investment', epf: 'EPF contribution'
         <div class="rows">
           @for (e of ready(); track e.id) {
             <div><label class="tick grow"><input type="checkbox" [checked]="!off().has(e.id)" (change)="toggle(e.id)" /><span class="l"><b>{{ e.name }}</b><small>{{ why[e.kind] }}, {{ day(e.date) }}{{ e.quantity ? ', ' + num(e.quantity, 3) + ' units' : '' }}</small></span></label>
-              <input class="in amt" type="number" inputmode="decimal" step="any" [attr.aria-label]="'Rupees for ' + e.name" [ngModel]="amounts()[e.id] ?? e.amount" (ngModelChange)="amend(e.id, $event)" /></div>
+              <input class="in amt" type="number" inputmode="decimal" step="any" [attr.aria-label]="'Rupees for ' + e.name" [ngModel]="amounts()[e.id] === undefined ? e.amount : amounts()[e.id]" (ngModelChange)="amend(e.id, $event)" /></div>
           }
         </div>
-        <div class="row2 go"><button class="btn main" [disabled]="busy() || !picked().length" (click)="confirm()">{{ picked().length === ready().length ? 'Yes, all of them' : 'Yes, ' + some(picked().length, 'entry', 'entries') }}</button>
+        <div class="row2 go"><button class="btn main" [disabled]="busy() || !picked().length || unsure()" (click)="confirm()">{{ picked().length === ready().length ? 'Yes, all of them' : 'Yes, ' + some(picked().length, 'entry', 'entries') }}</button>
           @if (off().size) { <button class="btn line" [disabled]="busy()" (click)="skip()">{{ some(off().size, 'entry', 'entries') }} didn't happen</button> }</div>
       </section>
     }
@@ -113,12 +113,13 @@ export class AddComponent {
   password = '';
   private files: { name: string; file_data: string }[] = [];
 
-  chosen(e: Event) { const i = e.target as HTMLInputElement; void this.take(i.files); }
-  dropped(e: DragEvent) { e.preventDefault(); this.over.set(false); void this.take(e.dataTransfer?.files ?? null); }
-  private async take(list: FileList | null) {
-    if (!list?.length) return;
+  /** Emptied once read, so the same file can be chosen again. */
+  chosen(e: Event) { const i = e.target as HTMLInputElement; void this.take([...i.files ?? []]); i.value = ''; }
+  dropped(e: DragEvent) { e.preventDefault(); this.over.set(false); void this.take([...e.dataTransfer?.files ?? []]); }
+  private async take(list: File[]) {
+    if (!list.length) return;
     this.reset();
-    this.files = await Promise.all([...list].map(f => new Promise<{ name: string; file_data: string }>((ok, no) => {
+    this.files = await Promise.all(list.map(f => new Promise<{ name: string; file_data: string }>((ok, no) => {
       const r = new FileReader();
       r.onload = () => ok({ name: f.name, file_data: String(r.result).split(',')[1] ?? '' });
       r.onerror = () => no(r.error);
@@ -146,12 +147,14 @@ export class AddComponent {
 
   // ── what was expected ──
   off = signal(new Set<string>());
-  amounts = signal<Record<string, number | undefined>>({});
+  amounts = signal<Record<string, number | null | undefined>>({});
   ready = computed(() => this.auth.canWrite() ? this.data.expected().due.filter(e => !e.wait) : []);
   coming = computed<Expected[]>(() => [...this.data.expected().due.filter(e => e.wait), ...this.data.expected().coming]);
   picked = computed(() => this.ready().filter(e => !this.off().has(e.id)));
+  /** An amount was cleared and not typed again. */
+  unsure = computed(() => this.picked().some(e => { const a = this.amounts()[e.id]; return a !== undefined && !((a ?? 0) > 0); }));
   toggle(id: string) { this.off.update(s => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }); }
-  amend(id: string, v: number) { this.amounts.update(a => ({ ...a, [id]: v })); }
+  amend(id: string, v: number | null) { this.amounts.update(a => ({ ...a, [id]: v })); }
   async confirm() {
     await this.act(async () => {
       const r = await this.api.post<{ saved: number }>('/smart/expected/confirm', { ids: this.picked().map(e => e.id), amounts: this.amounts() });

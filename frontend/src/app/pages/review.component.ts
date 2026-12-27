@@ -39,7 +39,7 @@ interface Fill { rows: { key: string; action: string; amount: number }[]; shortf
       @if (o.market.xirr !== null && o.totals.xirr !== null) {
         <section id="market"><h2>{{ marketSays() }}</h2>
           <p>You {{ made(o.totals.xirr) }}. The same money, put in the market on the same days, would have {{ made(o.market.xirr) }}@if (o.market.end_value !== null) {, or {{ money(gap()) }} {{ o.market.end_value > o.totals.value ? 'more' : 'less' }} today}.</p>
-          @if (lag().length) { <h3>Costing you the most</h3><div class="rows">@for (d of lag(); track d.name) { <a [routerLink]="d.id ? ['/h', d.id] : ['/g', d.key ?? d.group]"><span class="l"><b>{{ label(d) }}</b><small>{{ d.why }}</small></span><span class="r"><b>{{ money(d.amount) }}</b></span></a> }</div> }
+          @if (lag().length) { <h3>Costing you the most</h3><div class="rows">@for (d of lag(); track $index) { <a [routerLink]="d.id ? ['/h', d.id] : ['/g', d.key ?? d.group]"><span class="l"><b>{{ label(d) }}</b><small>{{ d.why }}</small></span><span class="r"><b>{{ money(d.amount) }}</b></span></a> }</div> }
         </section>
       }
     }
@@ -169,8 +169,10 @@ export class ReviewComponent {
 
   constructor() {
     effect(() => { this.data.version(); untracked(() => void this.year()); });
-    effect(() => { const m = this.moneyIn(); this.data.version(); if (m) untracked(() => this.place(m)); });
-    effect(() => { const s = this.see(); if (s && this.tax()) untracked(() => this.to(s)); });
+    // go to what the link asked for once; fresh figures later must not move the page
+    let placed = '', seen = '';
+    effect(() => { const m = this.moneyIn(), ready = this.data.version() > 0; if (m && ready && m !== placed) { placed = m; untracked(() => this.place(m)); } });
+    effect(() => { const s = this.see(), ready = !!this.tax(); if (s && ready && s !== seen) { seen = s; untracked(() => this.to(s)); } });
   }
   private place(m: string) { this.amount = +m; void this.where().then(() => this.to('money')); }
   private to(id: string) { setTimeout(() => this.host.nativeElement.querySelector('#' + id)?.scrollIntoView({ behavior: 'smooth' })); }
