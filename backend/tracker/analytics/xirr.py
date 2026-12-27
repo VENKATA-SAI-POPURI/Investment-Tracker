@@ -7,8 +7,10 @@ from typing import Iterable
 Flow = tuple[date, float]  # (date, amount) — negative = money invested, positive = money received
 
 
-def _npv(rate: float, flows: list[Flow], d0: date) -> float:
-    return sum(a / (1 + rate) ** ((d - d0).days / 365.0) for d, a in flows)
+def _npv(rate: float, flows: list[tuple[float, float]]) -> float:
+    """`flows` as (years since the first one, amount)."""
+    grow = 1 + rate
+    return sum([a / grow ** y for y, a in flows])
 
 
 def xirr(flows: Iterable[Flow]) -> float | None:
@@ -20,6 +22,8 @@ def xirr(flows: Iterable[Flow]) -> float | None:
     if (fl[-1][0] - d0).days < 1:
         return None
 
+    timed = [((d - d0).days / 365.0, a) for d, a in fl]
+
     # Flows that switch between money in and money out many times (P2P lending, SIPs with redemptions) can have
     # more than one rate that makes the NPV zero. Like Excel's XIRR (which starts its search at 10%), take the
     # root nearest 10%: scan a grid for sign changes and refine each by bisection.
@@ -28,7 +32,7 @@ def xirr(flows: Iterable[Flow]) -> float | None:
     vals = []
     for r in grid:
         try:
-            vals.append(_npv(r, fl, d0))
+            vals.append(_npv(r, timed))
         except OverflowError:
             vals.append(None)
     roots = []
@@ -42,7 +46,7 @@ def xirr(flows: Iterable[Flow]) -> float | None:
             continue
         for _ in range(200):  # bisection: slower than Newton but never diverges
             mid = (lo + hi) / 2
-            f_mid = _npv(mid, fl, d0)
+            f_mid = _npv(mid, timed)
             if abs(f_mid) < 1e-7 or (hi - lo) < 1e-10:
                 break
             if f_lo * f_mid < 0:

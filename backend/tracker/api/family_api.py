@@ -36,9 +36,13 @@ def daily_backup():
 # ── net worth, other assets, loans ──
 @bp.get("/networth")
 def networth():
+    return jsonify(networth_view())
+
+
+def networth_view() -> dict:
     t = S().overview(g.scope, S().settings())["totals"]
     a = assets.listing(L(), g.scope, date.today())
-    return jsonify({**a, "investments": t["value"], "total": round(t["value"] + a["owned"] - a["owed"], 2)})
+    return {**a, "investments": t["value"], "total": round(t["value"] + a["owned"] - a["owed"], 2)}
 
 
 @bp.post("/assets")

@@ -188,15 +188,17 @@ def losses_before(portfolio: dict, inst: dict[int, dict], fy: str, slab_rate: fl
 
 
 def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: str, slab_rate: float,
-                today: date | None = None, *, with_opportunities: bool = True, other_income: float | None = None) -> dict:
+                today: date | None = None, *, with_opportunities: bool = True, other_income: float | None = None,
+                pool: list[dict] | None = None) -> dict:
     """The FY estimate. `other_income` is the owner's income outside this app (salary and so on); it only decides
     the surcharge, which needs the total. `with_opportunities=False` skips the harvesting scan (`opportunities` is then
-    None); `what_if_sale` uses it because it only reads the estimate and the exemption."""
+    None); `what_if_sale` uses it because it only reads the estimate and the exemption. `pool` is `losses_before` for
+    this year when the caller already has it."""
     today = today or date.today()
     inst = {i["id"]: i for i in instruments}
     start, end = d.fy_bounds(fy)
     lots = realized_lots(portfolio, inst, fy)
-    pool = losses_before(portfolio, inst, fy, slab_rate)
+    pool = losses_before(portfolio, inst, fy, slab_rate) if pool is None else [dict(p) for p in pool]
     brought = {"st": sum(p["st"] for p in pool), "lt": sum(p["lt"] for p in pool)}
     net = set_off(lots, slab_rate, pool)
     gains, buckets = net["gains"], net["buckets"]
@@ -229,13 +231,15 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
 
     # ── income in FY (taxed at slab) ──
     income = defaultdict(float)
+    cut_abroad = 0.0        # US tax already taken from dividends: the whole dividend is income here, and that tax is set off
     for t in with_principal(instruments, txns):
         ds = str(t["date"])[:10]
         if not (start <= ds <= end):
             continue
         i = inst.get(t["instrument_id"]) or {}
         if t["type"] == d.DIVIDEND:
-            income["dividends"] += _f(t["amount"])
+            income["dividends"] += _f(t["amount"]) + _f(t.get("fees"))
+            cut_abroad += _f(t.get("fees"))
         elif t["type"] == d.SELL and buyback_as({"kind": t.get("kind"), "sell_date": ds}) == "dividend":
             income["dividends"] += _f(t["amount"])
         elif t["type"] == d.INTEREST and i.get("asset_class") == d.COMMODITY:
@@ -254,7 +258,8 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
     capped = min(sur, rates.SURCHARGE_GAINS_CAP)
     special = sum(l["tax"] for l in lines if not l["slab"]) + income["dividends"] * slab_rate
     surcharge = special * capped + (cg_tax + income_tax - special) * sur
-    total_tax = (cg_tax + income_tax + surcharge) * (1 + CESS)
+    foreign_tax = min(cut_abroad, cut_abroad / rates.US_DIVIDEND_TAX * slab_rate * (1 + CESS))   # never more than the tax here
+    total_tax = max((cg_tax + income_tax + surcharge) * (1 + CESS) - foreign_tax, 0.0)
 
     return {
         "fy": fy, "start": start, "end": end, "slab_rate": round(slab_rate * 100, 2),
@@ -269,7 +274,8 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
         "income": {k: round(v, 2) for k, v in income.items()}, "income_total": round(income_total, 2),
         "estimate": {"capital_gains_tax": round(cg_tax, 2), "income_tax": round(income_tax, 2),
                      "surcharge": round(surcharge, 2), "surcharge_rate": round(sur * 100, 2),
-                     "cess": round((cg_tax + income_tax + surcharge) * CESS, 2), "total": round(total_tax, 2)},
+                     "cess": round((cg_tax + income_tax + surcharge) * CESS, 2),
+                     **({"foreign_tax": round(foreign_tax, 2)} if foreign_tax else {}), "total": round(total_tax, 2)},
         "opportunities": harvesting(portfolio, instruments, remaining_exemption, slab_rate, today,
                                     taxed_gain={g: sum(l["taxable"] for l in lines if l["group"] == g) for g in ("ST", "LT")},
                                     is_current_fy=start <= today.isoformat() <= end) if with_opportunities else None,
@@ -517,7 +523,7 @@ def _units(q: float) -> str:
 
 def what_if_sale(port: dict, txns: list[dict], instruments: list[dict], instrument_id: int, qty: float,
                  price: float | None = None, sell_date=None, slab_rate: float = 0.30, *,
-                 today: date | None = None) -> dict:
+                 today: date | None = None, shared: dict | None = None) -> dict:
     """The tax on selling `qty` units of one holding on `sell_date` (default today) at `price`.
 
     `price` defaults to the holding's last price (D16) and is in the holding's currency; a USD sale is
@@ -527,6 +533,8 @@ def what_if_sale(port: dict, txns: list[dict], instruments: list[dict], instrume
 
     `wait` is set when a consumed short-term lot turns long-term within 90 days and selling on the latest
     such date (same price) would cost less: {date, days, tax_then, saving}.
+
+    `shared` is a dict kept between calls on the same book and slab, so the tax without the sale is worked out once.
 
     Raises WhatIfError (a ValueError) for: no such holding in scope, a class that is not tradable, qty ≤ 0
     or above the open quantity, ELSS units still locked on sell_date, no price, and a sell_date before
@@ -586,7 +594,7 @@ def what_if_sale(port: dict, txns: list[dict], instruments: list[dict], instrume
     if usd and fx <= 0:
         raise WhatIfError("No USD/INR rate is available to convert this sale.")
 
-    res = _price_sale(port, txns, instruments, i, ts, len(base_realized), qty, price, usd, fx, sell, slab_rate, today)
+    res = _price_sale(port, txns, instruments, i, ts, len(base_realized), qty, price, usd, fx, sell, slab_rate, today, shared)
     if elss and any(_elss_unlock(l["date"]) > sell for l in res["lots"]):  # a same-day ELSS buy matched first
         raise WhatIfError(f"Units bought on {sell_s} are still in the ELSS lock-in; the sale would sell them first.")
 
@@ -599,7 +607,7 @@ def what_if_sale(port: dict, txns: list[dict], instruments: list[dict], instrume
         ts_then = [t for t in txns if t.get("instrument_id") == instrument_id and str(t["date"])[:10] <= then.isoformat()]
         _, base_then, _ = run_fifo(instrument_id, ts_then)
         later = _price_sale(port, txns, instruments, i, ts_then, len(base_then), qty, price, usd, fx, then,
-                            slab_rate, today)
+                            slab_rate, today, shared)
         saving = res["tax_now"] - later["tax_now"]
         if saving > 0.005:
             wait = {"date": then.isoformat(), "days": (then - sell).days, "tax_then": later["tax_now"],
@@ -626,7 +634,8 @@ def what_if_sale(port: dict, txns: list[dict], instruments: list[dict], instrume
 
 
 def _price_sale(port: dict, txns: list[dict], instruments: list[dict], i: dict, ts: list[dict], n_base: int,
-                qty: float, price: float, usd: bool, fx: float, sell: date, slab_rate: float, today: date) -> dict:
+                qty: float, price: float, usd: bool, fx: float, sell: date, slab_rate: float, today: date,
+                shared: dict | None = None) -> dict:
     """One synthetic SELL through run_fifo, then the compute_tax difference for fy_of(sell)."""
     iid, sell_s = i["id"], sell.isoformat()
     amount_fc = qty * price if usd else None
@@ -653,9 +662,13 @@ def _price_sale(port: dict, txns: list[dict], instruments: list[dict], i: dict, 
 
     fy = d.fy_of(sell_s)
     hypo = [dict(asdict(r), gain=r.gain, holding_days=r.holding_days) for r in new]
-    before = compute_tax(port, txns, instruments, fy, slab_rate, today=today, with_opportunities=False)
+    shared = {} if shared is None else shared
+    if fy not in shared:
+        pool = losses_before(port, {x["id"]: x for x in instruments}, fy, slab_rate)      # earlier years: the sale can't change them
+        shared[fy] = pool, compute_tax(port, txns, instruments, fy, slab_rate, today=today, with_opportunities=False, pool=pool)
+    pool, before = shared[fy]
     after = compute_tax({**port, "realized_lots": list(port.get("realized_lots") or []) + hypo}, txns, instruments,
-                        fy, slab_rate, today=today, with_opportunities=False)
+                        fy, slab_rate, today=today, with_opportunities=False, pool=pool)
     cost = sum(r.cost for r in new)
     return {
         "fy": fy, "proceeds": round(proceeds, 2), "cost": round(cost, 2), "gain": round(proceeds - cost, 2),

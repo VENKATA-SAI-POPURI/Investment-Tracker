@@ -7,6 +7,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 from . import domain as d
+from . import foreign
 from .analytics.portfolio import add_months, compute_portfolio, to_date, with_principal
 from .analytics.xirr import xirr
 
@@ -33,6 +34,8 @@ CATALOG = [
      "description": "Every sale in the year, matched to its purchase, short or long term."},
     {"key": "schedule_112a", "group": "Tax", "title": "Schedule 112A for your return", "filters": ["fy"],
      "description": "Long-term gains on shares and funds, in the columns of the income tax form."},
+    {"key": "foreign_assets", "group": "Tax", "title": "Foreign assets for your return (Schedule FA)", "filters": ["fy"],
+     "description": "US shares and the cash at your US broker over the calendar year, in rupees at SBI's rate."},
     {"key": "income", "group": "Tax", "title": "Income", "filters": ["fy"],
      "description": "Dividends, FD and P2P interest, and EPF interest credited during the year."},
     {"key": "transactions", "group": "Transactions", "title": "Transactions", "filters": ["period", "asset"],
@@ -302,6 +305,31 @@ def r_schedule_112a(ctx: ReportContext) -> dict:
             "note": note}
 
 
+def r_foreign_assets(ctx: ReportContext) -> dict:
+    """Tables A3 and A2 of Schedule FA, column for column. The calendar year is the one that ends inside the tax year."""
+    year = int(ctx.fy()[2:6])
+    got = foreign.schedule(ctx.svc, ctx.scope, ctx.settings, year, date.today())
+    cols = [col("table", "Table"), *_member_col(ctx), col("country", "Country name"), col("code", "Country code"),
+            col("name", "Name of entity or institution"), col("address", "Address"), col("zip", "ZIP code"), col("nature", "Nature of entity"),
+            col("bought", "Date of acquiring the interest, or account opened", "date"), col("initial", "Initial value of the investment", "inr"),
+            col("peak", "Peak value or balance during the period", "inr"), col("closing", "Closing value or balance", "inr"),
+            col("income", "Gross amount paid or credited (dividends)", "inr"), col("proceeds", "Gross proceeds from sale", "inr")]
+    rows = [{**r, "member": ctx.member(r["owner"]), "country": foreign.COUNTRY, "code": foreign.CODE, "address": None, "zip": None,
+             **{k: _r(r[k]) for k in ("initial", "peak", "closing", "income", "proceeds")}} for r in got["rows"]]
+    note = [f"Calendar year {year}, the one asked for in the return of {ctx.fy()}" + ("." if got["until"].endswith("12-31") else f"; the year isn't over, so this is up to {got['until']}."),
+            {"sbi": "Each figure uses SBI's telegraphic transfer buying rate of its own day.",
+             "mixed": "Each figure uses SBI's telegraphic transfer buying rate of its own day; before January 2020 the market rate, so check those.",
+             "market": "SBI's rates could not be fetched, so the market rate is used; download this again before you file."}[got["rate"]],
+            "Fill in the address and ZIP code of each company and of your broker.",
+            "A2 is only the cash at the broker; ask your accountant whether to include the shares there as well.",
+            "A dividend entered as the amount that arrived, without the tax the US kept, is short by that tax."]
+    if got["missing"]:
+        note.insert(1, "No prices for " + ", ".join(got["missing"]) + ", so the peak and closing values are blank.")
+    if got["unsure"]:
+        note.insert(0, "First answer \"Did these happen?\" on the Add page for " + ", ".join(got["unsure"]) + ": a split changes these figures.")
+    return {"columns": cols, "rows": rows, "totals": None, "note": " ".join(note)}
+
+
 def r_income(ctx: ReportContext) -> dict:
     start, end = d.fy_bounds(ctx.fy())
     inst = {i["id"]: i for i in ctx.data["instruments"]}
@@ -315,7 +343,7 @@ def r_income(ctx: ReportContext) -> dict:
         i, amt = inst[t["instrument_id"]], float(t["amount"] or 0)
         kind, value = None, 0.0
         if t["type"] == d.DIVIDEND:
-            kind, value = "Dividend", amt
+            kind, value = "Dividend", amt + float(t.get("fees") or 0)      # before the tax cut in the US
         elif t["type"] == d.INTEREST:
             kind, value = "FD interest", amt
         elif t["type"] == d.MATURITY:
@@ -362,7 +390,7 @@ def r_transactions(ctx: ReportContext) -> dict:
 
 
 BUILDERS = {"summary": r_summary, "holdings": r_holdings, "performance": r_performance, "capital_gains": r_capital_gains,
-            "schedule_112a": r_schedule_112a, "income": r_income, "transactions": r_transactions}
+            "schedule_112a": r_schedule_112a, "foreign_assets": r_foreign_assets, "income": r_income, "transactions": r_transactions}
 
 
 def _sum(rows: list[dict], *keys) -> dict:

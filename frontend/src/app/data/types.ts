@@ -28,7 +28,7 @@ export interface GroupRow {
 export interface Overview {
   as_of: string;
   totals: { value: number; put_in: number; gain: number; xirr: number | null; day_change: number | null; monthly_in: number | null; missing_prices: string[] };
-  market: { xirr: number | null; end_value: number | null; diff: number | null };
+  market: { xirr: number | null; end_value: number | null; diff: number | null; series?: { date: string; market: number }[] };
   targets: { mine: Record<string, number> | null; has_mine: boolean; suggested: { mix: Record<string, number>; profile: string } };
   groups: GroupRow[];
 }
@@ -39,7 +39,8 @@ export interface Goal {
   status: 'on_track' | 'achieved' | 'at_risk' | 'off_track' | null; monthly_now: number; monthly_needed: number | null; extra: number; allocation?: Record<string, number>;
 }
 export interface Answers { todo: Todo[]; dragging: Drag[]; goals: Goal[]; }
-export interface Expected { id: string; kind: string; name: string; instrument_id: number; date: string; amount: number; due: boolean; wait: string | null; quantity: number | null; }
+export interface Expected { id: string; owner: string; kind: string; name: string; instrument_id: number; date: string; amount: number; due: boolean; wait: string | null; quantity: number | null;
+  type: string; amount_fc?: number; before?: number; after?: number; choices?: { type: string; text: string }[]; }
 export interface Asset {
   id: number; owner: string; kind: string; kind_label: string; name: string; value: number; saved_value: number; as_of: string; rate: number | null; emi: number | null;
   cover: number | null; due_date: string | null; notes: string | null; ends: string | null; stale_days: number;
@@ -62,6 +63,16 @@ export interface Draft {
   category?: string | null; market?: string | null; symbol?: string | null; tenure_months?: number | null;
   choices?: { id: number; name: string }[]; suggestions?: { symbol: string; name: string; exchange: string }[]; missing?: string[]; wait?: string;
 }
+export interface Explain { value: number; put_in: number; taken_out: number; gain: number; xirr: number | null; times_in: number; times_out: number; first_date: string | null;
+  market: { where: string | null; xirr: number | null; end_value: number | null; how: string }; issues: { title: string; fix: string | null }[]; }
+export interface Sale { tax_now: number; net_cash: number; gain: number; wait: { date: string; saving: number } | null; }
+export interface Sip { id: number; name: string; amount: number; frequency: string; day_of_month: number; active: number; }
+export interface Report { key: string; title: string; description: string; filters: string[]; }
+/** What the screens behind the first ones show. */
+export interface More {
+  txns: Txn[]; cash: Cash[]; checks: Check[]; taxes: Record<string, Tax>; goals: { id: number; allocation: Record<string, number> }[]; sips: Sip[];
+  reports: { reports: Report[]; years: string[] }; groups: Record<string, Explain>; lines: Record<number, number[]>; sales: Record<number, Sale | null>;
+}
 export interface Tax {
   fy: string; years: string[]; slab_rate: number | null; people?: { owner: string; total: number; exempt_left: number }[]; total_realized: number;
   realized: { instrument_id: number; name: string; buy_date: string; sell_date: string; qty: number; cost: number; proceeds: number; gain: number; term: string }[];
@@ -69,7 +80,7 @@ export interface Tax {
   equity_exemption: { limit: number; used: number; remaining: number };
   tax_lines: { group: string; rate: number; taxable: number; tax: number; slab: boolean }[];
   income: Record<string, number>; income_total: number;
-  estimate: { income_tax: number; surcharge: number; cess: number; total: number };
+  estimate: { income_tax: number; surcharge: number; cess: number; foreign_tax?: number; total: number };
   opportunities: {
     loss_harvest: { instrument_id: number; name: string; st_loss: number; lt_loss: number }[]; loss_harvest_offsettable: number;
     upcoming_long_term: { instrument_id: number; name: string; lt_on: string; days_to_lt: number; gain: number; tax_saving: number }[];

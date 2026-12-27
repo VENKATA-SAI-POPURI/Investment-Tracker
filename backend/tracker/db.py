@@ -9,6 +9,7 @@ Both backends expose the same small API:
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
 import threading
 from dataclasses import dataclass
@@ -26,7 +27,30 @@ class ExecResult:
     rows: list[dict]
 
 
+# Which kept-in-memory reads a write makes out of date. Tables not named here count as part of the book.
+_KIND = {"price_history": "market", "price_meta": "market", "price_events": "market", "allowlist": "people", "users": "people",
+         "action_log": None, "market_alerts": None, "push_subscriptions": None, "backups": None}
+_TARGET = re.compile(r'\b(?:INTO|UPDATE|FROM|TABLE(?:\s+IF(?:\s+NOT)?\s+EXISTS)?)\s+"?(\w+)', re.I)
+
+
 class Database:
+    """`rev(kind)` goes up after every write to that kind of table, so a read kept in memory knows when it is old."""
+
+    def rev(self, kind: str) -> int:
+        return self.__dict__.setdefault("_revs", {}).get(kind, 0)
+
+    def _wrote(self, statements) -> None:
+        revs = self.__dict__.setdefault("_revs", {})
+        for sql, _ in statements:
+            head = sql.lstrip()[:6].upper()
+            if head in ("SELECT", "PRAGMA"):
+                continue
+            m = _TARGET.search(sql)
+            kinds = ("book", "market", "people") if not m else (_KIND.get(m.group(1).lower(), "book"),)
+            for k in kinds:
+                if k:
+                    revs[k] = revs.get(k, 0) + 1
+
     def query(self, sql: str, params: Params = None) -> list[dict]:
         return self.batch([(sql, params)], atomic=False)[0].rows
 
@@ -60,6 +84,13 @@ class SqliteDatabase(Database):
         return conn
 
     def batch(self, statements, atomic=True):
+        statements = list(statements)
+        try:
+            return self._batch(statements, atomic)
+        finally:
+            self._wrote(statements)
+
+    def _batch(self, statements, atomic):
         results: list[ExecResult] = []
         with self._lock:
             conn = self._connect()
@@ -135,6 +166,12 @@ class TursoDatabase(Database):
 
     def batch(self, statements, atomic=True):
         statements = list(statements)
+        try:
+            return self._batch(statements, atomic)
+        finally:
+            self._wrote(statements)
+
+    def _batch(self, statements, atomic):
         if not atomic:
             results = self._post([{"type": "execute", "stmt": self._stmt(s, p)} for s, p in statements])
             out = []

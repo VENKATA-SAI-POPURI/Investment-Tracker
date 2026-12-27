@@ -148,6 +148,10 @@ def delete_goal(gid):
 
 @bp.get("/settings")
 def get_settings():
+    return jsonify(settings_view())
+
+
+def settings_view() -> dict:
     """The settings of the view's settings owner (R11) plus read-only meta (§7.7, H10, R8):
     `emergencyFundSuggest` for the request's scope, `settings_owner` (the member's email or '__global__') and
     `inherited`, the setting keys whose value still comes from '__global__' because the owner has no row of its
@@ -165,7 +169,7 @@ def get_settings():
     except Exception as e:  # noqa: BLE001 — the settings page must still load
         print(f"[settings] cushion suggestion unavailable: {e!r}")
         out["emergencyFundSuggest"] = None
-    return jsonify(out)
+    return out
 
 
 def _bounded(value, name: str, lo: float, hi: float) -> float:

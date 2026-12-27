@@ -1,15 +1,17 @@
 import { GroupKey, Position } from './types';
 
-/** Groups, bottom layer first when equal; the colour is the group's everywhere. `ink` reads on it. */
-export const GROUPS: Record<GroupKey, { name: string; color: string; ink: string }> = {
-  epf: { name: 'EPF', color: '#a84c30', ink: '#fbf6ec' },
-  mutual_funds: { name: 'Mutual funds', color: '#e08a4a', ink: '#1b2b3a' },
-  equity_india: { name: 'India stocks', color: '#f0b647', ink: '#1b2b3a' },
-  others: { name: 'FDs & NPS', color: '#d9c08c', ink: '#1b2b3a' },
-  equity_global: { name: 'Global stocks', color: '#7fa89a', ink: '#1b2b3a' },
-  commodities: { name: 'Gold & silver', color: '#3f7482', ink: '#fbf6ec' },
-  p2p: { name: 'P2P', color: '#c9d5d0', ink: '#1b2b3a' },
+/** The seven groups; the colour is the group's everywhere. */
+export const GROUPS: Record<GroupKey, { name: string; color: string }> = {
+  epf: { name: 'EPF', color: '#8fb9d6' },
+  mutual_funds: { name: 'Mutual funds', color: '#7fc4bd' },
+  equity_india: { name: 'India stocks', color: '#e3b77f' },
+  others: { name: 'FDs & NPS', color: '#b3a8d4' },
+  equity_global: { name: 'Global stocks', color: '#a5c98f' },
+  commodities: { name: 'Gold & silver', color: '#e0d08d' },
+  p2p: { name: 'P2P', color: '#d99a9a' },
 };
+/** One group's colour stepped darker, for the holdings inside it, largest first. */
+export const shade = (color: string, i: number, n: number) => n < 2 ? color : `color-mix(in oklab, ${color}, #1b1e22 ${Math.round((i / (n - 1)) * 52)}%)`;
 export const group = (k: string | null | undefined) => GROUPS[k as GroupKey] ?? GROUPS.others;
 
 const n0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }), n2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });

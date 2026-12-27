@@ -56,7 +56,7 @@ def test_sign_out_on_every_device(app, client):
     assert client.post("/api/auth/sign-out-everywhere", headers={"Authorization": f"Bearer {old}"}).status_code == 200
     assert me(client, old).status_code == 401 and client.get("/api/auth/me", headers=other).status_code == 200
     monday = int(time.time()) - 30                      # signing in again afterwards works
-    app.extensions["directory"]._signed_out[USER] = (time.time(), monday)
+    app.extensions["db"].execute("UPDATE users SET signed_out_at = ? WHERE LOWER(email) = LOWER(?)", (monday, USER))
     assert me(client, token(iat=monday)).status_code == 401 and me(client, token(iat=monday + 1)).status_code == 200
 
 

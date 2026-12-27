@@ -4,26 +4,31 @@ import { Router } from '@angular/router';
 import { Api, reason } from '../data/api';
 import { AuthService } from '../data/auth';
 import { Data } from '../data/data';
-import { Draft, Position, Txn } from '../data/types';
+import { Draft, Position } from '../data/types';
 import { day, group, money, num, pct, price, rupees, today, unit } from '../data/words';
+import { DialComponent } from '../parts/dial.component';
 import { EntriesComponent } from '../parts/entries.component';
 import { EntryFormComponent } from '../parts/entry-form.component';
 import { LineComponent } from '../parts/line.component';
 
-interface Sale { tax_now: number; net_cash: number; gain: number; wait: { date: string; saving: number } | null; }
 interface Move { units_received: number; cost_moved: number; cost_left: number; to: string; }
 
 /** One holding: what it did, what selling it would cost, every entry behind it, and the ways to correct it. */
 @Component({
   selector: 'page-holding',
   standalone: true,
-  imports: [FormsModule, LineComponent, EntriesComponent, EntryFormComponent],
+  imports: [FormsModule, DialComponent, LineComponent, EntriesComponent, EntryFormComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   @if (p(); as x) {
-    <header [style.--band]="g().color" [style.color]="g().ink"><h1>{{ x.name }}</h1><div class="big">{{ money(x.value) }}</div><p>{{ said() }}</p></header>
     <div class="page">
+      @if (ring(); as r) {
+        <ring-dial [parts]="r" [taps]="false"><h1>{{ x.name }}</h1><div class="big">{{ money(x.value) }}</div><span class="mid" [class.bad]="x.total_return < 0">{{ said() }}</span></ring-dial>
+      } @else {
+        <header><h1><i [style.background]="g().color"></i>{{ x.name }}</h1><div class="big">{{ money(x.value) }}</div><p>{{ said() }}</p></header>
+      }
       @if (points().length > 2) { <line-chart class="chart" [values]="points()" [level]="level()" [color]="g().color" [label]="'Price of ' + x.name + ' over time, now ' + price(x.price, x.currency)" /><small class="key">The dashed line is your average cost, {{ price(us() ? x.avg_cost_fc : x.avg_cost, x.currency) }}</small> }
+      @if (ring()) { <small class="key mid-key">{{ ringSays() }}</small> }
       <dl>@for (f of facts(); track f[0]) { <div><dt>{{ f[0] }}</dt><dd>{{ f[1] }}</dd></div> }</dl>
       @if (sale(); as s) { <p class="sell">{{ s.tax_now > 0.5 ? 'Selling ' + (x.elss?.locked_qty ? 'the unlocked units' : 'it all') + ' today would cost about ' + money(s.tax_now) + ' in tax.' : s.tax_now < -0.5 ? 'Selling ' + (x.elss?.locked_qty ? 'the unlocked units' : 'it all') + ' today would save about ' + money(-s.tax_now) + ' in tax.' : 'Selling ' + (x.elss?.locked_qty ? 'the unlocked units' : 'it all') + ' today would cost no tax.' }}@if (s.wait) { Waiting until {{ day(s.wait.date) }} saves {{ money(s.wait.saving) }}. }</p> }
       @if (auth.canWrite() && !mode()) {
@@ -67,14 +72,14 @@ interface Move { units_received: number; cost_moved: number; cost_left: number; 
         </form>
       }
       <h2 class="hist">Entries</h2>
-      <entry-list [rows]="txns()" (changed)="reload()" />
+      <entry-list [rows]="txns()" [empty]="data.more() ? 'No entries yet.' : 'Loading…'" />
     </div>
   } @else if (data.portfolio()) { <div class="page"><h1>This holding isn't here any more</h1></div> }`,
   styles: [`
-    header { margin-top: calc(-1 * var(--top, 68px)); padding: var(--top, 68px) var(--pad) 22px; view-transition-name: band; background: var(--band); box-shadow: 0 0 0 100vmax var(--band); clip-path: inset(0 -100vmax); } header p { color: inherit; font-size: 16.5px; margin-top: 8px; }
-    .page { padding-top: 20px; max-width: calc(760px + 2 * var(--pad)); } .key { display: block; margin-top: 8px; }
-    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 16px 20px; margin: 22px 0; } dt { color: var(--dim); font-size: 15px; } dd { margin: 0; font-weight: 650; font-size: 17px; }
-    .sell { font-size: 16.5px; margin-bottom: 18px; } .do { margin-bottom: 8px; } .hist { margin-top: 30px; } .sheet { margin: 6px 0; }
+    header { padding: 4px 0 18px; } h1 { font-size: 15px; font-weight: 400; letter-spacing: 0; } header i { display: inline-block; width: 4px; height: 14px; border-radius: 2px; margin-right: 9px; vertical-align: -2px; } header p { margin-top: 3px; } .mid { color: var(--good); }
+    .page { max-width: calc(640px + 2 * var(--pad)); margin: 0 auto; } .key { display: block; margin-top: 8px; } .mid-key { text-align: center; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px 20px; margin: 20px 0; } dt { color: var(--dim); font-size: 13.5px; } dd { margin: 0; font-weight: 600; }
+    .sell { margin-bottom: 16px; } .do { margin-bottom: 8px; } .hist { margin-top: 26px; } .sheet { margin: 6px 0; }
   `],
 })
 export class HoldingComponent {
@@ -85,9 +90,9 @@ export class HoldingComponent {
   private router = inject(Router);
   money = money; price = price; day = day; num = num; rupees = rupees;
 
-  points = signal<number[]>([]);
-  sale = signal<Sale | null>(null);
-  txns = signal<Txn[]>([]);
+  points = computed(() => this.data.more()?.lines[+this.id()] ?? []);
+  sale = computed(() => this.data.more()?.sales[+this.id()] ?? null);
+  txns = computed(() => (this.data.more()?.txns ?? []).filter(t => t.instrument_id === +this.id()));
   mode = signal<'' | 'add' | 'edit' | 'move'>('');
   plan = signal<Move | null>(null);
   error = signal('');
@@ -111,8 +116,19 @@ export class HoldingComponent {
     if (!x.is_open) return `You ${gain < 0 ? 'lost' : 'made'} ${a} on this${x.xirr !== null ? `, ${pct(x.xirr)} a year` : ''}.`;
     if (this.units() && !x.has_price) return 'Shown at what you paid, because it has no price yet. Add its ticker or price under Details.';
     const yearly = x.xirr !== null && !['fixed_deposit', 'epf'].includes(x.asset_class) && Date.now() - new Date(x.first_date ?? 0).getTime() > 90 * 864e5 ? `, ${pct(x.xirr)} a year` : '';
-    return `${a} ${gain < 0 ? 'lost' : 'gained'} so far${yearly}.`;
+    return `${a} ${gain < 0 ? 'loss' : 'gain'}${yearly}`;
   });
+
+  /** For money with an end or a split: a loan's repaid part, a deposit's time gone, what of a balance is interest. */
+  ring = computed(() => {
+    const x = this.p()!, c = this.g().color, two = (a: number, b: number) => [{ id: 1, value: Math.max(a, 0), color: c }, { id: 2, value: Math.max(b, 0), color: 'var(--track)' }];
+    if (!x.is_open) return null;
+    if (x.asset_class === 'p2p' && x.outstanding !== undefined && x.invested > 0) return two(x.invested - x.outstanding, x.outstanding);
+    if (x.asset_class === 'fixed_deposit' && x.maturity_date && x.first_date) { const t = (d: string) => new Date(d).getTime(); return two(Date.now() - t(x.first_date), t(x.maturity_date) - Date.now()); }
+    if (x.asset_class === 'epf' && x.value > x.invested) return [{ id: 1, value: x.invested, color: c }, { id: 2, value: x.value - x.invested, color: 'var(--good)' }];
+    return null;
+  });
+  ringSays = computed(() => ({ p2p: 'The coloured part has been repaid.', fixed_deposit: 'The coloured part is the time gone.', epf: 'Green is interest; the rest you paid in.' } as Record<string, string>)[this.p()!.asset_class] ?? '');
 
   facts = computed<[string, string][]>(() => {
     const x = this.p()!, f: [string, string][] = [], add = (k: string, v: string | null | undefined) => { if (v && v !== '–') f.push([k, v]); };
@@ -132,18 +148,7 @@ export class HoldingComponent {
   });
   next = computed<Partial<Draft>>(() => ({ instrument_id: this.p()!.id, asset_class: this.p()!.asset_class, name: this.p()!.name, type: ({ p2p: 'REPAYMENT', fixed_deposit: 'INTEREST', cash: 'FX_IN' } as Record<string, string>)[this.p()!.asset_class] ?? 'BUY' }));
 
-  constructor() { effect(() => { this.id(); this.data.version(); untracked(() => void this.reload()); }); }
-
-  private shown = 0;
-  async reload() {
-    const id = +this.id(), x = this.p();
-    void this.api.get<Txn[]>('/transactions', { instrument_id: id }).then(t => this.txns.set(t)).catch(() => undefined);
-    if (id !== this.shown) { this.points.set([]); this.sale.set(null); this.mode.set(''); this.shown = id; }
-    if (!x || !this.units() || !x.is_open) return;
-    if (x.symbol) void this.api.get<{ points: [string, number][] }>(`/instruments/${id}/history`).then(h => this.points.set(h.points.map(q => q[1]))).catch(() => undefined);
-    const qty = x.elss ? x.elss.unlocked_qty : x.quantity;      // a tax saver fund can only be sold after three years
-    if (qty && x.has_price && x.asset_class !== 'nps') void this.api.get<Sale>('/tax/what-if', { instrument_id: id, qty }).then(s => this.sale.set(s)).catch(() => undefined);
-  }
+  constructor() { effect(() => { this.id(); untracked(() => this.mode.set('')); }); }
 
   startEdit() {
     const x = this.p()!;
@@ -152,12 +157,12 @@ export class HoldingComponent {
   }
   async saveEdit() {
     const x = this.p()!, was: Record<string, unknown> = { ...x, last_price: x.price }, body = Object.fromEntries(Object.entries(this.e).filter(([k, v]) => (v ?? null) !== (was[k] ?? null)));
-    try { if (Object.keys(body).length) { await this.api.put(`/instruments/${x.id}`, body); await this.data.prices(!!body['symbol']); await this.data.load(); } this.mode.set(''); } catch (err) { this.error.set(reason(err)); }
+    try { if (Object.keys(body).length) { await this.api.put(`/instruments/${x.id}`, body); if (body['symbol']) void this.data.prices(true).then(() => this.data.load()); this.data.saved(); } this.mode.set(''); } catch (err) { this.error.set(reason(err)); }
   }
   async remove() {
     if (!this.sure()) { this.sure.set(true); return; }
     const k = this.p()!.group;
-    try { await this.api.del(`/instruments/${this.id()}`); await this.data.load(); void this.router.navigate(['/g', k]); } catch (err) { this.error.set(reason(err)); }
+    try { await this.api.del(`/instruments/${this.id()}`); this.data.saved(() => this.data.dropPosition(+this.id())); void this.router.navigate(['/g', k]); } catch (err) { this.error.set(reason(err)); }
   }
 
   act(a: string) { this.m = { ...this.m, action: a }; this.plan.set(null); this.error.set(''); }
@@ -166,7 +171,7 @@ export class HoldingComponent {
     const body = { ...this.m, new: { name: this.m.name } }, now = JSON.stringify(body), path = `/instruments/${this.id()}/move`;
     this.error.set('');
     try {
-      if (this.plan() && this.last === now) { await this.api.post(path, body); this.plan.set(null); this.mode.set(''); await this.data.load(); }
+      if (this.plan() && this.last === now) { await this.api.post(path, body); this.plan.set(null); this.mode.set(''); this.data.saved(); }
       else { this.plan.set(await this.api.post<Move>(path + '/preview', body)); this.last = now; }
     } catch (err) { this.error.set(reason(err)); this.plan.set(null); }
   }

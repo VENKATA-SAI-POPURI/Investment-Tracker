@@ -11,10 +11,10 @@ on a phone.
 
 | Screen | What it is for |
 |---|---|
-| **Home** | What everything is worth, how each group grew (drag across to see any past day), and the one thing that needs you |
+| **Home** | One ring: what everything is worth and what it is made of, how each group did, and the one thing that needs you |
 | **Add** | Hand over any statement (mutual fund CAS, Zerodha tradebook, EPF passbook, LenDen report), confirm what was due, or type "bought 10 Infosys at 1500" |
-| **Review** | Your mix against your plan and where new money should go, the market on the same days, tax, goals |
-| A group, a holding | Tap a layer, then a holding: its price against your cost, tax if you sold, every entry and what that entry did |
+| **Review** | Four small rings that open: the market on the same days, your mix against your plan and where new money should go, tax, goals. Then everything that needs you |
+| A group, a holding | Tap part of the ring or a row, then a holding: its price against your cost, tax if you sold, every entry and what that entry did |
 | **History, Settings** | Behind the name at the top, with the family switcher, Excel reports and backups |
 
 Each person signs in with Google and sees their own; an admin can see and change everyone's; a guest can only look.
@@ -40,20 +40,23 @@ backend/
     migrations.py        versioned schema
     rates.py             tax rules and declared rates, by date
     smart.py             which statement is this, what is due, typed sentences
+    corporate.py         splits, bonuses and dividends the price source reports and nobody entered
+    due.py               the one to-do list behind the Review page and the reminder
+    foreign.py           US shares and broker cash for Schedule FA
     moves.py, assets.py  demergers, mergers, transfers; what you own outside investments
     backups.py           daily copies and restore
-    prices.py            Yahoo Finance and AMFI prices
+    prices.py            Yahoo Finance and AMFI prices, splits and dividends, SBI's dollar rate
     services.py          one shared, cached read of the portfolio behind every screen
     notices.py, push.py, markets.py   reminders and price alerts
     reports.py           Excel reports
     analytics/           the calculations, with no I/O: portfolio, history, overview, xirr, tax, goals, trace, answers;
                          forecast, simulate and mc for the retirement and goal estimates
     importers/           statement readers
-    api/                 routes
+    api/                 routes; start_api.py is what the app reads
   tests/                 offline tests
 frontend/src/app/
   data/                  server calls, sign-in, the shared store, wording and number formats
-  parts/                 the layers chart, entry form, entry list, frame
+  parts/                 the ring, small gauges, line chart, entry form, entry list, frame
   pages/                 one file per screen
 design/redesign/PROGRESS.md   decisions and what is left; design/next-gen and the mockups are history
 ```
@@ -98,6 +101,16 @@ npx ng serve --proxy-config proxy.conf.json
 
 On Windows, `start.vbs` / `stop.vbs` start and stop both.
 
+## Why it is quick, and what to keep that way
+
+- The app shows the figures kept on the device first and freshens them behind. `GET /start` fills the first screens and
+  `GET /start/more` everything behind them, so moving around never waits for the network. A new screen should read from
+  `frontend/src/app/data/data.ts`, not call the server when it opens.
+- The server keeps the whole book, the stored prices and the member list in memory. `Database.rev()` goes up on every
+  write, which is how those copies know they are old, so all writes must go through `Database` and **one** server
+  process must serve the API (`--workers 1`, as in `render.yaml`).
+- Forms close when the server confirms the save; the figures follow from the next read.
+
 ## Tests
 
 ```bash
@@ -125,8 +138,10 @@ Two GitHub workflows call the API with the job token:
 
 - `.github/workflows/market-scan.yml` calls `POST /api/jobs/market-scan` every 30 minutes while NSE is open. It
   refreshes prices and sends an alert when a holding moves sharply.
-- `.github/workflows/daily-digest.yml` calls `POST /api/jobs/daily-digest` every day at 09:15 IST. It reminds each
-  person who turned it on of up to three things that newly need doing, each sent once.
+- `.github/workflows/daily-digest.yml` calls `POST /api/jobs/daily-digest` every hour from late evening to noon IST,
+  because GitHub starts scheduled jobs hours late and drops some. The first call after 08:00 IST reminds each person who
+  turned it on of up to three things that newly need doing, each sent once; the rest of that day is quiet. GitHub still
+  gives no guarantee of the time: for an exact one, have another scheduler make the same call with the `X-Job-Token` header.
 
 To turn them on:
 
@@ -137,6 +152,13 @@ To turn them on:
    iPhone, add the app to the Home Screen first and open it from there.
 
 Without the keys or the secrets nothing is sent; what needs doing still shows on Home.
+
+### Where outside figures come from
+
+- Splits, bonuses and dividends: Yahoo Finance, read once a day for each share. Nothing is saved without a yes on the Add
+  page. Yahoo reports a bonus as a split and leaves some events out, so the owner says which it was.
+- Schedule FA: SBI's telegraphic transfer buying rate, from the public archive
+  [sbi-fx-ratekeeper](https://github.com/sahilgupta/sbi-fx-ratekeeper) (January 2020 on). Check the report before filing.
 
 Environment variables are listed in `backend/.env.example`. Secrets (Turso token, JWT secret) belong in the
 Render dashboard or a local `.env`, never in the repository.

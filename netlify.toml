@@ -7,7 +7,7 @@
   NODE_VERSION = "22"
 
 # Only this app's own code, Google sign-in and this app's own server can run or be contacted, and no other site can
-# show the app inside its own page. If the server's address changes, change it here and in environment.prod.ts.
+# show the app inside its own page. If the server's address changes, change it here, in environment.prod.ts and in index.html.
 [[headers]]
   for = "/*"
   [headers.values]

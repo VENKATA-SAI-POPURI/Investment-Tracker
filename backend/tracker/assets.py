@@ -38,8 +38,7 @@ def loan_ends(a: dict) -> str | None:
 
 
 def listing(ledger: Ledger, scope: str | None, today: date) -> dict:
-    w, p = ledger._where(scope)
-    rows = ledger.db.query(f"SELECT * FROM assets WHERE {w} ORDER BY kind, name", p)
+    rows = ledger._mine("assets", scope)
     out = [{**{k: a[k] for k in ("id", "owner", "kind", "name", "as_of", "rate", "emi", "cover", "due_date", "notes")},
             "kind_label": KINDS[a["kind"]], "value": round(value_on(a, today), 2), "saved_value": a["value"], "ends": loan_ends(a),
             "stale_days": (today - to_date(a["as_of"])).days} for a in rows]

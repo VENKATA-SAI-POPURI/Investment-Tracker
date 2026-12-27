@@ -132,11 +132,16 @@ def daily_digest():
     """The morning reminder (.github/workflows/daily-digest.yml), for each person who turned it on."""
     if not _job_allowed():
         return jsonify({"error": "Not allowed"}), 403
+    now = datetime.now(IST)
+    if now.hour not in notices.HOURS and not request.args.get("force"):
+        return jsonify({"skipped": "not the time"})
     directory = current_app.extensions["directory"]
-    results = []
-    for owner in push.owners(L().db):
+    results, owners = [], push.owners(L().db)
+    if owners:
+        S().refresh_prices(None)       # also looks for new splits and dividends
+    for owner in owners:
         try:
-            results.append(notices.digest_owner(S(), push, owner, directory.role(owner)))
+            results.append(notices.digest_owner(S(), push, owner, directory.role(owner), now.date()))
         except Exception as e:  # noqa: BLE001 — one person's failure must not stop everyone else's reminder
             print(f"[digest] {owner}: {e!r}")
             results.append({"owner": owner, "error": "reminder failed"})

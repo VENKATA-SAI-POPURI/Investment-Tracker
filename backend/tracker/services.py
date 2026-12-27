@@ -6,6 +6,7 @@ import threading
 from datetime import date, datetime, timezone
 
 from . import domain as d
+from . import due
 from . import prices as px
 from .analytics import assumptions as A
 from .analytics import forecast
@@ -35,6 +36,15 @@ class Services:
         # makes no database write at all
         self._snap_written: set[tuple[str, str]] = set()
         self._snap_lock = threading.Lock()
+
+    def warm(self) -> None:
+        """Read and work out the family's figures as the server starts, so the first person in doesn't wait for it."""
+        try:
+            s = self.ledger.get_settings("", "admin")
+            self.answers(None, s)
+            self.performance(None)
+        except Exception as e:  # noqa: BLE001 — only a head start; a request works it out itself
+            print(f"[warm] skipped: {e!r}")
 
     # ── market data ──
     def usd_inr(self) -> float | None:
@@ -73,6 +83,7 @@ class Services:
             # An outage (every holding quote failed) leaves the previous stamp, so the TTL lets the next call retry.
             # The stamp is shared by all owners; the Home Data vital reads each holding's own price_at instead.
             self.ledger.set_system_value("prices:last_refresh", stamp)
+        self.refresh_events()
         if self.ledger._version == version:
             # No holding price changed, but the USD rate and the refresh stamp did, and the memoised portfolio
             # carries both: a refresh always invalidates, as it did before the portfolio was memoised
@@ -81,6 +92,24 @@ class Services:
         return {"refreshed": True,
                 "last_refresh": stamp if (got or not symbols) else self.ledger.system_value("prices:last_refresh"),
                 "updated": len(symbols) - len(failed), "failed": failed, "usd_inr": fx["price"] if fx else None}
+
+    def refresh_events(self) -> None:
+        """The splits and dividends of every share ever bought, since its first entry (at most once a day each)."""
+        data = self.ledger.load(None)
+        symbol = {i["id"]: i["symbol"] for i in data["instruments"] if i.get("symbol") and i["asset_class"] in (d.EQUITY, d.COMMODITY)}
+        starts: dict[str, date] = {}
+        for t in data["transactions"]:
+            sym = symbol.get(t["instrument_id"])
+            if sym:
+                starts[sym] = min(starts.get(sym, date.max), to_date(t["date"]))
+        try:
+            if px.refresh_events(self.ledger.db, starts):
+                # a new split restates the past closes; read them now, since they also tell whether it is already counted
+                split = [s for s, ev in px.stored_events(self.ledger.db, list(starts)).items() if any(e["kind"] == "split" for e in ev)]
+                if split:
+                    px.ensure_history(self.ledger.db, split, min(starts.values()))
+        except Exception as e:  # noqa: BLE001 — prices matter more; the next refresh tries again
+            print(f"[events] refresh failed: {e!r}")
 
     # ── analytics ──
     @staticmethod
@@ -290,8 +319,9 @@ class Services:
                     retirement = self.retirement(scope, settings, {}, build_history=False)
                 except Exception as e:  # noqa: BLE001 — the goals still show without the retirement row
                     print(f"[answers] retirement unavailable: {e!r}")
-            return answers_mod.build(view, ctx["port"], ctx["tax"], checks, ctx["goals"], retirement, date.today(),
-                                     self._slab(settings))
+            out = answers_mod.build(view, ctx["port"], ctx["tax"], checks, ctx["goals"], retirement, date.today(),
+                                    self._slab(settings))
+            return {**out, "todo": due.todo(self, scope, settings, ctx["tax"], out["todo"], date.today())}
         return self._memo("answers", scope, settings, date.today(), fn=build)
 
     def group_explain(self, scope: str | None, settings: dict, key: str) -> dict:
@@ -484,7 +514,8 @@ class Services:
             ctx = self.context(scope, settings)
             data = ctx["data"]
             return tax_mod.what_if_sale(ctx["port"], data["transactions"], data["instruments"], iid, qty, price,
-                                        sell_date, slab, today=today)
+                                        sell_date, slab, today=today,
+                                        shared=self._memo("whatif-base", scope, settings, slab, today, fn=dict))
         return self._memo("whatif", scope, slab, iid, qty, price, sell_date, today, fn=build)
 
     def sips_view(self, scope: str | None) -> dict:

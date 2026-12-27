@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-import threading
 import time
 from datetime import datetime
 from functools import wraps
@@ -69,71 +68,53 @@ class Directory:
     def __init__(self, db: Database, ttl: float = 60):
         self.db = db
         self.ttl = ttl
-        self._roles: dict[str, tuple[float, str | None]] = {}
-        self._signed_out: dict[str, tuple[float, int]] = {}
-        self._lock = threading.Lock()
+        self._everyone: tuple | None = None
+
+    def _people(self) -> dict[str, dict]:
+        """Everyone allowed in, by lower-case email: one read a minute, and again after any change to the list."""
+        rev, kept = self.db.rev("people"), self._everyone
+        if kept and kept[0] == rev and time.time() - kept[1] < self.ttl:
+            return kept[2]
+        rows = self.db.query("SELECT a.id, a.email, a.added_date, a.role, u.name, u.picture, u.last_login, u.signed_out_at FROM allowlist a "
+                             "LEFT JOIN users u ON LOWER(u.email) = LOWER(a.email) ORDER BY a.id")
+        out: dict[str, dict] = {}
+        for r in rows:
+            out.setdefault(r["email"].lower(), r)
+        self._everyone = (rev, time.time(), out)
+        return out
 
     def role(self, email: str) -> str | None:
-        with self._lock:
-            hit = self._roles.get(email.lower())
-            if hit and time.time() - hit[0] < self.ttl:
-                return hit[1]
-        row = self.db.one("SELECT role FROM allowlist WHERE LOWER(email) = LOWER(?) ORDER BY id LIMIT 1", (email,))
-        role = row["role"] if row else None
-        with self._lock:
-            self._roles[email.lower()] = (time.time(), role)
-        return role
+        return (self._people().get(email.lower()) or {}).get("role")
 
     def canonical_email(self, email: str) -> str:
         """The allowlist spelling of an email, which is how ledger rows record their owner."""
-        row = self.db.one("SELECT email FROM allowlist WHERE LOWER(email) = LOWER(?) ORDER BY id LIMIT 1", (email,))
-        return row["email"] if row else email
+        return (self._people().get(email.lower()) or {}).get("email") or email
 
     def signed_out_at(self, email: str) -> int:
         """Sessions started up to this moment are over ("sign out on every device"); 0 when never used."""
-        with self._lock:
-            hit = self._signed_out.get(email.lower())
-            if hit and time.time() - hit[0] < self.ttl:
-                return hit[1]
-        row = self.db.one("SELECT signed_out_at FROM users WHERE LOWER(email) = LOWER(?)", (email,))
-        at = int((row or {}).get("signed_out_at") or 0)
-        with self._lock:
-            self._signed_out[email.lower()] = (time.time(), at)
-        return at
+        return int((self._people().get(email.lower()) or {}).get("signed_out_at") or 0)
 
     def sign_out_everywhere(self, email: str):
         at = int(time.time())
         if not self.db.execute("UPDATE users SET signed_out_at = ? WHERE LOWER(email) = LOWER(?)", (at, email)).rowcount:
             self.db.execute("INSERT INTO users (email, created_at, signed_out_at) VALUES (?, ?, ?)", (email, datetime.now().isoformat(), at))
-        with self._lock:
-            self._signed_out[email.lower()] = (time.time(), at)
-
-    def forget(self, email: str | None = None):
-        with self._lock:
-            if email:
-                self._roles.pop(email.lower(), None)
-            else:
-                self._roles.clear()
 
     def list(self) -> list[dict]:
-        return self.db.query("SELECT a.email, a.added_date, a.role, u.name, u.picture, u.last_login FROM allowlist a "
-                             "LEFT JOIN users u ON LOWER(u.email) = LOWER(a.email) ORDER BY a.added_date DESC")
+        rows = [{k: r[k] for k in ("email", "added_date", "role", "name", "picture", "last_login")} for r in self._people().values()]
+        return sorted(rows, key=lambda r: r["added_date"] or "", reverse=True)
 
     def add(self, email: str, role: str):
         if self.db.one("SELECT id FROM allowlist WHERE LOWER(email) = LOWER(?)", (email,)):
             raise ValueError(f"{email} is already on the allowlist")
         self.db.execute("INSERT INTO allowlist (email, added_date, role) VALUES (?, ?, ?)",
                         (email, datetime.now().isoformat(), role))
-        self.forget(email)
 
     def set_role(self, email: str, role: str) -> bool:
         n = self.db.execute("UPDATE allowlist SET role = ? WHERE LOWER(email) = LOWER(?)", (role, email)).rowcount
-        self.forget(email)
         return n > 0
 
     def remove(self, email: str) -> bool:
         n = self.db.execute("DELETE FROM allowlist WHERE LOWER(email) = LOWER(?)", (email,)).rowcount
-        self.forget(email)
         return n > 0
 
     def record_login(self, info: dict):

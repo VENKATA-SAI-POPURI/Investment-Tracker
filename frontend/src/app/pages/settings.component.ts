@@ -5,12 +5,10 @@ import { Api, reason } from '../data/api';
 import { AuthService } from '../data/auth';
 import { Data } from '../data/data';
 import { Push } from '../data/push';
-import { GroupKey, Member, User } from '../data/types';
+import { GroupKey, Member, Report, Sip, User } from '../data/types';
 import { GROUPS, clock, day, money, some, today } from '../data/words';
 
-interface Report { key: string; title: string; description: string; filters: string[]; }
 interface Backup { id: number; at: string; rows: number; bytes: number; }
-interface Sip { id: number; name: string; amount: number; day_of_month: number | null; frequency: string; instrument_id: number | null; active: number; }
 
 /** Things you set once: opened one at a time, saved one at a time. */
 @Component({
@@ -37,7 +35,7 @@ interface Sip { id: number; name: string; amount: number; day_of_month: number |
           <label class="field"><span>Other income a year</span><input class="in" type="number" inputmode="numeric" min="0" name="inc" [(ngModel)]="income" /></label></div>
           <p>{{ whose() }}Income is used only to work out surcharge, which starts above ₹50 lakh.</p><div class="row2"><button class="btn main">Save tax details</button></div></form></details>
 
-      <details name="set" (toggle)="$any($event.target).open && loadSips()"><summary>Regular investments</summary>
+      <details name="set"><summary>Regular investments</summary>
         <p>The app asks you to confirm these each month. It also notices ones you make every month without setting them here.</p>
         <div class="rows">@for (s of sips(); track s.id) { <div><span class="l"><b>{{ s.name }}</b><small>{{ s.frequency === 'monthly' ? 'Day ' + s.day_of_month + ' of each month' : s.frequency }}</small></span><span class="r"><b>{{ money(s.amount) }}</b><button class="txt" (click)="stopSip(s)">{{ sure() === 'sip' + s.id ? 'Yes, stop it' : 'Stop' }}</button></span></div> }</div>
         <form class="stack" (ngSubmit)="addSip()"><label class="field"><span>Fund or account</span><select class="in" name="si" [(ngModel)]="sip.instrument_id" required><option [ngValue]="null" disabled>Choose</option>@for (p of funds(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }</select></label>
@@ -55,15 +53,15 @@ interface Sip { id: number; name: string; amount: number; day_of_month: number |
         @if (!push.can) { <p>To get alerts, add this app to your phone's Home Screen and open it from there.</p> } @else if (!push.ready()) { <p>Alerts aren't set up on the server yet.</p> }
         @else { <p>A notification when one of your holdings moves sharply in a day.</p><button class="btn" [class.main]="!push.on()" (click)="push.toggle()">{{ push.on() ? 'Turn off on this phone' : 'Turn on for this phone' }}</button>@if (push.problem()) { <p class="err" role="alert">{{ push.problem() }}</p> } }
         <form class="fill" (ngSubmit)="saveAlert()"><label class="field"><span>Move in a day, %</span><input class="in" type="number" inputmode="decimal" min="1" max="20" name="al" [(ngModel)]="alertDay" /></label><button class="btn">Save</button></form>
-        <label class="tick"><input type="checkbox" name="rem" [(ngModel)]="remind" (change)="saveAlert()" /> Remind me each morning if something new needs doing</label></details>
+        <label class="tick"><input type="checkbox" name="rem" [(ngModel)]="remind" (change)="saveAlert()" /> Remind me in the morning when something is due: entries, premiums, advance tax</label></details>
     }
 
     <details name="set"><summary>Prices</summary>
       <p>Last updated {{ clock(data.portfolio()?.prices?.last_refresh) }}.@if (missing().length) { No price for {{ missing().join(', ') }}; open it and add a ticker or a price. }</p>
       <button class="btn" [disabled]="data.busy()" (click)="data.prices(true)">{{ data.busy() ? 'Updating…' : 'Update prices now' }}</button></details>
 
-    <details name="set" (toggle)="$any($event.target).open && loadReports()"><summary>Excel reports</summary>
-      <label class="field yr"><span>Tax year</span><select class="in" name="fy" [(ngModel)]="fy">@for (y of years(); track y) { <option [value]="y">{{ y.slice(2) }}</option> }</select></label>
+    <details name="set"><summary>Excel reports</summary>
+      <label class="field yr"><span>Tax year</span><select class="in" name="fy" [ngModel]="fy || years()[0]" (ngModelChange)="fy = $event">@for (y of years(); track y) { <option [value]="y">{{ y.slice(2) }}</option> }</select></label>
       <div class="rows">@for (r of reports(); track r.key) { <button (click)="report(r)"><span class="l"><b>{{ r.title }}</b><small>{{ r.description }}</small></span><span class="get">Download</span></button> }</div></details>
 
     @if (auth.isAdmin()) {
@@ -82,9 +80,9 @@ interface Sip { id: number; name: string; amount: number; day_of_month: number |
     <button class="txt out" (click)="sure() === 'all' ? everywhere() : sure.set('all')">{{ sure() === 'all' ? 'Yes, sign out on every device' : 'Lost a phone? Sign out on every device' }}</button>
   </div>`,
   styles: [`
-    .page { max-width: calc(680px + 2 * var(--pad)); } h1 { margin: 8px 0 12px; } .note { background: var(--raised); color: var(--text); font-weight: 600; border-radius: 12px; padding: 12px 16px; margin-bottom: 8px; }
-    details { border-bottom: 1px solid var(--line); } summary { min-height: 58px !important; color: var(--text) !important; font-size: 17px; justify-content: space-between; } summary::after { content: ''; width: 9px; height: 9px; border: solid var(--act); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); margin: -4px 6px 0; transition: transform .15s; } details[open] summary::after { transform: rotate(-135deg); margin-top: 4px; }
-    details > *:not(summary) { margin-bottom: 18px; } .fill { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; margin-top: 16px; } .fill .btn { min-height: 50px; } .get { color: var(--act); font-weight: 650; flex: none; } .r .txt { justify-content: flex-end; width: 100%; } .yr { max-width: 200px; } .out { margin-top: 22px; display: flex; } label.btn { position: relative; } label.btn:focus-within { outline: 3px solid var(--act); outline-offset: 3px; }
+    .page { max-width: calc(640px + 2 * var(--pad)); margin: 0 auto; } h1 { margin: 8px 0 12px; } .note { background: var(--raised); color: var(--text); font-weight: 600; border-radius: 12px; padding: 12px 16px; margin-bottom: 8px; }
+    details { border-bottom: 1px solid var(--line); } summary { min-height: 52px !important; color: var(--text) !important; justify-content: space-between; } summary::after { content: ''; width: 8px; height: 8px; border: solid var(--act); border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -4px 6px 0; transition: transform .15s; } details[open] summary::after { transform: rotate(-135deg); margin-top: 4px; }
+    details > *:not(summary) { margin-bottom: 18px; } .fill { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; margin-top: 16px; } .fill .btn { min-height: 46px; } .get { color: var(--act); font-weight: 600; flex: none; } .r .txt { justify-content: flex-end; width: 100%; } .yr { max-width: 200px; } .out { margin-top: 22px; display: flex; } label.btn { position: relative; } label.btn:focus-within { outline: 3px solid var(--act); outline-offset: 3px; }
   `],
 })
 export class SettingsComponent {
@@ -128,18 +126,16 @@ export class SettingsComponent {
   alertDay = 5; remind = false;
   saveAlert() { return this.act(() => this.data.saveSetting('marketAlerts', { enabled: true, push: true, week: 10, ...this.data.settings().marketAlerts, day: this.alertDay, digest: this.remind }), 'Alerts saved.'); }
 
-  sips = signal<Sip[]>([]);
+  sips = computed(() => (this.data.more()?.sips ?? []).filter(s => s.active));
   sip = { instrument_id: null as number | null, amount: null as number | null, day_of_month: 5 };
   funds = computed(() => this.data.positions().filter(p => p.id > 0 && ['mutual_fund', 'epf', 'nps'].includes(p.asset_class)));
-  async loadSips() { const r = await this.api.get<{ sips?: Sip[]; plans?: Sip[] } | Sip[]>('/sips').catch(() => []); const l = Array.isArray(r) ? r : r.sips ?? r.plans ?? []; this.sips.set(l.filter(s => s.active)); }
-  addSip() { return this.act(async () => { await this.api.post('/sips', { ...this.sip, frequency: 'monthly', start_date: today(), active: 1 }); this.sip = { instrument_id: null, amount: null, day_of_month: 5 }; await this.loadSips(); await this.data.load(); }, 'Added. The app will ask you to confirm it each month.'); }
-  stopSip(s: Sip) { if (this.sure() !== 'sip' + s.id) { this.sure.set('sip' + s.id); return; } void this.act(async () => { await this.api.del(`/sips/${s.id}`); await this.loadSips(); await this.data.load(); }, `${s.name} stopped.`); }
+  addSip() { return this.act(async () => { await this.api.post('/sips', { ...this.sip, frequency: 'monthly', start_date: today(), active: 1 }); this.sip = { instrument_id: null, amount: null, day_of_month: 5 }; this.data.saved(); }, 'Added. The app will ask you to confirm it each month.'); }
+  stopSip(s: Sip) { if (this.sure() !== 'sip' + s.id) { this.sure.set('sip' + s.id); return; } void this.act(async () => { await this.api.del(`/sips/${s.id}`); this.data.saved(); }, `${s.name} stopped.`); }
 
-  reports = signal<Report[]>([]);
-  years = signal<string[]>([]);
+  reports = computed(() => this.data.more()?.reports.reports ?? []);
+  years = computed(() => this.data.more()?.reports.years ?? []);
   fy = '';
-  async loadReports() { if (this.reports().length) return; await this.act(async () => { const r = await this.api.get<{ reports: Report[]; years: string[] }>('/reports'); this.reports.set(r.reports); this.years.set(r.years); this.fy = r.years[0]; }); }
-  report(r: Report) { return this.act(() => this.api.file(`/reports/${r.key}/export.xlsx`, `${r.title} ${today()}.xlsx`, r.filters.includes('fy') ? { fy: this.fy } : {})); }
+  report(r: Report) { return this.act(() => this.api.file(`/reports/${r.key}/export.xlsx`, `${r.title} ${today()}.xlsx`, r.filters.includes('fy') ? { fy: this.fy || this.years()[0] } : {})); }
 
   people = signal<User[]>([]);
   person: { email: string; role: string } = { email: '', role: 'user' };

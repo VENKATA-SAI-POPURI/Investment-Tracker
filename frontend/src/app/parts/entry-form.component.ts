@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Api, reason } from '../data/api';
 import { AuthService } from '../data/auth';
 import { Data } from '../data/data';
-import { AssetClass, Draft } from '../data/types';
+import { AssetClass, Draft, Txn } from '../data/types';
 import { money, num, today } from '../data/words';
 
 /** What a new holding can be, and how the server files it. */
@@ -19,7 +19,7 @@ const NEW: { key: string; label: string; ac: AssetClass; market?: string; catego
 const CASH = [{ key: 'p2p_escrow', label: 'P2P wallet: money in or out' }, { key: 'capital', label: 'Investment account: money in or out' }];
 const WHAT: Record<AssetClass, [string, string][]> = {
   equity: [['BUY', 'Bought'], ['SELL', 'Sold'], ['DIVIDEND', 'Dividend'], ['BONUS', 'Bonus shares'], ['SPLIT', 'Split']],
-  mutual_fund: [['BUY', 'Bought'], ['SELL', 'Sold'], ['DIVIDEND', 'Dividend']], commodity: [['BUY', 'Bought'], ['SELL', 'Sold'], ['INTEREST', 'Interest']],
+  mutual_fund: [['BUY', 'Bought'], ['SELL', 'Sold'], ['DIVIDEND', 'Dividend']], commodity: [['BUY', 'Bought'], ['SELL', 'Sold'], ['INTEREST', 'Interest'], ['SPLIT', 'Split']],
   p2p: [['REPAYMENT', 'Repayment'], ['BUY', 'Lent']], fixed_deposit: [['INTEREST', 'Interest paid out'], ['MATURITY', 'Matured'], ['BUY', 'Deposited']],
   cash: [['FX_IN', 'Sent to US'], ['FX_OUT', 'Brought back']], epf: [['BUY', 'Paid in'], ['CREDIT', 'Interest added'], ['SELL', 'Withdrawn']], nps: [['BUY', 'Paid in'], ['SELL', 'Withdrawn']],
 };
@@ -154,7 +154,7 @@ export class EntryFormComponent implements OnInit {
       else if (this.fresh() && a === 'fixed_deposit') await this.api.post('/fixed-deposits', { ...entry, name: x.name, rate: x.rate, maturity_date: x.maturity_date });
       else if (this.fresh() && a === 'p2p') await this.api.post('/p2p/loans', { ...entry, name: x.name, rate: x.rate, maturity_date: x.maturity_date, tenure_months: x.tenure_months });
       else await this.api.post('/smart/entry', { ...entry, ...(x.instrument_id ? { instrument_id: x.instrument_id } : { instrument: { name: x.name || a.toUpperCase(), asset_class: a, market: x.market, category: x.category, symbol: x.symbol } }) });
-      await this.data.load();
+      this.data.saved(() => { if (x.id) this.data.fixTxn(x.id, entry as Partial<Txn>); });
       this.closed.emit(true);
     } catch (e) { this.error.set(reason(e)); } finally { this.busy.set(false); }
   }

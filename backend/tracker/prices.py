@@ -5,11 +5,15 @@ history/benchmark analytics only fetch what is missing.
 """
 from __future__ import annotations
 
+import csv
+import io
+import re
 import threading
-
 import time
+from bisect import bisect_left
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
+from fractions import Fraction
 
 import requests
 
@@ -122,18 +126,160 @@ def _amfi_history(symbol: str, start: date) -> list[tuple[str, float]]:
     return sorted(out)
 
 
+# SBI's telegraphic transfer buying rate for the dollar, the one the tax return asks for. SBI publishes only today's
+# card; this public archive keeps every card since January 2020.
+SBI_USD = "SBI:USDINR"
+SBI_CSV = "https://raw.githubusercontent.com/sahilgupta/sbi-fx-ratekeeper/main/csv_files/SBI_REFERENCE_RATES_USD.csv"
+
+
+def _sbi_history(start: date) -> list[tuple[str, float]]:
+    r = _session.get(SBI_CSV, timeout=20)
+    r.raise_for_status()
+    out: dict[str, float] = {}
+    last = None
+    for row in csv.DictReader(io.StringIO(r.text)):
+        try:
+            day, rate = date.fromisoformat(row["DATE"][:10]).isoformat(), float(row["TT BUY"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if rate <= 0 or (last and abs(rate / last - 1) > 0.05):
+            continue        # a card with no rate, or a misread one: the dollar has never moved 5% between two cards
+        out[day] = last = rate
+    return [(day, rate) for day, rate in sorted(out.items()) if day >= start.isoformat()]
+
+
+def _fetch_history(symbol: str, start: date) -> list[tuple[str, float]]:
+    if symbol == SBI_USD:
+        return _sbi_history(start)
+    return _amfi_history(symbol, start) if is_amfi(symbol) else _yahoo_history(symbol, start)
+
+
+# ── Splits, bonuses and dividends ──
+
+EVENTS_AGE_HOURS = 20
+MAX_RATIO = 100      # 2:1, 3:2 and 1:10 are splits; 1281:1000 is how a demerger is reported
+
+
+def _yahoo_events(symbol: str, start: date) -> list[tuple[str, str, float]]:
+    """(ex-date, "split" | "dividend", value) since `start`. A split's value is new shares per old one, and a bonus is
+    reported as a split. A dividend is per share, in today's shares: it is already divided by every later split."""
+    p1 = int(datetime(start.year, start.month, start.day, tzinfo=timezone.utc).timestamp())
+    base = re.sub(r"-(RR|IV)\.", ".", symbol)      # REITs keep their history under the plain name
+    j = _get_json(f"https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(base)}"
+                  f"?interval=1d&period1={p1}&period2={int(time.time()) + 86400}&events=div%2Csplits", timeout=20)
+    res = (j.get("chart") or {}).get("result") or []
+    if not res:
+        return []
+    gmt, ev, out = (res[0].get("meta") or {}).get("gmtoffset") or 0, res[0].get("events") or {}, {}
+
+    def day(e: dict) -> str:
+        return datetime.fromtimestamp(int(e["date"]) + gmt, tz=timezone.utc).date().isoformat()
+
+    for e in (ev.get("dividends") or {}).values():
+        if float(e.get("amount") or 0) > 0:
+            out[(day(e), "dividend")] = out.get((day(e), "dividend"), 0.0) + float(e["amount"])
+    for e in (ev.get("splits") or {}).values():
+        a, b = float(e.get("numerator") or 0), float(e.get("denominator") or 0)
+        if a > 0 and b > 0 and a != b:
+            r = Fraction(a / b).limit_denominator(MAX_RATIO)
+            if r.numerator <= MAX_RATIO and abs(float(r) / (a / b) - 1) < 1e-4:
+                out[(day(e), "split")] = float(r)
+    return [(dt, kind, v) for (dt, kind), v in sorted(out.items())]
+
+
+def refresh_events(db: Database, starts: dict[str, date], max_age_hours: float = EVENTS_AGE_HOURS) -> bool:
+    """Store the splits and dividends of each symbol since its date, at most once a day each. True if any changed.
+
+    Yahoo restates every past price when a share splits, so a newly seen split also marks that share's stored closes
+    to be fetched again in full; until then half of them would be in old shares and half in new ones."""
+    starts = {s: v for s, v in starts.items() if s and not is_amfi(s)}
+    if not starts:
+        return False
+    keys = [f"EVENTS:{s}" for s in starts]
+    meta = _meta(db, keys)
+    now = datetime.now(timezone.utc)
+    todo = []
+    for s, start in starts.items():
+        m = meta.get(f"EVENTS:{s}")
+        fresh = m and m["fetched_at"] and (now - datetime.fromisoformat(m["fetched_at"])).total_seconds() < max_age_hours * 3600
+        if not fresh or m["first_date"] > start.isoformat():
+            todo.append((s, start))
+
+    def one(item):
+        try:
+            return *item, _yahoo_events(*item)
+        except Exception as e:  # noqa: BLE001 — what is stored stays, and the next refresh tries again
+            print(f"[events] {item[0]}: {e}")
+            return *item, None
+
+    if not todo:
+        return False
+    with ThreadPoolExecutor(max_workers=min(len(todo), 12)) as ex:
+        results = list(ex.map(one, todo))
+    before = stored_events(db, [s for s, _ in todo])
+    stmts, changed = [], False
+    for sym, start, rows in results:
+        if rows is None:
+            continue
+        old = {(e["date"], e["kind"]): e["value"] for e in before.get(sym, []) if e["date"] >= start.isoformat()}
+        new = {(dt, kind): v for dt, kind, v in rows}
+        if new != old:
+            changed = True
+            stmts.append(("DELETE FROM price_events WHERE symbol = ? AND date >= ?", (sym, start.isoformat())))
+            stmts += [("INSERT INTO price_events (symbol, date, kind, value) VALUES (?,?,?,?)", (sym, dt, kind, v)) for (dt, kind), v in new.items()]
+            if {k: v for k, v in new.items() if k[1] == "split"} != {k: v for k, v in old.items() if k[1] == "split"}:
+                stmts.append(("UPDATE price_meta SET fetched_at = NULL, first_date = NULL WHERE symbol = ?", (sym,)))
+        stmts.append(("INSERT OR REPLACE INTO price_meta (symbol, fetched_at, first_date, last_date) VALUES (?,?,?,?)",
+                      (f"EVENTS:{sym}", now.isoformat(timespec="seconds"), start.isoformat(), now.date().isoformat())))
+    if stmts:
+        db.batch(stmts)
+    return changed
+
+
+def stored_events(db: Database, symbols: list[str]) -> dict[str, list[dict]]:
+    symbols = sorted(set(s for s in symbols if s))
+    if not symbols:
+        return {}
+    kept, _ = _kept(db)
+    if "events" not in kept:
+        every: dict[str, list[dict]] = {}
+        for r in db.query("SELECT symbol, date, kind, value FROM price_events ORDER BY date"):
+            every.setdefault(r["symbol"], []).append({"date": r["date"], "kind": r["kind"], "value": float(r["value"])})
+        kept["events"] = every
+    return {s: [dict(e) for e in kept["events"][s]] for s in symbols if s in kept["events"]}
+
+
 _BG_LOCK = threading.Lock()
 _BG_RUNNING: set[str] = set()
 
 
+def _kept(db: Database) -> tuple[dict, int]:
+    """The market data already read from this database, dropped whole when any of it is written. Closes change a few
+    times a day but every screen needs years of them, so reading them again after each save was most of the wait."""
+    rev, old = db.rev("market"), db.__dict__.get("_market")
+    if not old or old[0] != rev:
+        old = db.__dict__["_market"] = (rev, {"series": {}})
+    return old[1], rev
+
+
+def _meta(db: Database, symbols: list[str]) -> dict[str, dict]:
+    kept, _ = _kept(db)
+    if "meta" not in kept:
+        kept["meta"] = {m["symbol"]: m for m in db.query("SELECT * FROM price_meta")}
+    return {s: kept["meta"][s] for s in symbols if s in kept["meta"]}
+
+
 def _stored(db: Database, symbols: list[str], start: date) -> dict[str, list[tuple[str, float]]]:
-    ph = ",".join("?" * len(symbols))
-    rows = db.query(f"SELECT symbol, date, close FROM price_history WHERE symbol IN ({ph}) AND date >= ? ORDER BY date",
-                    symbols + [start.isoformat()])
-    out: dict[str, list[tuple[str, float]]] = {s: [] for s in symbols}
-    for r in rows:
-        out[r["symbol"]].append((r["date"], r["close"]))
-    return out
+    kept, _ = _kept(db)
+    series, frm = kept["series"], start.isoformat()
+    ask = [s for s in symbols if s not in series or series[s][0] > frm]
+    if ask:
+        ph = ",".join("?" * len(ask))
+        got: dict[str, list[tuple[str, float]]] = {s: [] for s in ask}
+        for r in db.query(f"SELECT symbol, date, close FROM price_history WHERE symbol IN ({ph}) AND date >= ? ORDER BY date", ask + [frm]):
+            got[r["symbol"]].append((r["date"], r["close"]))
+        series.update({s: (frm, rows) for s, rows in got.items()})
+    return {s: series[s][1][bisect_left(series[s][1], (frm,)):] for s in symbols}
 
 
 def history_fast(db: Database, symbols: list[str], start: date, max_age_hours: float = 12,
@@ -147,8 +293,7 @@ def history_fast(db: Database, symbols: list[str], start: date, max_age_hours: f
     symbols = sorted(set(s for s in symbols if s))
     if not symbols:
         return {}
-    ph = ",".join("?" * len(symbols))
-    meta = {m["symbol"]: m for m in db.query(f"SELECT * FROM price_meta WHERE symbol IN ({ph})", symbols)}
+    meta = _meta(db, symbols)
     now = datetime.now(timezone.utc)
     missing, stale = [], []
     for sym in symbols:
@@ -184,8 +329,7 @@ def ensure_history(db: Database, symbols: list[str], start: date, max_age_hours:
     symbols = sorted(set(s for s in symbols if s))
     if not symbols:
         return {}
-    ph = ",".join("?" * len(symbols))
-    meta = {m["symbol"]: m for m in db.query(f"SELECT * FROM price_meta WHERE symbol IN ({ph})", symbols)}
+    meta = _meta(db, symbols)
     now = datetime.now(timezone.utc)
     to_fetch = []
     for s in symbols:
@@ -199,7 +343,7 @@ def ensure_history(db: Database, symbols: list[str], start: date, max_age_hours:
     def one(item):
         sym, frm = item
         try:
-            return sym, frm, (_amfi_history(sym, frm) if is_amfi(sym) else _yahoo_history(sym, frm))
+            return sym, frm, _fetch_history(sym, frm)
         except Exception as e:  # noqa: BLE001
             print(f"[history] {sym}: {e}")
             return sym, frm, None
@@ -223,13 +367,7 @@ def ensure_history(db: Database, symbols: list[str], start: date, max_age_hours:
                           (sym, stamp, first, last)))
         if stmts:
             db.batch(stmts)
-
-    rows = db.query(f"SELECT symbol, date, close FROM price_history WHERE symbol IN ({ph}) AND date >= ? ORDER BY date",
-                    symbols + [start.isoformat()])
-    out: dict[str, list[tuple[str, float]]] = {s: [] for s in symbols}
-    for r in rows:
-        out[r["symbol"]].append((r["date"], r["close"]))
-    return out
+    return _stored(db, symbols, start)
 
 
 # ── Symbol search ──

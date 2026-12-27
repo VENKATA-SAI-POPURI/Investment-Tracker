@@ -1,5 +1,5 @@
 """What the app sends to a phone: price alerts during market hours and the morning reminder."""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from conftest import ADMIN, USER, auth
@@ -8,6 +8,7 @@ from test_api import buy
 from tracker import markets as mk
 from tracker import notices, push
 from tracker import prices as px
+from tracker.api import markets_api
 from tracker.analytics import signals as sg
 
 JOB = {"X-Job-Token": "test-job-token"}
@@ -97,13 +98,36 @@ def test_the_reminder_sends_each_thing_once(app, monkeypatch):
     svc = Todo(ledger, [item("flow:invest"), item("fd:maturing:4", "HDFC matures in 9 days"), item("tax:harvest"), item("review:7"), item("data:checks")])
     sent = []
     monkeypatch.setattr(push, "send", lambda db, owner, payload: sent.append(payload) or 2)
-    run = lambda day=TODAY: notices.digest_owner(svc, push, USER, "user", day)  # noqa: E731
+    run = lambda days=0: notices.digest_owner(svc, push, USER, "user", TODAY + timedelta(days=days))  # noqa: E731
     assert run() == {"owner": USER, "new": 3, "pushed": 2}                    # three at most; money to invest is never a nag
     assert sent[0]["title"] == "3 things need you" and "HDFC matures in 9 days" in sent[0]["body"] and sent[0]["url"] == "/"
-    assert run()["new"] == 1 and sent[1]["title"] == "Do it" and sent[1]["body"] == "Because"
-    assert run() == {"owner": USER, "new": 0, "pushed": 0} and len(sent) == 2
-    later = run(TODAY + timedelta(days=30))                                   # a new month: all but the deposit may be said again
+    assert run() == {"owner": USER, "skipped": "sent today"} and len(sent) == 1       # the job runs many times a day
+    assert run(1)["new"] == 1 and sent[1]["title"] == "Do it" and sent[1]["body"] == "Because"
+    assert run(2) == {"owner": USER, "new": 0, "pushed": 0} and len(sent) == 2
+    later = run(30)                                                           # a new month: all but the deposit may be said again
     assert later["new"] == 3 and "HDFC" not in sent[2]["body"]
+
+
+def test_a_grouped_reminder_comes_back_only_for_something_new(app, monkeypatch):
+    ledger, sent = app.extensions["ledger"], []
+    ledger.set_setting(USER, "user", "marketAlerts", {"digest": True})
+    monkeypatch.setattr(push, "send", lambda db, owner, payload: sent.append(payload) or 1)
+    svc = Todo(ledger, [{**item("due", "1 entry to confirm"), "keys": ["due:sip:1:2026-11-05"]}])
+    run = lambda days: notices.digest_owner(svc, push, USER, "user", TODAY + timedelta(days=days))["new"]  # noqa: E731
+    assert run(0) == 1 and sent[0]["url"] == "/add" and run(1) == 0 and run(40) == 0
+    svc.items[0]["keys"].append("due:sip:1:2026-12-05")
+    assert run(41) == 1 and run(42) == 0
+
+
+@pytest.mark.parametrize("hour,quiet", [(7, True), (8, False), (13, False), (20, False), (21, True), (2, True)])
+def test_the_reminder_waits_for_the_morning_in_india(client, monkeypatch, hour, quiet):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 11, 14, hour, 30, tzinfo=markets_api.IST)
+    monkeypatch.setattr(markets_api, "datetime", Clock)
+    r = client.post("/api/jobs/daily-digest", headers=JOB).json
+    assert r == {"skipped": "not the time"} if quiet else r["people"] == []
 
 
 def test_the_reminder_keeps_trying_until_a_phone_gets_it(app, client, offline_prices):
@@ -111,7 +135,7 @@ def test_the_reminder_keeps_trying_until_a_phone_gets_it(app, client, offline_pr
     buy(client, h, symbol="TCS.NS")
     subscribe(app, USER)
     reminders(client, h, False)
-    run = lambda: client.post("/api/jobs/daily-digest", headers=JOB).json["people"]  # noqa: E731
+    run = lambda: client.post("/api/jobs/daily-digest?force=1", headers=JOB).json["people"]  # noqa: E731
     assert run() == [{"skipped": "reminders off"}]
     reminders(client, h, True)
     first = run()

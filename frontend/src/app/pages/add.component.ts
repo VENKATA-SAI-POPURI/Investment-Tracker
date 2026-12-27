@@ -9,7 +9,7 @@ import { day, did, money, num, plain, some } from '../data/words';
 import { EntryFormComponent } from '../parts/entry-form.component';
 
 interface Read { locked?: boolean; wrong?: boolean; kind: string; label: string; new: number; lines: { text: string; value: string; fresh: boolean }[]; questions: { id: string; text: string; action: string }[]; notes: string[]; }
-const WHY: Record<string, string> = { sip: 'Investment', epf: 'EPF contribution', emi: 'EMI', interest: 'Interest', maturity: 'Matures' };
+const WHY: Record<string, string> = { sip: 'Investment', epf: 'EPF contribution', emi: 'EMI', interest: 'Interest', maturity: 'Matures', dividend: 'Dividend', split: 'Bonus or split' };
 
 /** Add: hand over a statement, say yes to what was expected, or type what happened. */
 @Component({
@@ -29,19 +29,19 @@ const WHY: Record<string, string> = { sip: 'Investment', epf: 'EPF contribution'
         @if (r.locked) {
           <form class="stack" (ngSubmit)="look()"><h2>This PDF has a password</h2><p>{{ r.wrong ? "That password didn't open it. " : '' }}It is often your PAN in capitals.</p>
             <label class="field"><span>Password</span><input class="in" type="password" name="pw" [(ngModel)]="password" autocomplete="off" required /></label>
-            <div class="row2"><button class="btn ink">Open it</button><button type="button" class="btn plain" (click)="reset()">Cancel</button></div></form>
+            <div class="row2"><button class="btn main">Open it</button><button type="button" class="btn line" (click)="reset()">Cancel</button></div></form>
         } @else {
           <h2>{{ r.label }}: {{ r.new ? some(r.new, 'new entry', 'new entries') : 'nothing new' }}</h2>
           @if (!r.new && !r.questions.length) { <p>Everything in it is already here.</p> }
           <ul>@for (l of all() ? r.lines : r.lines.slice(0, 5); track $index) { <li><span>{{ l.text }}@if (l.fresh) { <em>, new</em> }</span><b>{{ plain(l.value) }}</b></li> }</ul>
-          @if (r.lines.length > 5 && !all()) { <button class="txt ink-t" (click)="all.set(true)">Show {{ r.lines.length - 5 }} more</button> }
+          @if (r.lines.length > 5 && !all()) { <button class="txt" (click)="all.set(true)">Show {{ r.lines.length - 5 }} more</button> }
           @for (q of r.questions; track q.id) { <label class="tick"><input type="checkbox" [checked]="yes().has(q.id)" (change)="flip(q.id)" /><span>{{ q.text }}. {{ q.action }}?</span></label> }
           @for (n of r.notes; track $index) { <p>{{ plain(n) }}</p> }
-          <div class="row2">@if (r.new || yes().size) { <button class="btn ink" (click)="save()">Add {{ some(r.new || yes().size, 'entry', 'entries') }}</button> }<button class="btn plain" (click)="reset()">{{ r.new ? 'Cancel' : 'Close' }}</button></div>
+          <div class="row2">@if (r.new || yes().size) { <button class="btn main" (click)="save()">Add {{ some(r.new || yes().size, 'entry', 'entries') }}</button> }<button class="btn line" (click)="reset()">{{ r.new ? 'Cancel' : 'Close' }}</button></div>
         }
       } @else {
         <h2>Choose any statement</h2><p>Mutual fund CAS, Zerodha tradebook, EPF passbook, LenDen report. The app works out which.</p>
-        <label class="btn ink">Choose file<input class="sr" type="file" multiple accept=".pdf,.xlsx,.xls,.csv,.zip" (change)="chosen($event)" /></label>
+        <label class="btn main">Choose file<input class="sr" type="file" multiple accept=".pdf,.xlsx,.xls,.csv,.zip" (change)="chosen($event)" /></label>
       } }
       @if (error()) { <p class="oops" role="alert">{{ error() }}</p> }
     </section>
@@ -50,8 +50,13 @@ const WHY: Record<string, string> = { sip: 'Investment', epf: 'EPF contribution'
       <section><h2>Did these happen?</h2>
         <div class="rows">
           @for (e of ready(); track e.id) {
-            <div><label class="tick grow"><input type="checkbox" [checked]="!off().has(e.id)" (change)="toggle(e.id)" /><span class="l"><b>{{ e.name }}</b><small>{{ why[e.kind] }}, {{ day(e.date) }}{{ e.quantity ? ', ' + num(e.quantity, 3) + ' units' : '' }}</small></span></label>
-              <input class="in amt" type="number" inputmode="decimal" step="any" [attr.aria-label]="'Rupees for ' + e.name" [ngModel]="amounts()[e.id] === undefined ? e.amount : amounts()[e.id]" (ngModelChange)="amend(e.id, $event)" /></div>
+            <div><label class="tick grow"><input type="checkbox" [checked]="!off().has(e.id)" (change)="toggle(e.id)" /><span class="l"><b>{{ e.name }}{{ whose(e.owner) }}</b><small>{{ about(e) }}</small></span></label>
+              @if (e.choices; as c) {
+                @if (c.length > 1) { <select class="in kind" [attr.aria-label]="'What ' + e.name + ' did'" [ngModel]="types()[e.id] ?? e.type" (ngModelChange)="choose(e.id, $event)">@for (x of c; track x.type) { <option [value]="x.type">{{ x.text }}</option> }</select> }
+                @else { <b class="only">{{ c[0].text }}</b> }
+              } @else {
+                <input class="in amt" type="number" inputmode="decimal" step="any" [attr.aria-label]="(e.amount_fc ? 'Dollars for ' : 'Rupees for ') + e.name" [ngModel]="amounts()[e.id] === undefined ? e.amount_fc ?? e.amount : amounts()[e.id]" (ngModelChange)="amend(e.id, $event)" />
+              }</div>
           }
         </div>
         <div class="row2 go"><button class="btn main" [disabled]="busy() || !picked().length || unsure()" (click)="confirm()">{{ picked().length === ready().length ? 'Yes, all of them' : 'Yes, ' + some(picked().length, 'entry', 'entries') }}</button>
@@ -74,20 +79,18 @@ const WHY: Record<string, string> = { sip: 'Investment', epf: 'EPF contribution'
       @if (oops()) { <p class="err" role="alert">{{ oops() }}</p> }
     </section>
 
-    @if (coming().length) { <details><summary>Expected in the next month</summary><div class="rows">@for (e of coming(); track e.id) { <div><span class="l"><b>{{ e.name }}</b><small>{{ why[e.kind] }}, {{ day(e.date) }}{{ e.wait ? '. ' + e.wait : '' }}</small></span><span class="r"><b>{{ money(e.amount) }}</b></span></div> }</div></details> }
+    @if (coming().length) { <details><summary>Expected in the next month</summary><div class="rows">@for (e of coming(); track e.id) { <div><span class="l"><b>{{ e.name }}{{ whose(e.owner) }}</b><small>{{ about(e) }}{{ e.wait ? '. ' + e.wait : '' }}</small></span><span class="r"><b>{{ money(e.amount) }}</b></span></div> }</div></details> }
     <a class="txt" routerLink="/own">Bank balances, property, insurance and loans</a>
   </div>`,
   styles: [`
-    .page { max-width: calc(620px + 2 * var(--pad)); } h1 { margin: 8px 0 18px; } section { margin-bottom: 32px; } section > h2 { margin-bottom: 8px; }
+    .page { max-width: calc(600px + 2 * var(--pad)); margin: 0 auto; } h1 { margin: 8px 0 18px; } section { margin-bottom: 32px; } section > h2 { margin-bottom: 8px; }
     .whose { margin: -8px 0 16px; } .done { background: var(--raised); color: var(--text); border-radius: 12px; padding: 8px 16px; margin-bottom: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; font-weight: 600; }
-    .drop { background: var(--paper); color: #1b2b3a; border-radius: 22px; padding: 24px 22px; display: grid; gap: 12px; justify-items: start; } .drop > * { max-width: 100%; } .drop form { width: 100%; }
-    .drop.over { outline: 4px solid var(--act); } .drop p, .drop .field > span { color: #46586a; }
-    .drop .in { background: #fff; color: #1b2b3a; } .drop .btn { position: relative; } .btn.ink { background: #1b2b3a; color: #f2ede2; } .btn.plain { background: none; color: #1b2b3a; box-shadow: inset 0 0 0 2px #1b2b3a; } .ink-t { color: #1b2b3a; text-decoration: underline; text-underline-offset: 4px; }
-    .drop label.btn:focus-within { outline: 3px solid #a84c30; outline-offset: 3px; } .drop input[type=checkbox] { border-color: #1b2b3a; }
-    .drop ul { list-style: none; padding: 0; width: 100%; } .drop li { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid #cfc8b8; } .drop li b { text-align: right; } .drop em { font-style: normal; color: #8f3d24; font-weight: 650; }
-    .oops { color: #96321a !important; font-weight: 650; }
-    .grow { flex: 1; min-width: 0; } .amt { width: 112px; flex: none; text-align: right; font-weight: 650; padding: 0 10px; } .go { margin-top: 14px; }
-    .say { display: grid; grid-template-columns: 1fr auto; gap: 10px; } .read { color: var(--text); font-size: 17px; }
+    .drop { background: var(--raised); border: 1.5px dashed var(--edge); border-radius: 20px; padding: 22px 20px; display: grid; gap: 12px; justify-items: start; } .drop > * { max-width: 100%; } .drop form { width: 100%; } .drop.over { border: 1.5px solid var(--act); background: #2f363d; }
+    .drop .btn { position: relative; } .drop label.btn:focus-within { outline: 3px solid var(--act); outline-offset: 3px; }
+    .drop ul { list-style: none; padding: 0; width: 100%; } .drop li { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid #414850; } .drop li b { text-align: right; } .drop em { font-style: normal; color: var(--act); }
+    .oops { color: var(--bad); font-weight: 500; }
+    .grow { flex: 1; min-width: 0; } .amt { width: 112px; flex: none; text-align: right; font-weight: 600; padding: 0 10px; } .kind { width: 148px; flex: none; font-weight: 600; } .only { flex: none; } .go { margin-top: 14px; }
+    .say { display: grid; grid-template-columns: 1fr auto; gap: 10px; } .read { color: var(--text); }
     input[type=number] { appearance: textfield; } input::-webkit-inner-spin-button { appearance: none; }
   `],
 })
@@ -96,7 +99,6 @@ export class AddComponent {
   auth = inject(AuthService);
   private api = inject(Api);
   some = some; day = day; money = money; num = num; plain = plain; did = did;
-  why = WHY;
   blank: Partial<Draft> = {};
 
   busy = signal(false);
@@ -138,8 +140,7 @@ export class AddComponent {
       this.reset();
       if (r.problems.length) this.error.set('Not added: ' + r.problems.join('; '));
       this.say(`Added ${some(r.saved, 'entry', 'entries')}.`);
-      await this.data.load();
-      void this.data.prices(true);
+      void this.data.load().then(() => this.data.prices(true));
     } catch (e) { this.error.set(reason(e)); } finally { this.reading.set(''); }
   }
   flip(id: string) { this.yes.update(s => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }); }
@@ -153,16 +154,29 @@ export class AddComponent {
   picked = computed(() => this.ready().filter(e => !this.off().has(e.id)));
   /** An amount was cleared and not typed again. */
   unsure = computed(() => this.picked().some(e => { const a = this.amounts()[e.id]; return a !== undefined && !((a ?? 0) > 0); }));
+  types = signal<Record<string, string>>({});
+  /** Someone else's, when the list covers the family: ", Priya". */
+  whose(owner: string): string {
+    const o = owner.toLowerCase();
+    return this.auth.member() || o === this.auth.user()?.email.toLowerCase() ? '' : ', ' + this.auth.nameOf(owner);
+  }
+  choose(id: string, type: string) { this.types.update(t => ({ ...t, [id]: type })); }
+  /** The line under the name: what it was, when, and how many units. A dividend's day is a guess, so it says about. */
+  about(e: Expected) {
+    if (e.kind === 'split') return `${day(e.date)}, ${num(e.before, 3)} became ${num(e.after, 3)}`;
+    return `${WHY[e.kind]}, ${e.kind === 'dividend' ? 'about ' : ''}${day(e.date)}${e.quantity ? `, ${num(e.quantity, 3)} units` : ''}${e.amount_fc ? ', in $ after US tax' : ''}`;
+  }
   toggle(id: string) { this.off.update(s => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }); }
   amend(id: string, v: number | null) { this.amounts.update(a => ({ ...a, [id]: v })); }
   async confirm() {
     await this.act(async () => {
-      const r = await this.api.post<{ saved: number }>('/smart/expected/confirm', { ids: this.picked().map(e => e.id), amounts: this.amounts() });
+      const ids = this.picked().map(e => e.id), r = await this.api.post<{ saved: number }>('/smart/expected/confirm', { ids, amounts: this.amounts(), types: this.types() });
+      this.data.dropExpected(ids);
       this.say(`Added ${some(r.saved, 'entry', 'entries')}.`);
     });
   }
   async skip() {
-    await this.act(async () => { const ids = this.ready().filter(e => this.off().has(e.id)).map(e => e.id); await this.api.post('/smart/expected/skip', { ids }); this.off.set(new Set()); this.say("Noted. The app won't ask about those again."); });
+    await this.act(async () => { const ids = this.ready().filter(e => this.off().has(e.id)).map(e => e.id); await this.api.post('/smart/expected/skip', { ids }); this.data.dropExpected(ids); this.off.set(new Set()); this.say("Noted. The app won't ask about those again."); });
   }
 
   // ── typed ──
@@ -188,6 +202,6 @@ export class AddComponent {
   }
   private async act(f: () => Promise<void>, reload = true) {
     this.busy.set(true); this.oops.set('');
-    try { await f(); if (reload) await this.data.load(); } catch (e) { this.oops.set(reason(e)); } finally { this.busy.set(false); }
+    try { await f(); if (reload) this.data.saved(); } catch (e) { this.oops.set(reason(e)); } finally { this.busy.set(false); }
   }
 }
