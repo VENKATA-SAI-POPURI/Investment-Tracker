@@ -427,6 +427,10 @@ def to_xlsx(report: dict, portfolio_label: str) -> bytes:
         width = max([len(c["label"])] + [len(str(r.get(c["key"]) or "")) for r in report["rows"][:200]]) + 2
         ws.column_dimensions[get_column_letter(i)].width = min(max(width, 10), 48)
     ws.freeze_panes = ws.cell(row=head + 1, column=1)
+    for row in ws.iter_rows():      # a name that starts with "=" is text, never a formula Excel would run
+        for cell in row:
+            if cell.data_type == "f":
+                cell.data_type, cell.quotePrefix = "s", True
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

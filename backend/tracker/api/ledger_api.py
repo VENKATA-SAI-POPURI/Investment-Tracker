@@ -95,6 +95,9 @@ def update_transaction(tid):
 @bp.delete("/transactions/<int:tid>")
 @write_required
 def delete_transaction(tid):
+    link = L().transaction(tid, g.scope).get("link")
+    if link and g.role == "user" and L().db.one("SELECT 1 AS x FROM transactions WHERE link = ? AND owner != ?", (link, g.scope)):
+        raise ValidationError("This moved between two people, so undoing it changes both. Ask an admin")
     L().delete_transaction(tid, g.scope)
     return jsonify({"message": "Transaction deleted"})
 

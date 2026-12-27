@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import gzip
+import io
 import json
 import threading
 from datetime import date
@@ -19,6 +20,7 @@ from .migrations import now_iso
 TABLES = ("instruments", "transactions", "cash_movements", "goals", "sip_plans", "assets", "asset_values", "user_settings",
           "action_log", "kpi_snapshots", "watchlist")
 KEEP_DAYS, KEEP_MONTHS = 14, 12
+MAX_BYTES = 150 * 1024 * 1024       # unpacked; a tiny file can be made to unpack into gigabytes
 _lock = threading.Lock()
 
 
@@ -74,7 +76,10 @@ def load(db: Database, bid: int) -> bytes | None:
 def restore(db: Database, blob: bytes) -> dict:
     """Replace everything with the backup, in one step (all of it or none). Today's state is backed up first."""
     try:
-        data = json.loads(gzip.decompress(blob))
+        with gzip.GzipFile(fileobj=io.BytesIO(blob)) as f:
+            raw = f.read(MAX_BYTES + 1)
+        assert len(raw) <= MAX_BYTES
+        data = json.loads(raw)
         tables = data["tables"]
         assert data["format"] == 1 and isinstance(tables["transactions"], list)
     except Exception:

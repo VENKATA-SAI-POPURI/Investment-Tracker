@@ -79,6 +79,7 @@ interface Sip { id: number; name: string; amount: number; day_of_month: number |
     }
     <a class="txt out" routerLink="/own">Bank balances, property, insurance and loans</a>
     <button class="btn line out" (click)="auth.signOut()">Sign out</button>
+    <button class="txt out" (click)="sure() === 'all' ? everywhere() : sure.set('all')">{{ sure() === 'all' ? 'Yes, sign out on every device' : 'Lost a phone? Sign out on every device' }}</button>
   </div>`,
   styles: [`
     .page { max-width: calc(680px + 2 * var(--pad)); } h1 { margin: 8px 0 12px; } .note { background: var(--raised); color: var(--text); font-weight: 600; border-radius: 12px; padding: 12px 16px; margin-bottom: 8px; }
@@ -106,6 +107,8 @@ export class SettingsComponent {
     this.error.set(''); this.note.set(''); this.sure.set('');
     try { await f(); this.note.set(said); if (said) scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { this.error.set(reason(e)); scrollTo({ top: 0, behavior: 'smooth' }); }
   }
+
+  everywhere() { return this.act(() => this.auth.signOutEverywhere()); }
 
   plan = signal<Record<string, number | null>>({});
   total = computed(() => Math.round(Object.values(this.plan()).reduce<number>((s, v) => s + (+(v ?? 0) || 0), 0) * 10) / 10);

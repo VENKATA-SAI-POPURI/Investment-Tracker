@@ -25,6 +25,8 @@ Three places: **Home, Add, Review**. History, reports, family and Settings are b
 6. New screens; old screens and the server code only they used removed (332 responses compared, no figure changed)
 7. Accessibility scan (axe, WCAG 2.2 AA) clean on 20 screen states; checked at 320px, 390px and desktop
 
+8. Security review: attack tests, strict browser rules, shorter sessions, sign out on every device, current packages
+
 ## Worth knowing
 
 - Tax is an estimate. It leaves out brokerage and STT, the old regime's rebates and US estate or dividend tax credits.

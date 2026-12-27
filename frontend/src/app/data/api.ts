@@ -1,6 +1,6 @@
-import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpInterceptorFn, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { catchError, firstValueFrom, throwError } from 'rxjs';
+import { catchError, firstValueFrom, tap, throwError } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { AuthService } from './auth';
 
@@ -39,7 +39,10 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const setHeaders: Record<string, string> = {};
   if (token) setHeaders['Authorization'] = `Bearer ${token}`;
   if (auth.canSwitch() && auth.member()) setHeaders['X-Portfolio'] = auth.member()!;
-  return next(req.clone({ setHeaders })).pipe(catchError((e: HttpErrorResponse) => {
+  return next(req.clone({ setHeaders })).pipe(tap(r => {
+    const fresh = r instanceof HttpResponse && r.headers.get('X-Session-Token');
+    if (fresh) auth.renew(token, fresh);
+  }), catchError((e: HttpErrorResponse) => {
     if (e.status === 401 && token && !req.url.endsWith('/auth/google-login')) auth.signOut(e.error?.error || 'Please sign in again');
     return throwError(() => e);
   }));

@@ -44,6 +44,15 @@ export class AuthService {
     this.token.set(r.token);
   }
 
+  /** The server hands out a fresh session once a day; ignored if this one has ended or changed meanwhile. */
+  renew(old: string | null, fresh: string) { if (old && this.token() === old) { set(TOKEN, fresh); this.token.set(fresh); } }
+
+  /** For a lost phone: ends this person's sessions everywhere, this one too. */
+  async signOutEverywhere() {
+    await firstValueFrom(this.http.post(environment.apiUrl + '/auth/sign-out-everywhere', {}));
+    this.signOut('Signed out on every device');
+  }
+
   signOut(why?: string) {
     for (const k of [TOKEN, USER, MEMBER]) set(k, null);
     this.token.set(null);

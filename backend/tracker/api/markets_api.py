@@ -109,6 +109,11 @@ def _job_allowed() -> bool:
     return bool(token) and hmac.compare_digest(token.encode(), given.encode())
 
 
+def _job_result(results: list[dict]):
+    """What happened, without saying to whom: the workflow's log can be read by anyone who can see the repository."""
+    return jsonify({"at": now_iso(), "people": [{k: v for k, v in r.items() if k != "owner"} for r in results]})
+
+
 @bp.post("/jobs/market-scan")
 def market_scan():
     if not _job_allowed():
@@ -119,7 +124,7 @@ def market_scan():
     directory = current_app.extensions["directory"]
     owners = {r["owner"] for r in L().db.query("SELECT DISTINCT owner FROM instruments")}
     results = [scan_owner(o, directory.role(o) or "user") for o in sorted(owners)]
-    return jsonify({"at": now_iso(), "owners": results})
+    return _job_result(results)
 
 
 @bp.post("/jobs/daily-digest")
@@ -135,4 +140,4 @@ def daily_digest():
         except Exception as e:  # noqa: BLE001 — one person's failure must not stop everyone else's reminder
             print(f"[digest] {owner}: {e!r}")
             results.append({"owner": owner, "error": "reminder failed"})
-    return jsonify({"at": now_iso(), "owners": results})
+    return _job_result(results)

@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from functools import wraps
 
 import jwt
@@ -14,13 +14,18 @@ from flask import g, jsonify, request
 from .db import Database
 
 ROLES = ("admin", "user", "guest")
-TOKEN_DAYS = 180
+TOKEN_DAYS = 30           # a phone not used for this long signs in again
+RENEW_AFTER = 86400       # seconds: a session in use gets a fresh token once a day...
+SESSION_DAYS = 180        # ...until Google is asked again
+PLACEHOLDER_SECRET = "change-me-to-a-long-random-string"      # backend/.env.example, so everybody knows it
 
 
 def jwt_secret() -> str:
     secret = os.environ.get("JWT_SECRET")
     if not secret:
         raise RuntimeError("JWT_SECRET is not configured")
+    if secret == PLACEHOLDER_SECRET:
+        raise RuntimeError("JWT_SECRET is still the example value, which is public; set a long random one")
     return secret
 
 
@@ -43,15 +48,17 @@ def verify_google_token(token: str) -> dict | None:
     return {"email": info["email"], "name": info.get("name"), "picture": info.get("picture"), "google_id": info.get("sub")}
 
 
-def issue_token(email: str, role: str) -> str:
-    now = datetime.now(timezone.utc)
-    return jwt.encode({"email": email, "role": role, "iat": now, "exp": now + timedelta(days=TOKEN_DAYS)},
-                      jwt_secret(), algorithm="HS256")
+def issue_token(email: str, role: str, signed_in: int | None = None, now: int | None = None) -> str:
+    """`signed_in` is when Google last vouched for this person; renewing a session keeps it."""
+    now = now or int(time.time())
+    signed_in = signed_in or now
+    return jwt.encode({"email": email, "role": role, "iat": now, "since": signed_in,
+                       "exp": min(now + TOKEN_DAYS * 86400, signed_in + SESSION_DAYS * 86400)}, jwt_secret(), algorithm="HS256")
 
 
 def decode_token(token: str) -> dict | None:
     try:
-        return jwt.decode(token, jwt_secret(), algorithms=["HS256"])
+        return jwt.decode(token, jwt_secret(), algorithms=["HS256"], options={"require": ["exp", "iat", "email"]})
     except jwt.InvalidTokenError:
         return None
 
@@ -63,6 +70,7 @@ class Directory:
         self.db = db
         self.ttl = ttl
         self._roles: dict[str, tuple[float, str | None]] = {}
+        self._signed_out: dict[str, tuple[float, int]] = {}
         self._lock = threading.Lock()
 
     def role(self, email: str) -> str | None:
@@ -80,6 +88,25 @@ class Directory:
         """The allowlist spelling of an email, which is how ledger rows record their owner."""
         row = self.db.one("SELECT email FROM allowlist WHERE LOWER(email) = LOWER(?) ORDER BY id LIMIT 1", (email,))
         return row["email"] if row else email
+
+    def signed_out_at(self, email: str) -> int:
+        """Sessions started up to this moment are over ("sign out on every device"); 0 when never used."""
+        with self._lock:
+            hit = self._signed_out.get(email.lower())
+            if hit and time.time() - hit[0] < self.ttl:
+                return hit[1]
+        row = self.db.one("SELECT signed_out_at FROM users WHERE LOWER(email) = LOWER(?)", (email,))
+        at = int((row or {}).get("signed_out_at") or 0)
+        with self._lock:
+            self._signed_out[email.lower()] = (time.time(), at)
+        return at
+
+    def sign_out_everywhere(self, email: str):
+        at = int(time.time())
+        if not self.db.execute("UPDATE users SET signed_out_at = ? WHERE LOWER(email) = LOWER(?)", (at, email)).rowcount:
+            self.db.execute("INSERT INTO users (email, created_at, signed_out_at) VALUES (?, ?, ?)", (email, datetime.now().isoformat(), at))
+        with self._lock:
+            self._signed_out[email.lower()] = (time.time(), at)
 
     def forget(self, email: str | None = None):
         with self._lock:
@@ -139,6 +166,10 @@ def authenticate(directory: Directory):
     role = directory.role(payload["email"])
     if role not in ROLES:
         return jsonify({"error": "Your access has been revoked"}), 401
+    if payload["iat"] <= directory.signed_out_at(payload["email"]):
+        return jsonify({"error": "You signed out on every device. Please sign in again"}), 401
+    if time.time() - payload["iat"] > RENEW_AFTER and payload.get("since"):
+        g.renewed = issue_token(payload["email"], role, payload["since"])
     g.real_email, g.real_role = payload["email"], role
     g.email, g.role, g.impersonating = payload["email"], role, False
     view_as = request.headers.get("X-View-As", "").strip()

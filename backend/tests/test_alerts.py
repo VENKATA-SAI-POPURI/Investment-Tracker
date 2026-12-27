@@ -24,12 +24,13 @@ def series(start: float, daily: list[float]) -> list[tuple[str, float]]:
     return out
 
 
-def owner_row(run, who):
-    return next(r for r in run["owners"] if r["owner"] == who)
+def only(run):
+    assert "@" not in str(run)             # the workflow's log is public: nobody's email in it
+    return run["people"][0]
 
 
 def subscribe(app, owner):
-    push.subscribe(app.extensions["db"], owner, {"endpoint": f"https://push.example/{owner}", "keys": {"p256dh": "k", "auth": "a"}}, "test")
+    push.subscribe(app.extensions["db"], owner, {"endpoint": f"https://fcm.googleapis.com/fcm/send/{owner}", "keys": {"p256dh": "k", "auth": "a"}}, "test")
 
 
 def reminders(client, h, on):
@@ -67,12 +68,12 @@ def test_a_big_move_is_sent_once_and_opens_the_holding(app, client, monkeypatch)
     h = auth(USER, "user")
     iid = client.post("/api/transactions", headers=h, json={"type": "BUY", "date": "2026-01-05", "quantity": 10, "amount": 2400, "instrument": {
         "asset_class": "equity", "name": "ONGC", "symbol": "ONGC.NS", "market": "India"}}).json["instrument_id"]
-    scan = lambda: owner_row(client.post("/api/jobs/market-scan?force=1", headers=JOB).json, USER)  # noqa: E731
-    assert scan() == {"owner": USER, "new_alerts": 1, "pushed": 1}
+    scan = lambda: only(client.post("/api/jobs/market-scan?force=1", headers=JOB).json)  # noqa: E731
+    assert scan() == {"new_alerts": 1, "pushed": 1}
     assert sent[0]["title"] == "ONGC up 7.0% today" and sent[0]["url"] == f"/h/{iid}"
     assert scan()["new_alerts"] == 0 and len(sent) == 1
     assert client.put("/api/settings/marketAlerts", headers=h, json={"value": {"enabled": False}}).status_code == 200
-    assert scan() == {"owner": USER, "skipped": "alerts off"}
+    assert scan() == {"skipped": "alerts off"}
     assert client.put("/api/settings/marketAlerts", headers=h, json={"value": {"day": 50}}).status_code == 400
 
 
@@ -110,8 +111,8 @@ def test_the_reminder_keeps_trying_until_a_phone_gets_it(app, client, offline_pr
     buy(client, h, symbol="TCS.NS")
     subscribe(app, USER)
     reminders(client, h, False)
-    run = lambda: client.post("/api/jobs/daily-digest", headers=JOB).json["owners"]  # noqa: E731
-    assert run() == [{"owner": USER, "skipped": "reminders off"}]
+    run = lambda: client.post("/api/jobs/daily-digest", headers=JOB).json["people"]  # noqa: E731
+    assert run() == [{"skipped": "reminders off"}]
     reminders(client, h, True)
     first = run()
     assert first[0]["new"] >= 1 and first[0]["pushed"] == 0                    # no keys here, so nothing is delivered

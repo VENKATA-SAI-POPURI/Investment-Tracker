@@ -4,7 +4,7 @@ A family's investments in one picture: Indian and US stocks, mutual funds, gold 
 EPF, PPF and NPS, with bank balances, property, insurance and loans beside them. Made for a handful of people, mostly
 on a phone.
 
-- **Frontend:** Angular 19 on Netlify, installable on a phone.
+- **Frontend:** Angular 22 on Netlify, installable on a phone.
 - **Backend:** Flask on Render. Data in Turso (libSQL) or a local SQLite file.
 
 ## The app
@@ -69,6 +69,17 @@ The original per-asset tables were copied into the ledger once by migration 2 an
 `python manage.py verify` re-checks their totals.
 
 A copy of all data is saved daily (two weeks of days, a year of months) and can be restored in Settings.
+
+## Security
+
+- Google signs people in, and only addresses an admin has added get a session. Every request checks the family list again.
+- Members reach only their own entries, guests can only look, and only admins manage people and backups. `tests/test_security.py`
+  attacks each of these rules on every push.
+- A session ends after 30 days unused and after 180 days at most. Settings can end every session at once, for a lost phone.
+- `netlify.toml` limits what the page may run and contact. If the API's address changes, change it there too.
+- Keys belong in the hosts' settings, never in this repository. A key that was ever committed must be replaced: deleting the
+  file leaves it in the history.
+- `.github/workflows/security.yml` checks the packages for known problems every week.
 
 ## Run locally
 

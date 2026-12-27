@@ -620,6 +620,11 @@ def m009_moves_assets_backups(db: Database) -> list:
     ]
 
 
+def m010_sign_out_everywhere(db: Database) -> list:
+    """When each person last signed out on every device: sessions from before then stop working."""
+    return [] if "signed_out_at" in db.columns("users") else [("ALTER TABLE users ADD COLUMN signed_out_at INTEGER", None)]
+
+
 MIGRATIONS = [
     (1, "core_schema", m001_core_schema),
     (2, "legacy_import", m002_legacy_import),
@@ -630,6 +635,7 @@ MIGRATIONS = [
     (7, "us_dividends_in_wallet", m007_us_dividends_in_wallet),
     (8, "p2p_wallet", m008_p2p_wallet),
     (9, "moves_assets_backups", m009_moves_assets_backups),
+    (10, "sign_out_everywhere", m010_sign_out_everywhere),
 ]
 
 
