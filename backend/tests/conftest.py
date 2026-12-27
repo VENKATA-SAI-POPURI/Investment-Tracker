@@ -7,6 +7,7 @@ import sys
 from datetime import date, timedelta
 
 import pytest
+import requests
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("JWT_SECRET", "test-secret-that-is-long-enough-for-hs256")
@@ -22,6 +23,14 @@ from tracker.security import issue_token  # noqa: E402
 
 ADMIN, USER, GUEST, OTHER = "admin@example.com", "user@example.com", "guest@example.com", "other@example.com"
 BACKUP_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "backups")
+
+
+@pytest.fixture(autouse=True)
+def no_live_prices(monkeypatch):
+    """Tests use only the prices they set: a live quote would change the expected figures from day to day."""
+    def refuse(url, **_):
+        raise requests.ConnectionError(f"tests don't fetch {url}")
+    monkeypatch.setattr(px._session, "get", refuse)
 
 
 @pytest.fixture
