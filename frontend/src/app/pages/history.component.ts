@@ -32,7 +32,7 @@ import { EntriesComponent } from '../parts/entries.component';
     }
     @if (error()) { <p class="err" role="alert">{{ error() }}</p> }
   </div>`,
-  styles: [`.page { max-width: calc(760px + 2 * var(--pad)); } h1 { margin: 8px 0 16px; } .tabs { margin-bottom: 14px; } .look { margin-bottom: 18px; } .c { padding: 10px 0 14px; border-bottom: 1px solid var(--line); } .c .txt { display: flex; } .more { margin-top: 18px; } .w { margin-bottom: 8px; }`],
+  styles: [`.page { max-width: calc(640px + 2 * var(--pad)); margin: 0 auto; } h1 { margin: 8px 0 16px; } .tabs { margin-bottom: 14px; } .look { margin-bottom: 18px; } .c { padding: 10px 0 14px; border-bottom: 1px solid var(--line); } .c .txt { display: flex; } .more { margin-top: 18px; } .w { margin-bottom: 8px; }`],
 })
 export class HistoryComponent {
   private api = inject(Api);

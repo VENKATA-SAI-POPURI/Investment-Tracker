@@ -40,7 +40,7 @@ type Form = { id?: number; kind: string; name: string; value: number | null; as_
       </form>
     } @else if (auth.canWrite()) { <button class="btn main add" (click)="edit(null)">Add something</button> }
   </div>`,
-  styles: [`.page { max-width: calc(680px + 2 * var(--pad)); } h1 { margin: 8px 0 6px; } .w { margin-bottom: 14px; } .rows button { opacity: 1; } .sheet, .add { margin-top: 18px; }`],
+  styles: [`.page { max-width: calc(640px + 2 * var(--pad)); margin: 0 auto; } h1 { margin: 8px 0 6px; } .w { margin-bottom: 14px; } .rows button { opacity: 1; } .sheet, .add { margin-top: 18px; }`],
 })
 export class OwnComponent {
   private api = inject(Api);

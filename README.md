@@ -11,10 +11,10 @@ on a phone.
 
 | Screen | What it is for |
 |---|---|
-| **Home** | What everything is worth, how each group grew (drag across to see any past day), and the one thing that needs you |
+| **Home** | One ring: what everything is worth and what it is made of, how each group did, and the one thing that needs you |
 | **Add** | Hand over any statement (mutual fund CAS, Zerodha tradebook, EPF passbook, LenDen report), confirm what was due, or type "bought 10 Infosys at 1500" |
-| **Review** | Your mix against your plan and where new money should go, the market on the same days, tax, goals |
-| A group, a holding | Tap a layer, then a holding: its price against your cost, tax if you sold, every entry and what that entry did |
+| **Review** | Four small rings that open: the market on the same days, your mix against your plan and where new money should go, tax, goals. Then everything that needs you |
+| A group, a holding | Tap part of the ring or a row, then a holding: its price against your cost, tax if you sold, every entry and what that entry did |
 | **History, Settings** | Behind the name at the top, with the family switcher, Excel reports and backups |
 
 Each person signs in with Google and sees their own; an admin can see and change everyone's; a guest can only look.
@@ -53,7 +53,7 @@ backend/
   tests/                 offline tests
 frontend/src/app/
   data/                  server calls, sign-in, the shared store, wording and number formats
-  parts/                 the layers chart, entry form, entry list, frame
+  parts/                 the ring, small gauges, line chart, entry form, entry list, frame
   pages/                 one file per screen
 design/redesign/PROGRESS.md   decisions and what is left; design/next-gen and the mockups are history
 ```

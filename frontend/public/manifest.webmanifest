@@ -1,8 +1,8 @@
 {
   "name": "Investments",
   "short_name": "Investments",
-  "theme_color": "#1b2b3a",
-  "background_color": "#1b2b3a",
+  "theme_color": "#1b1e22",
+  "background_color": "#1b1e22",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",

@@ -1,31 +1,31 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Api } from '../data/api';
 import { AuthService } from '../data/auth';
 import { Data } from '../data/data';
-import { group, grew, holds, made, money, pct, rupees, some, day } from '../data/words';
+import { group, grew, holds, money, pct, rupees, shade, some, day } from '../data/words';
+import { DialComponent } from '../parts/dial.component';
 
 interface Explain { value: number; put_in: number; taken_out: number; gain: number; xirr: number | null; times_in: number; times_out: number; first_date: string | null;
   market: { where: string | null; xirr: number | null; end_value: number | null; how: string }; issues: { title: string; fix: string | null }[]; }
 
-/** One layer opened: what it is worth, how it did against its market, and what is in it. */
+/** One group opened: the ring becomes its holdings, with how it did against its market. */
 @Component({
   selector: 'page-group',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, DialComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-  <header [style.--band]="g().color" [style.color]="g().ink">
-    <svg viewBox="0 0 400 100" preserveAspectRatio="none" aria-hidden="true">@if (shape()) { <path [attr.d]="shape()" [attr.fill]="g().ink" opacity=".09" /> }</svg>
-    <div class="in-h"><h1>{{ g().name }}</h1>
-      <div class="big">{{ money(row()?.value ?? 0) }}</div>
-      @if (row(); as r) { <p>{{ said() }}</p> }</div>
-  </header>
   <div class="page">
+    <ring-dial [parts]="parts()" [taps]="open().length > 1" (picked)="go($event)">
+      <h1>{{ g().name }}</h1><div class="big">{{ money(row()?.value ?? 0) }}</div>
+      @if (row(); as r) { <span [class]="r.gain < 0 ? 'bad' : 'good'">{{ money(abs(r.gain)) }} {{ r.gain < 0 ? 'loss' : 'gain' }}</span> }
+    </ring-dial>
+    @if (row(); as r) { @if (r.xirr !== null) { <p class="vs"><span>You <b [class.bad]="r.xirr < 0">{{ pct(r.xirr) }}</b> a year</span>@if (r.bench && r.bench.xirr !== null) { <span>{{ market(r.bench.where) }} <b>{{ pct(r.bench.xirr) }}</b></span> }</p> } }
     <div class="rows">
-      @for (p of open(); track p.id) {
-        @if (p.id > 0) { <a [routerLink]="['/h', p.id]"><span class="l"><b>{{ p.name }}</b><small>{{ holds(p) }}{{ who(p.owner) }}</small></span><span class="r"><b>{{ money(p.value) }}</b><small [class.bad]="grew(p).bad">{{ grew(p).text }}</small></span></a> }
-        @else { <div><span class="l"><b>{{ p.name }}</b><small>{{ holds(p) }}{{ who(p.owner) }}</small></span><span class="r"><b>{{ money(p.value) }}</b><small [class.bad]="grew(p).bad">{{ grew(p).text }}</small></span></div> }
+      @for (p of open(); track p.id; let i = $index) {
+        @if (p.id > 0) { <a [routerLink]="['/h', p.id]"><i class="t" [style.background]="tint(i)"></i><span class="l"><b>{{ p.name }}</b><small>{{ holds(p) }}{{ who(p.owner) }}</small></span><span class="r"><b>{{ money(p.value) }}</b><small [class.bad]="grew(p).bad">{{ grew(p).text }}</small></span></a> }
+        @else { <div><i class="t" [style.background]="tint(i)"></i><span class="l"><b>{{ p.name }}</b><small>{{ holds(p) }}{{ who(p.owner) }}</small></span><span class="r"><b>{{ money(p.value) }}</b><small [class.bad]="grew(p).bad">{{ grew(p).text }}</small></span></div> }
       } @empty { <p>Nothing here yet.</p> }
     </div>
     @if (past().length) {
@@ -46,11 +46,9 @@ interface Explain { value: number; put_in: number; taken_out: number; gain: numb
     }
   </div>`,
   styles: [`
-    header { position: relative; margin-top: calc(-1 * var(--top, 68px)); padding: var(--top, 68px) var(--pad) 24px; view-transition-name: band; background: var(--band); box-shadow: 0 0 0 100vmax var(--band); clip-path: inset(0 -100vmax); }
-    header svg { position: absolute; inset: auto 0 0; width: 100%; height: 75%; }
-    .in-h { position: relative; max-width: 720px; } header p { color: inherit; font-size: 16.5px; margin-top: 8px; }
-    .page { padding-top: 8px; max-width: calc(760px + 2 * var(--pad)); }
-    .fix { margin: 16px 0 4px; }
+    .page { max-width: calc(640px + 2 * var(--pad)); margin: 0 auto; } h1 { font-size: 15px; font-weight: 400; letter-spacing: 0; }
+    .vs { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 24px; margin: 14px 0 8px; color: var(--dim); } .vs b { color: var(--text); }
+    .fix { margin: 14px 0 4px; }
   `],
 })
 export class GroupComponent {
@@ -58,7 +56,8 @@ export class GroupComponent {
   private api = inject(Api);
   private data = inject(Data);
   private auth = inject(AuthService);
-  money = money; pct = pct; holds = holds; grew = grew; some = some; rupees = rupees; day = day;
+  private router = inject(Router);
+  money = money; pct = pct; holds = holds; grew = grew; some = some; rupees = rupees; day = day; abs = Math.abs;
   old = signal(false);
   why = signal<Explain | null>(null);
 
@@ -69,19 +68,11 @@ export class GroupComponent {
   private mine = computed(() => this.data.positions().filter(p => p.group === this.key()).sort((a, b) => b.value - a.value));
   open = computed(() => this.mine().filter(p => p.is_open));
   past = computed(() => this.mine().filter(p => !p.is_open && p.id > 0));
-  /** The group's worth over the years, drawn into its own header. */
-  shape = computed(() => {
-    const v = this.data.series().map(p => p.groups?.[this.key()] ?? 0), max = Math.max(...v, 1);
-    return v.length < 3 ? '' : `M0,100L${v.map((a, i) => `${((i / (v.length - 1)) * 400).toFixed(1)},${(100 - (a / max) * 88).toFixed(1)}`).join('L')}L400,100Z`;
-  });
-  said = computed(() => {
-    const r = this.row();
-    if (!r) return '';
-    const gain = `${money(Math.abs(r.gain))} ${r.gain < 0 ? 'less' : 'more'} than you put in`, b = r.bench;
-    if (r.xirr === null) return gain + '.';
-    if (!b || b.xirr === null || b.verdict === null) return `${gain}. You ${made(r.xirr)}.`;
-    return `${gain}. You ${made(r.xirr)}${b.verdict === 'same' ? `, about the same as ${b.where}` : `; ${b.where} the same money would have ${made(b.xirr)}`}.`;
-  });
+  parts = computed(() => this.open().map((p, i) => ({ id: p.id, value: p.value, color: this.tint(i) })));
+  tint(i: number) { return shade(this.g().color, i, this.open().length); }
+  /** "in the Nifty 500" as a label: "Nifty 500". */
+  market(where: string) { const w = where.replace(/^(in|at) (the |a )?/, ''); return w[0].toUpperCase() + w.slice(1); }
+  go(id: string | number) { if (+id > 0) void this.router.navigate(['/h', id]); }
 
   constructor() {
     effect(() => {

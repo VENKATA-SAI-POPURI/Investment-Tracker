@@ -28,7 +28,7 @@ export interface GroupRow {
 export interface Overview {
   as_of: string;
   totals: { value: number; put_in: number; gain: number; xirr: number | null; day_change: number | null; monthly_in: number | null; missing_prices: string[] };
-  market: { xirr: number | null; end_value: number | null; diff: number | null };
+  market: { xirr: number | null; end_value: number | null; diff: number | null; series?: { date: string; market: number }[] };
   targets: { mine: Record<string, number> | null; has_mine: boolean; suggested: { mix: Record<string, number>; profile: string } };
   groups: GroupRow[];
 }

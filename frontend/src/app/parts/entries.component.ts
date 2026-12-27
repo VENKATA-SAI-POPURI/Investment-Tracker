@@ -6,7 +6,7 @@ import { Step, Txn } from '../data/types';
 import { day, did, month, num, plain, rupees } from '../data/words';
 import { EntryFormComponent } from './entry-form.component';
 
-/** A list of entries by month. Opening one shows everything it did to the numbers, and lets you correct it. */
+/** A list of entries: by month when mixed, by year for one holding. Opening one shows everything it did to the numbers, and lets you correct it. */
 @Component({
   selector: 'entry-list',
   standalone: true,
@@ -14,7 +14,7 @@ import { EntryFormComponent } from './entry-form.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
   @for (t of rows(); track t.id; let i = $index) {
-    @if (i === 0 || rows()[i - 1].date.slice(0, 7) !== t.date.slice(0, 7)) { <h3 class="m">{{ month(t.date) }}</h3> }
+    @if (i === 0 || when(rows()[i - 1]) !== when(t)) { <h3 class="m">{{ when(t) }}</h3> }
     <div class="e" [class.on]="open() === t.id">
       <button (click)="toggle(t)" [attr.aria-expanded]="open() === t.id">
         <span class="l"><b>{{ named() ? t.instrument_name : did(t) }}</b><small>{{ named() ? did(t) + ', ' : '' }}{{ day(t.date) }}{{ t.quantity && t.type !== 'SPLIT' ? ', ' + num(t.quantity, 3) + (t.asset_class === 'equity' ? ' shares' : ' units') : '' }}{{ t.source === 'expected' ? ', confirmed by you' : '' }}</small></span>
@@ -41,10 +41,10 @@ import { EntryFormComponent } from './entry-form.component';
   styles: [`
     .m { padding: 22px 0 4px; }
     .e { border-bottom: 1px solid var(--line); }
-    .e > button { width: 100%; min-height: 60px; padding: 9px 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-    .l { min-width: 0; } .l b { display: block; font-size: 16.5px; } .a { flex: none; font-size: 16.5px; }
+    .e > button { width: 100%; min-height: 54px; padding: 7px 0; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+    .l { min-width: 0; } .l b { display: block; font-weight: 500; } .a { flex: none; }
     .in-e { padding: 4px 0 20px; display: grid; gap: 14px; }
-    ol { list-style: none; padding: 0; display: grid; gap: 12px; } li { padding-left: 16px; border-left: 3px solid var(--edge); } .f { color: var(--text); font-weight: 600; }
+    ol { list-style: none; padding: 0; display: grid; gap: 12px; } li { padding-left: 16px; border-left: 2px solid var(--act); } .f { color: var(--text); font-weight: 600; }
   `],
 })
 export class EntriesComponent {
@@ -56,7 +56,8 @@ export class EntriesComponent {
   auth = inject(AuthService);
   private api = inject(Api);
   private data = inject(Data);
-  did = did; day = day; rupees = rupees; month = month; num = num; plain = plain;
+  did = did; day = day; rupees = rupees; num = num; plain = plain;
+  when = (t: Txn) => this.named() ? month(t.date) : t.date.slice(0, 4);
   open = signal<number | null>(null);
   steps = signal<Step[]>([]);
   editing = signal(false);
