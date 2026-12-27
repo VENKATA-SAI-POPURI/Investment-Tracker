@@ -48,7 +48,7 @@ def test_long_term_within_exemption_is_tax_free():
     assert r["price"] == 1500.0                      # D16: defaults to the position price
     assert r["sell_date"] == TODAY.isoformat() and r["fy"] == FY
     assert r["lots"] == [{"date": "2024-01-10", "qty": 100, "cost": 100000, "proceeds": 150000, "gain": 50000,
-                          "term": "LTCG", "rate_pct": 12.5, "lt_on": "2025-01-10"}]
+                          "term": "LTCG", "rate_pct": 12.5, "lt_on": "2025-01-11"}]   # 10 Jan is exactly 12 months
     assert r["wait"] is None
     assert r["effective_pct"] == 0
     assert CHARGES_NOTE in r["note"] and "30% slab incl. 4% cess" in r["note"]

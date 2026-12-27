@@ -163,6 +163,18 @@ in a simple form, mockups first.
   the data issues with a "Fix it" link; opened from the Home hero, the Portfolio summary and each Portfolio card.
 - Dead links fixed: Settings › Retirement plan → Analysis › goals; the bell's "All actions" → Home unless classic tools are on.
 
+## Calculation audit (27 Dec 2026)
+
+Checked against hand-worked cases and laws over random portfolios (`tests/test_calculations.py`; law: gain = value + money
+out − money in, and history ends where the portfolio is). Fixed: whole-month holding periods (leap years); intraday kept
+apart from capital gains; capital losses brought forward 8 years; debt funds bought before Apr 2023 and gold ETFs bought
+Apr 2023 – sold before Apr 2025; one principal split for P2P repayments (`with_principal`) in tax, reports and income; FD
+payouts clear the interest earned (`fd_value` returns `anchor`/`balance`), each deposit earns from its own date; EPF credits
+settle to 31 March and uncredited years compound; USD wallet books the currency gain on dollars moved into stocks; daily
+return base = yesterday + money put in (no falls over 100%); "today" is India time (`APP_TIMEZONE` overrides).
+Known gaps: demerger, merger, rights and buyback entries; 31-Jan-2018 grandfathering; surcharge; indexation on sales before
+23-Jul-2024; a sale with no buy recorded is taxed on the full amount (Checks flags it).
+
 ## Settings added to the Settings page (App & calculations)
 
 - "Show the classic tools in the menu" → `advancedFeatures`.

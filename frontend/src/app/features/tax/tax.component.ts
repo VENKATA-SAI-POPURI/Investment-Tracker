@@ -373,8 +373,9 @@ export class TaxComponent {
   readonly taxLines = computed(() => {
     const r = this.report();
     const term = (g: string) => g === 'LT' ? 'Long-term' : 'Short-term';
+    const name = (l: { group: string; slab: boolean }) => l.group === 'SP' ? 'Intraday profit' : `${term(l.group)} ${l.slab ? 'gains, other' : 'equity gains'}`;
     const lines = (r?.tax_lines ?? []).filter(l => l.tax > 0).map(l => ({
-      label: `${term(l.group)} ${l.slab ? 'gains, other' : 'equity gains'}`, rate: l.slab ? 'your slab' : `${l.rate}%`, tax: l.tax }));
+      label: name(l), rate: l.slab ? 'your slab' : `${l.rate}%`, tax: l.tax }));
     if (r?.estimate.income_tax) lines.push({ label: 'Dividends & interest', rate: 'your slab', tax: r.estimate.income_tax });
     const max = Math.max(...lines.map(l => l.tax), 1);
     return lines.map(l => ({ ...l, share: l.tax / max * 100 })).sort((a, b) => b.tax - a.tax);

@@ -11,7 +11,7 @@ from datetime import date
 
 from .. import domain as d
 from .portfolio import EPS, _ORDER, _f, external_flows, run_fifo, to_date, wallet_owners
-from .tax import rule_for
+from .tax import classify, rule_for
 
 TYPE_LABEL = {d.BUY: "Buy", d.SELL: "Sell", d.DIVIDEND: "Dividend", d.INTEREST: "Interest paid out", d.REPAYMENT: "Repayment",
               d.MATURITY: "Maturity", d.FX_IN: "Transfer to US account", d.FX_OUT: "Transfer from US account",
@@ -115,11 +115,12 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
                                formula=f"cost = {_inr(cost)}", icon="layers", code="analytics/portfolio.py · run_fifo", items=items))
             gain = amt - cost
             tc = inst.get("tax_class") or d.default_tax_class(ac, inst.get("market"), inst.get("category"), inst["name"])
-            rule_t = rule_for(tc, str(t["date"])[:10])
-            terms = {"long-term" if rule_t["lt_days"] and r.holding_days >= rule_t["lt_days"] else "short-term" for r in mine}
+            rules = [rule_for(tc, r.sell_date, r.buy_date) for r in mine]
+            terms = {{"LTCG": "long-term", "Intraday": "intraday"}.get(classify(tc, r.buy_date, r.sell_date, r.intraday)[0], "short-term")
+                     for r in mine}
             held = max((r.holding_days for r in mine), default=0)
             term = "mixed short- and long-term" if len(terms) > 1 else (terms.pop() if terms else "—")
-            if rule_t["lt_days"] is None:
+            if rules and all(r["lt_months"] is None for r in rules):
                 term = "taxed at your slab rate (no long-term rate for this kind)"
             steps.append(_step("gain", "Gain booked", f"{term[:1].upper() + term[1:]} · held up to {held} days",
                                formula=f"{_inr(amt)} − {_inr(cost)} = {_inr(gain)}", tone="good" if gain >= 0 else "bad",
@@ -181,8 +182,8 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
         r = rule_for(tc, str(t["date"])[:10])
         text = f"{fy} · capital gain" + (" · equity: long-term gains up to ₹1.25 L a year are tax-free" if r["exempt"] else "")
     elif typ == d.BUY and ac in d.TRADABLE:
-        r = rule_for(tc, str(t["date"])[:10])
-        text = f"No tax on buying. Long-term after {r['lt_days']} days" if r["lt_days"] else "No tax on buying; gains are taxed at your slab rate"
+        r = rule_for(tc, max(today.isoformat(), str(t["date"])[:10]), str(t["date"])[:10])
+        text = f"No tax on buying. Long-term after {r['lt_months']} months" if r["lt_months"] else "No tax on buying; gains are taxed at your slab rate"
     elif typ in (d.DIVIDEND, d.INTEREST) or (typ == d.REPAYMENT and ac == d.P2P):
         text = f"{fy} · income taxed at your slab rate"
     elif tc == d.TAX_EXEMPT:

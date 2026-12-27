@@ -27,7 +27,7 @@ def test_groups_partition_the_portfolio():
     # the USD wallet is the cash of the US broker account, so it sits with Global stocks
     assert by[d.GRP_EQ_GLOBAL]["value"] == pytest.approx(102544 + 7956, abs=0.5)
     # FDs and NPS are Others
-    assert by[d.GRP_OTHERS]["value"] == pytest.approx(111810.97 + 53130.8 + 52000, abs=0.5)
+    assert by[d.GRP_OTHERS]["value"] == pytest.approx(111810.97 + 52834.18 + 52000, abs=0.5)
 
 
 def test_group_return_matches_its_segment_when_one_to_one():

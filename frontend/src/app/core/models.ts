@@ -402,7 +402,7 @@ export interface OpenLotTax {
 export interface TaxReport {
   fy: string; start: string; end: string; slab_rate: number; years: string[];
   realized: RealizedLotTax[]; summary: Record<string, number>; total_realized: number;
-  set_off: { st_loss: number; lt_loss: number; carry_forward_st: number; carry_forward_lt: number };
+  set_off: { st_loss: number; lt_loss: number; brought_forward_st: number; brought_forward_lt: number; carry_forward_st: number; carry_forward_lt: number };
   equity_exemption: { limit: number; used: number; remaining: number };
   tax_lines: { group: string; rate: number; taxable: number; tax: number; slab: boolean }[];
   income: Record<string, number>; income_total: number;

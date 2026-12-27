@@ -7,7 +7,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 
 from . import domain as d
-from .analytics.portfolio import compute_portfolio, to_date
+from .analytics.portfolio import compute_portfolio, to_date, with_principal
 from .analytics.xirr import xirr
 
 ASSET_LABEL = {d.EQUITY: "Stocks", d.MUTUAL_FUND: "Mutual funds", d.COMMODITY: "Gold & silver", d.P2P: "P2P lending",
@@ -306,7 +306,7 @@ def r_income(ctx: ReportContext) -> dict:
     cols = [col("date", "Date", "date"), col("name", "Holding"), *_member_col(ctx), col("kind", "Income type"),
             col("amount", "Amount", "inr"), col("taxable", "Taxable")]
     rows = []
-    for t in ctx.data["transactions"]:
+    for t in with_principal(ctx.data["instruments"], ctx.data["transactions"]):
         day = str(t["date"])[:10]
         if not (start <= day <= end) or t["instrument_id"] not in inst:
             continue

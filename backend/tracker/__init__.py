@@ -3,7 +3,14 @@ from __future__ import annotations
 
 import gzip
 import os
+import time
 import traceback
+
+# "Today" is the owner's day, not the server's: hosts run on UTC, where it is still yesterday until 5:30 am in India
+# (which moved due dates, holding periods and the 1 April change of financial year by a day).
+os.environ["TZ"] = os.environ.get("APP_TIMEZONE") or "Asia/Kolkata"
+if hasattr(time, "tzset"):      # not on Windows, where the PC's own clock is already local
+    time.tzset()
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS

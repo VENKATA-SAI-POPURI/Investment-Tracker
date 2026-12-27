@@ -46,7 +46,7 @@ def test_us_stock_buy_inside_the_wallet_is_not_a_cash_flow():
 def test_buy_lot_and_tax_clock():
     res = run(1)
     assert "15 of 20 still open, 5 sold since" in step(res, "lots")["text"]
-    assert "Long-term after 365 days" in step(res, "tax")["text"]
+    assert "Long-term after 12 months" in step(res, "tax")["text"]
     assert "−₹29,800" in step(res, "xirr")["text"]
 
 

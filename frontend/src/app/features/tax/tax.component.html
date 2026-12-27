@@ -336,7 +336,7 @@
                 <table class="table">
                   <tbody>
                     @for (l of r.tax_lines; track $index) {
-                      <tr><td>{{ l.group === 'LT' ? 'Long-term gains' : 'Short-term gains' }} at {{ l.rate }}%{{ l.slab ? ' (slab)' : '' }}<div class="sub">on {{ l.taxable | inr }}</div></td><td class="num">{{ l.tax | inr }}</td></tr>
+                      <tr><td>{{ l.group === 'LT' ? 'Long-term gains' : l.group === 'SP' ? 'Intraday profit' : 'Short-term gains' }} at {{ l.rate }}%{{ l.slab ? ' (slab)' : '' }}<div class="sub">on {{ l.taxable | inr }}</div></td><td class="num">{{ l.tax | inr }}</td></tr>
                     }
                     @if (r.income_total) { <tr><td>Dividends & interest at {{ r.slab_rate }}%<div class="sub">on {{ r.income_total | inr }}</div></td><td class="num">{{ r.estimate.income_tax | inr }}</td></tr> }
                     <tr><td>Cess 4%</td><td class="num">{{ r.estimate.cess | inr }}</td></tr>
@@ -349,13 +349,16 @@
                   <dt>Equity exemption used</dt><dd>{{ r.equity_exemption.used | inr }} of {{ r.equity_exemption.limit | inr }}</dd>
                   <dt>Short-term losses set off</dt><dd>{{ r.set_off.st_loss | inr }}</dd>
                   <dt>Long-term losses set off</dt><dd>{{ r.set_off.lt_loss | inr }}</dd>
+                  @if (r.set_off.brought_forward_st || r.set_off.brought_forward_lt) {
+                    <dt>Losses from earlier years</dt><dd>{{ r.set_off.brought_forward_st + r.set_off.brought_forward_lt | inr }}</dd>
+                  }
                   @if (r.set_off.carry_forward_st || r.set_off.carry_forward_lt) {
                     <dt>Losses left after set-off</dt><dd>{{ r.set_off.carry_forward_st + r.set_off.carry_forward_lt | inr }}</dd>
                   }
                   @for (i of incomeRows(); track i[0]) { <dt>{{ incomeLabel[i[0]] ?? i[0] }}</dt><dd>{{ i[1] | inr }}</dd> }
                 </dl>
                 <p class="small muted" style="margin-top:14px">Equity: long-term after 12 months, 12.5% above ₹1.25L, 20% short-term. Foreign stocks: long-term after 24 months.
-                  Gold/silver ETFs: long-term after 12 months at 12.5%. Debt funds and other short-term gains at your slab. Surcharge and earlier years' losses are not included.
+                  Gold/silver ETFs: long-term after 12 months at 12.5%. Debt funds bought before April 2023: long-term after 24 months at 12.5%; newer ones, intraday and other short-term gains at your slab. Losses from the last eight years are used, which needs those returns filed on time. Surcharge is not included.
                   {{ chargesNote }}</p>
               </div>
             </div>

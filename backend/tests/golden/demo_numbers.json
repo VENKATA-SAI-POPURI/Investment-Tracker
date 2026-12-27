@@ -5,13 +5,13 @@
    "NIFTY500": 6.32,
    "SP500": 4.77
   },
-  "end_value": 704814.06,
-  "gain": 36083.8,
+  "end_value": 704662.23,
+  "gain": 35979.29,
   "max_drawdown": -3.39,
   "net_flows": 5125.0,
-  "start_value": 663605.26,
-  "twr": 5.39,
-  "xirr": 5.41
+  "start_value": 663557.94,
+  "twr": 5.38,
+  "xirr": 5.39
  },
  "history_ALL": {
   "benchmarks": {
@@ -19,13 +19,13 @@
    "NIFTY500": 10.1,
    "SP500": 11.5
   },
-  "end_value": 704814.06,
-  "gain": 102164.06,
-  "max_drawdown": -5.38,
+  "end_value": 704662.23,
+  "gain": 102012.23,
+  "max_drawdown": -5.23,
   "net_flows": 602650.0,
   "start_value": 0.0,
-  "twr": 26.46,
-  "xirr": 7.36
+  "twr": 26.68,
+  "xirr": 7.35
  },
  "positions": {
   "Apple": {
@@ -56,9 +56,9 @@
    "cost": 36000.0,
    "income": 0.0,
    "realized": 0.0,
-   "unrealized": 5882.29,
-   "value": 41882.29,
-   "xirr": 7.28
+   "unrealized": 6027.07,
+   "value": 42027.07,
+   "xirr": 7.46
   },
   "Gold BeES": {
    "cost": 48000.0,
@@ -72,9 +72,9 @@
    "cost": 50000.0,
    "income": 3500.0,
    "realized": 0.0,
-   "unrealized": 3130.8,
-   "value": 53130.8,
-   "xirr": 7.51
+   "unrealized": 2834.18,
+   "value": 52834.18,
+   "xirr": 7.19
   },
   "Infosys": {
    "cost": 41250.0,
@@ -135,7 +135,7 @@
   "USD wallet": {
    "cost": 7515.0,
    "income": 0.0,
-   "realized": 0.0,
+   "realized": 15.0,
    "unrealized": 441.0,
    "value": 7956.0,
    "xirr": null
@@ -148,9 +148,9 @@
    "xirr": 10.99
   },
   "EPF": {
-   "total_return": 5882.29,
-   "value": 41882.29,
-   "xirr": 7.28
+   "total_return": 6027.07,
+   "value": 42027.07,
+   "xirr": 7.46
   },
   "Equity (India)": {
    "total_return": -14250.0,
@@ -158,14 +158,14 @@
    "xirr": -9.22
   },
   "Equity (USA)": {
-   "total_return": 26985.0,
+   "total_return": 27000.0,
    "value": 110500.0,
    "xirr": 11.85
   },
   "Fixed Deposits": {
-   "total_return": 18441.77,
-   "value": 164941.77,
-   "xirr": 7.37
+   "total_return": 18145.15,
+   "value": 164645.15,
+   "xirr": 7.25
   },
   "Mutual Funds": {
    "total_return": 36360.0,
@@ -187,10 +187,10 @@
   "cost": 607145.0,
   "day_change": 2049.0,
   "income": 4330.0,
-  "realized": 150.0,
-  "total_gain": 102149.06,
-  "unrealized": 97669.06,
-  "value": 704814.06,
-  "xirr": 7.36
+  "realized": 165.0,
+  "total_gain": 102012.22,
+  "unrealized": 97517.22,
+  "value": 704662.22,
+  "xirr": 7.35
  }
 }

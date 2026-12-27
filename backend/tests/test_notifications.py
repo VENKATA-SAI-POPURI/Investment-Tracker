@@ -218,6 +218,12 @@ def _owner(run, who):
     return next(r for r in run["owners"] if r["owner"] == who)
 
 
+def _reviewed_today(client, h):
+    """The quarterly review joins the "now" list near a quarter end; mark it done so counts don't depend on the date."""
+    from datetime import date
+    assert client.put("/api/settings/lastReviewDate", headers=h, json={"value": date.today().isoformat()}).status_code == 200
+
+
 def test_digest_requires_the_job_token(client):
     assert client.post("/api/jobs/daily-digest").status_code == 403
     assert client.post("/api/jobs/daily-digest", headers={"X-Job-Token": "wrong"}).status_code == 403
@@ -235,6 +241,8 @@ def test_digest_pushes_once_and_skips_owners_who_opted_out(app, client, offline_
     buy(client, ho, name="INFY", symbol="INFY.NS")
     _digest_on(client, hu)
     _digest_on(client, ha)
+    _reviewed_today(client, hu)
+    _reviewed_today(client, ha)
     _digest_on(client, ho, False)   # without a row of their own, a member inherits the family's flag (R11)
     _subscribe(app, USER, 2)
     _subscribe(app, OTHER)
@@ -280,6 +288,7 @@ def test_digest_stamps_nothing_while_push_is_off(app, client, offline_prices):
     buy(client, h, symbol="TCS.NS")
     _subscribe(app, USER)
     _digest_on(client, h)
+    _reviewed_today(client, h)
     run = client.post("/api/jobs/daily-digest", headers=JOB).json
     assert run["owners"] == [{"owner": USER, "new": 1, "pushed": 0}]
     assert ledger.action_row(USER, "data:missing-prices")["pushed_at"] is None

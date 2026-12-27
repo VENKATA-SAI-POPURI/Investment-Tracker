@@ -27,7 +27,7 @@ from .analytics.calendar import build_calendar
 from .analytics.health import health_score
 from .analytics.history import build_history
 from .analytics.insights import build_insights
-from .analytics.portfolio import compute_portfolio, to_date
+from .analytics.portfolio import compute_portfolio, to_date, with_principal
 from .analytics.story import build_story
 from .analytics.tax import compute_tax
 from .ledger import Ledger
@@ -1628,7 +1628,7 @@ class Services:
         data = self.ledger.load(scope)
         inst = {i["id"]: i for i in data["instruments"]}
         by_month: dict[str, dict] = defaultdict(lambda: {"dividends": 0.0, "p2p_interest": 0.0, "fd_interest": 0.0})
-        for t in data["transactions"]:
+        for t in with_principal(data["instruments"], data["transactions"]):
             m = str(t["date"])[:7]
             amt = float(t["amount"] or 0)
             if t["type"] == d.DIVIDEND:
