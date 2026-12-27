@@ -19,7 +19,7 @@ const NEW: { key: string; label: string; ac: AssetClass; market?: string; catego
 const CASH = [{ key: 'p2p_escrow', label: 'P2P wallet: money in or out' }, { key: 'capital', label: 'Investment account: money in or out' }];
 const WHAT: Record<AssetClass, [string, string][]> = {
   equity: [['BUY', 'Bought'], ['SELL', 'Sold'], ['DIVIDEND', 'Dividend'], ['BONUS', 'Bonus shares'], ['SPLIT', 'Split']],
-  mutual_fund: [['BUY', 'Bought'], ['SELL', 'Sold'], ['DIVIDEND', 'Dividend']], commodity: [['BUY', 'Bought'], ['SELL', 'Sold'], ['INTEREST', 'Interest']],
+  mutual_fund: [['BUY', 'Bought'], ['SELL', 'Sold'], ['DIVIDEND', 'Dividend']], commodity: [['BUY', 'Bought'], ['SELL', 'Sold'], ['INTEREST', 'Interest'], ['SPLIT', 'Split']],
   p2p: [['REPAYMENT', 'Repayment'], ['BUY', 'Lent']], fixed_deposit: [['INTEREST', 'Interest paid out'], ['MATURITY', 'Matured'], ['BUY', 'Deposited']],
   cash: [['FX_IN', 'Sent to US'], ['FX_OUT', 'Brought back']], epf: [['BUY', 'Paid in'], ['CREDIT', 'Interest added'], ['SELL', 'Withdrawn']], nps: [['BUY', 'Paid in'], ['SELL', 'Withdrawn']],
 };

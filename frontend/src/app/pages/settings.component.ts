@@ -55,7 +55,7 @@ interface Sip { id: number; name: string; amount: number; day_of_month: number |
         @if (!push.can) { <p>To get alerts, add this app to your phone's Home Screen and open it from there.</p> } @else if (!push.ready()) { <p>Alerts aren't set up on the server yet.</p> }
         @else { <p>A notification when one of your holdings moves sharply in a day.</p><button class="btn" [class.main]="!push.on()" (click)="push.toggle()">{{ push.on() ? 'Turn off on this phone' : 'Turn on for this phone' }}</button>@if (push.problem()) { <p class="err" role="alert">{{ push.problem() }}</p> } }
         <form class="fill" (ngSubmit)="saveAlert()"><label class="field"><span>Move in a day, %</span><input class="in" type="number" inputmode="decimal" min="1" max="20" name="al" [(ngModel)]="alertDay" /></label><button class="btn">Save</button></form>
-        <label class="tick"><input type="checkbox" name="rem" [(ngModel)]="remind" (change)="saveAlert()" /> Remind me each morning if something new needs doing</label></details>
+        <label class="tick"><input type="checkbox" name="rem" [(ngModel)]="remind" (change)="saveAlert()" /> Remind me in the morning when something is due: entries, premiums, advance tax</label></details>
     }
 
     <details name="set"><summary>Prices</summary>

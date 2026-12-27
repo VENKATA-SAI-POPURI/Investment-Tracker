@@ -40,9 +40,12 @@ backend/
     migrations.py        versioned schema
     rates.py             tax rules and declared rates, by date
     smart.py             which statement is this, what is due, typed sentences
+    corporate.py         splits, bonuses and dividends the price source reports and nobody entered
+    due.py               the one to-do list behind the Review page and the reminder
+    foreign.py           US shares and broker cash for Schedule FA
     moves.py, assets.py  demergers, mergers, transfers; what you own outside investments
     backups.py           daily copies and restore
-    prices.py            Yahoo Finance and AMFI prices
+    prices.py            Yahoo Finance and AMFI prices, splits and dividends, SBI's dollar rate
     services.py          one shared, cached read of the portfolio behind every screen
     notices.py, push.py, markets.py   reminders and price alerts
     reports.py           Excel reports
@@ -125,8 +128,10 @@ Two GitHub workflows call the API with the job token:
 
 - `.github/workflows/market-scan.yml` calls `POST /api/jobs/market-scan` every 30 minutes while NSE is open. It
   refreshes prices and sends an alert when a holding moves sharply.
-- `.github/workflows/daily-digest.yml` calls `POST /api/jobs/daily-digest` every day at 09:15 IST. It reminds each
-  person who turned it on of up to three things that newly need doing, each sent once.
+- `.github/workflows/daily-digest.yml` calls `POST /api/jobs/daily-digest` every hour from late evening to noon IST,
+  because GitHub starts scheduled jobs hours late and drops some. The first call after 08:00 IST reminds each person who
+  turned it on of up to three things that newly need doing, each sent once; the rest of that day is quiet. GitHub still
+  gives no guarantee of the time: for an exact one, have another scheduler make the same call with the `X-Job-Token` header.
 
 To turn them on:
 
@@ -137,6 +142,13 @@ To turn them on:
    iPhone, add the app to the Home Screen first and open it from there.
 
 Without the keys or the secrets nothing is sent; what needs doing still shows on Home.
+
+### Where outside figures come from
+
+- Splits, bonuses and dividends: Yahoo Finance, read once a day for each share. Nothing is saved without a yes on the Add
+  page. Yahoo reports a bonus as a split and leaves some events out, so the owner says which it was.
+- Schedule FA: SBI's telegraphic transfer buying rate, from the public archive
+  [sbi-fx-ratekeeper](https://github.com/sahilgupta/sbi-fx-ratekeeper) (January 2020 on). Check the report before filing.
 
 Environment variables are listed in `backend/.env.example`. Secrets (Turso token, JWT secret) belong in the
 Render dashboard or a local `.env`, never in the repository.

@@ -61,6 +61,7 @@ interface Fill { rows: { key: string; action: string; amount: number }[]; shortf
             @if (t.income_total) { <div><span class="l"><b>Dividends and interest</b><small>{{ slab(t) }} on {{ rupees(t.income_total) }}, counted when it is paid to you</small></span><span class="r"><b>{{ rupees(t.estimate.income_tax) }}</b></span></div> }
             @if (t.estimate.surcharge) { <div><span class="l"><b>Surcharge</b></span><span class="r"><b>{{ rupees(t.estimate.surcharge) }}</b></span></div> }
             <div><span class="l"><b>Health and education cess</b><small>4% of the tax</small></span><span class="r"><b>{{ rupees(t.estimate.cess) }}</b></span></div>
+            @if (t.estimate.foreign_tax) { <div><span class="l"><b>Already cut in the US</b><small>From your US dividends</small></span><span class="r"><b>{{ rupees(-t.estimate.foreign_tax) }}</b></span></div> }
             <div><span class="l"><b>Total</b><small>An estimate for these investments only; brokerage isn't deducted</small></span><span class="r"><b>{{ rupees(t.estimate.total) }}</b></span></div>
             @if (losses(); as c) { <div><span class="l"><b>Losses to carry forward</b><small>File your return on time to keep them, for up to 8 years</small></span><span class="r"><b>{{ rupees(c) }}</b></span></div> }
           </div>

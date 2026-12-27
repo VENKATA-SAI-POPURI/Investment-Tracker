@@ -6,7 +6,7 @@ from flask import Blueprint, g, jsonify
 
 from .. import domain as d
 from .. import prices as px
-from .. import smart
+from .. import due, smart
 from ..ledger import ValidationError
 from ..security import write_required
 from . import ledger_api as led
@@ -175,58 +175,46 @@ def _replace_expected(last_id: int) -> int:
 
 
 # ── due this month ──
-def _skipped() -> set[str]:
-    return set(S().settings().get("expectedSkipped") or [])
-
-
 def _expected() -> list[dict]:
-    port, data = S().portfolio(g.scope, S().settings())
-    return smart.expected(data["instruments"], data["transactions"], L().sips(g.scope), port["positions"], date.today(), _skipped())
-
-
-def _units(inst: dict, e: dict) -> dict:
-    """A fund purchase needs units: the amount less stamp duty at the first NAV on or after its day."""
-    if inst["asset_class"] not in (d.MUTUAL_FUND, d.NPS) or e["type"] not in (d.BUY, d.SELL) or e.get("quantity"):
-        return e
-    navs = []
-    if inst.get("symbol"):
-        day = date.fromisoformat(e["date"])
-        hist = px.history_fast(L().db, [inst["symbol"]], day - timedelta(days=5)).get(inst["symbol"], [])
-        navs = [(x, v) for x, v in hist if e["date"] <= x <= (day + timedelta(days=6)).isoformat() and v]
-    if not navs:
-        return {**e, "wait": "Waiting for the NAV of this day" if inst.get("symbol") else "Enter the units"}
-    day, nav = navs[0]
-    duty = 1 - smart.STAMP_DUTY if e["type"] == d.BUY and inst["asset_class"] == d.MUTUAL_FUND else 1
-    return {**e, "date": day, "quantity": round(e["amount"] * duty / nav, 3), "nav": nav}
+    return due.entries(S(), g.scope, S().settings(), date.today())
 
 
 @bp.get("/smart/expected")
 def list_expected():
-    insts = {i["id"]: i for i in L().load(g.scope)["instruments"]}
-    rows = []
-    for e in _expected():
-        entry = _units(insts[e["instrument_id"]], e["entry"]) if e["due"] else e["entry"]
-        rows.append({**{k: v for k, v in e.items() if k != "entry"}, "wait": entry.get("wait"), "quantity": entry.get("quantity")})
+    keep = ("wait", "quantity", "type")
+    rows = [{**{k: v for k, v in e.items() if k not in ("entry", "options")}, **{k: e["entry"].get(k) for k in keep}} for e in _expected()]
     return jsonify({"due": [r for r in rows if r["due"]], "coming": [r for r in rows if not r["due"]]})
 
 
 @bp.post("/smart/expected/confirm")
 @write_required
 def confirm_expected():
-    """{ids, amounts?: {id: what it really was}}: save those entries. Worked out again here, never taken from the page."""
+    """{ids, amounts?: {id: what it really was}, types?: {id: BONUS or SPLIT}}: save those entries. Worked out again
+    here, never taken from the page. An amount for a US dividend is the dollars that arrived."""
     data = body()
-    ids, amounts = set(data.get("ids") or []), data.get("amounts") or {}
+    ids, amounts, types = set(data.get("ids") or []), data.get("amounts") or {}, data.get("types") or {}
     insts = {i["id"]: i for i in L().load(g.scope)["instruments"]}
     entries, waiting = [], []
     for e in _expected():
         if e["id"] not in ids or not e["due"]:
             continue
         inst, entry = insts[e["instrument_id"]], dict(e["entry"])
-        if amounts.get(e["id"]) not in (None, ""):
-            entry["amount"] = led._num(amounts[e["id"]])
+        if e["kind"] == "split":
+            typ = types.get(e["id"]) or entry["type"]
+            if typ not in [c["type"] for c in e["choices"]]:
+                raise ValidationError(f"{e['name']}: choose bonus or split")
+            entry.update(type=typ, quantity=e["options"][typ])
+        elif amounts.get(e["id"]) not in (None, ""):
+            real = led._num(amounts[e["id"]])
+            if entry.get("amount_fc"):
+                scale = real / entry["amount_fc"]
+                entry.update(amount_fc=real, amount=round(entry["amount"] * scale, 2), fees=round(entry["fees"] * scale, 2))
+            else:
+                entry["amount"] = real
+                if inst["asset_class"] in (d.MUTUAL_FUND, d.NPS):
+                    entry = due.with_units(L().db, inst, {k: v for k, v in entry.items() if k not in ("quantity", "nav", "wait")})
             if entry["type"] == d.REPAYMENT:
                 entry["principal"] = min(entry["principal"], entry["amount"])
-        entry = _units(inst, entry)
         if entry.get("wait"):
             waiting.append(e["name"])
             continue
@@ -241,10 +229,10 @@ def confirm_expected():
 @bp.post("/smart/expected/skip")
 @write_required
 def skip_expected():
-    """This one didn't happen: don't ask again."""
+    """This one didn't happen: don't ask again. A split is remembered for good, since it is never too old to ask about."""
     ids = [str(x) for x in body().get("ids") or []]
-    recent = (date.today() - timedelta(days=120)).isoformat()
-    keep = [x for x in _skipped() if x.rsplit(":", 1)[-1] >= recent]
+    recent = (date.today() - timedelta(days=200)).isoformat()
+    keep = [x for x in S().settings().get("expectedSkipped") or [] if x.startswith("split:") or x.rsplit(":", 1)[-1] >= recent]
     L().set_setting(g.email, g.role, "expectedSkipped", sorted(set(keep) | set(ids)))
     return jsonify({"skipped": len(ids)})
 
@@ -259,7 +247,7 @@ def parse_text():
     out = smart.parse(text, [i for i in L().load(g.scope)["instruments"] if i["owner"] == g.owner], date.today())
     inst = L().instrument(out["instrument_id"], g.scope) if out["instrument_id"] else None
     if inst and out["amount"] and not out["missing"]:
-        out.update({k: v for k, v in _units(inst, {k: out[k] for k in ("type", "date", "amount", "quantity")}).items() if k in ("quantity", "date", "wait")})
+        out.update({k: v for k, v in due.with_units(L().db, inst, {k: out[k] for k in ("type", "date", "amount", "quantity")}).items() if k in ("quantity", "date", "wait")})
         if out.get("wait"):
             out["missing"].append("quantity")
     if not inst and out["name"] and out.get("asset_class") is None:
@@ -302,7 +290,7 @@ def save_entry():
         txn["amount"] = led._num(txn["amount"])
         if not txn["amount"]:
             raise ValidationError("Enter the amount")
-        txn = _units(kind, {**txn, "quantity": None})
+        txn = due.with_units(L().db, kind, {**txn, "quantity": None})
         if txn.pop("wait", None):
             raise ValidationError("The NAV for that day isn't out yet; enter the units, or add it in a day or two" if kind.get("symbol")
                                   else "Enter the units too; without a ticker the app can't look up the NAV")

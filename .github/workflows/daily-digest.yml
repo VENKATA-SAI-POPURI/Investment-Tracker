@@ -1,20 +1,29 @@
-# Every day at 09:15 IST (03:45 UTC), ask the API to remind each person who turned it on of anything new that needs
-# doing (at most three things, each sent once). Needs the same two repository secrets as the market scan:
+# The morning reminder: at most three new things, once a day, to each person who turned it on.
+#
+# GitHub starts scheduled jobs late (often by hours) and drops some, so one 08:00 job used to arrive in the afternoon.
+# This asks every hour from late evening until noon in India instead. The API sends on the first call after 08:00 IST
+# and answers every other call that day with nothing to do. For an exact time, have any scheduler make the same call.
+#
+# Needs the same two repository secrets as the market scan:
 #   API_URL    e.g. https://investment-tracker-nrm5.onrender.com
 #   JOB_TOKEN  the same value as the JOB_TOKEN environment variable on the API host
 name: Daily digest
 
 on:
   schedule:
-    - cron: "45 3 * * *"
+    - cron: "23 17-23 * * *"
+    - cron: "23 0-6 * * *"
   workflow_dispatch:
 
 permissions: {}
 
+concurrency:
+  group: daily-digest
+
 jobs:
   digest:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
       - name: Send the digest
         env:
@@ -24,8 +33,8 @@ jobs:
           if [ -z "$API_URL" ] || [ -z "$JOB_TOKEN" ]; then
             echo "API_URL and JOB_TOKEN secrets are not set; nothing to do"; exit 0
           fi
-          # A sleeping host can take a minute to wake; retry once before giving up. A retry is safe: an action
-          # already pushed is stamped, so a second run sends nothing for it.
+          # A sleeping host can take a minute to wake; retry once before giving up. A retry is safe: once a reminder
+          # has reached someone, nothing more is sent to them that day.
           for attempt in 1 2; do
             code=$(curl -s -o out.json -w "%{http_code}" --max-time 240 -X POST \
               -H "X-Job-Token: $JOB_TOKEN" "$API_URL/api/jobs/daily-digest")

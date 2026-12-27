@@ -47,7 +47,7 @@ CAT_PHYSICAL = "physical"                       # commodity: jewellery, coins an
 TXN_TYPES_BY_CLASS = {
     EQUITY: (BUY, SELL, DIVIDEND, BONUS, SPLIT),
     MUTUAL_FUND: (BUY, SELL, DIVIDEND),
-    COMMODITY: (BUY, SELL, INTEREST),     # INTEREST: a gold bond's half-yearly payout
+    COMMODITY: (BUY, SELL, INTEREST, SPLIT),     # INTEREST: a gold bond's half-yearly payout; SPLIT: a gold or silver ETF
     P2P: (BUY, REPAYMENT),
     FIXED_DEPOSIT: (BUY, INTEREST, MATURITY),
     CASH: (FX_IN, FX_OUT),

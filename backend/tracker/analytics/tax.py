@@ -229,13 +229,15 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
 
     # ── income in FY (taxed at slab) ──
     income = defaultdict(float)
+    cut_abroad = 0.0        # US tax already taken from dividends: the whole dividend is income here, and that tax is set off
     for t in with_principal(instruments, txns):
         ds = str(t["date"])[:10]
         if not (start <= ds <= end):
             continue
         i = inst.get(t["instrument_id"]) or {}
         if t["type"] == d.DIVIDEND:
-            income["dividends"] += _f(t["amount"])
+            income["dividends"] += _f(t["amount"]) + _f(t.get("fees"))
+            cut_abroad += _f(t.get("fees"))
         elif t["type"] == d.SELL and buyback_as({"kind": t.get("kind"), "sell_date": ds}) == "dividend":
             income["dividends"] += _f(t["amount"])
         elif t["type"] == d.INTEREST and i.get("asset_class") == d.COMMODITY:
@@ -254,7 +256,8 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
     capped = min(sur, rates.SURCHARGE_GAINS_CAP)
     special = sum(l["tax"] for l in lines if not l["slab"]) + income["dividends"] * slab_rate
     surcharge = special * capped + (cg_tax + income_tax - special) * sur
-    total_tax = (cg_tax + income_tax + surcharge) * (1 + CESS)
+    foreign_tax = min(cut_abroad, cut_abroad / rates.US_DIVIDEND_TAX * slab_rate * (1 + CESS))   # never more than the tax here
+    total_tax = max((cg_tax + income_tax + surcharge) * (1 + CESS) - foreign_tax, 0.0)
 
     return {
         "fy": fy, "start": start, "end": end, "slab_rate": round(slab_rate * 100, 2),
@@ -269,7 +272,8 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
         "income": {k: round(v, 2) for k, v in income.items()}, "income_total": round(income_total, 2),
         "estimate": {"capital_gains_tax": round(cg_tax, 2), "income_tax": round(income_tax, 2),
                      "surcharge": round(surcharge, 2), "surcharge_rate": round(sur * 100, 2),
-                     "cess": round((cg_tax + income_tax + surcharge) * CESS, 2), "total": round(total_tax, 2)},
+                     "cess": round((cg_tax + income_tax + surcharge) * CESS, 2),
+                     **({"foreign_tax": round(foreign_tax, 2)} if foreign_tax else {}), "total": round(total_tax, 2)},
         "opportunities": harvesting(portfolio, instruments, remaining_exemption, slab_rate, today,
                                     taxed_gain={g: sum(l["taxable"] for l in lines if l["group"] == g) for g in ("ST", "LT")},
                                     is_current_fy=start <= today.isoformat() <= end) if with_opportunities else None,

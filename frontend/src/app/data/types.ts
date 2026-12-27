@@ -39,7 +39,8 @@ export interface Goal {
   status: 'on_track' | 'achieved' | 'at_risk' | 'off_track' | null; monthly_now: number; monthly_needed: number | null; extra: number; allocation?: Record<string, number>;
 }
 export interface Answers { todo: Todo[]; dragging: Drag[]; goals: Goal[]; }
-export interface Expected { id: string; kind: string; name: string; instrument_id: number; date: string; amount: number; due: boolean; wait: string | null; quantity: number | null; }
+export interface Expected { id: string; owner: string; kind: string; name: string; instrument_id: number; date: string; amount: number; due: boolean; wait: string | null; quantity: number | null;
+  type: string; amount_fc?: number; before?: number; after?: number; choices?: { type: string; text: string }[]; }
 export interface Asset {
   id: number; owner: string; kind: string; kind_label: string; name: string; value: number; saved_value: number; as_of: string; rate: number | null; emi: number | null;
   cover: number | null; due_date: string | null; notes: string | null; ends: string | null; stale_days: number;
@@ -69,7 +70,7 @@ export interface Tax {
   equity_exemption: { limit: number; used: number; remaining: number };
   tax_lines: { group: string; rate: number; taxable: number; tax: number; slab: boolean }[];
   income: Record<string, number>; income_total: number;
-  estimate: { income_tax: number; surcharge: number; cess: number; total: number };
+  estimate: { income_tax: number; surcharge: number; cess: number; foreign_tax?: number; total: number };
   opportunities: {
     loss_harvest: { instrument_id: number; name: string; st_loss: number; lt_loss: number }[]; loss_harvest_offsettable: number;
     upcoming_long_term: { instrument_id: number; name: string; lt_on: string; days_to_lt: number; gain: number; tax_saving: number }[];

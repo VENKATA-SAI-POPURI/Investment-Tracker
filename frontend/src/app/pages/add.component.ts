@@ -9,7 +9,7 @@ import { day, did, money, num, plain, some } from '../data/words';
 import { EntryFormComponent } from '../parts/entry-form.component';
 
 interface Read { locked?: boolean; wrong?: boolean; kind: string; label: string; new: number; lines: { text: string; value: string; fresh: boolean }[]; questions: { id: string; text: string; action: string }[]; notes: string[]; }
-const WHY: Record<string, string> = { sip: 'Investment', epf: 'EPF contribution', emi: 'EMI', interest: 'Interest', maturity: 'Matures' };
+const WHY: Record<string, string> = { sip: 'Investment', epf: 'EPF contribution', emi: 'EMI', interest: 'Interest', maturity: 'Matures', dividend: 'Dividend', split: 'Bonus or split' };
 
 /** Add: hand over a statement, say yes to what was expected, or type what happened. */
 @Component({
@@ -50,8 +50,13 @@ const WHY: Record<string, string> = { sip: 'Investment', epf: 'EPF contribution'
       <section><h2>Did these happen?</h2>
         <div class="rows">
           @for (e of ready(); track e.id) {
-            <div><label class="tick grow"><input type="checkbox" [checked]="!off().has(e.id)" (change)="toggle(e.id)" /><span class="l"><b>{{ e.name }}</b><small>{{ why[e.kind] }}, {{ day(e.date) }}{{ e.quantity ? ', ' + num(e.quantity, 3) + ' units' : '' }}</small></span></label>
-              <input class="in amt" type="number" inputmode="decimal" step="any" [attr.aria-label]="'Rupees for ' + e.name" [ngModel]="amounts()[e.id] === undefined ? e.amount : amounts()[e.id]" (ngModelChange)="amend(e.id, $event)" /></div>
+            <div><label class="tick grow"><input type="checkbox" [checked]="!off().has(e.id)" (change)="toggle(e.id)" /><span class="l"><b>{{ e.name }}{{ whose(e.owner) }}</b><small>{{ about(e) }}</small></span></label>
+              @if (e.choices; as c) {
+                @if (c.length > 1) { <select class="in kind" [attr.aria-label]="'What ' + e.name + ' did'" [ngModel]="types()[e.id] ?? e.type" (ngModelChange)="choose(e.id, $event)">@for (x of c; track x.type) { <option [value]="x.type">{{ x.text }}</option> }</select> }
+                @else { <b class="only">{{ c[0].text }}</b> }
+              } @else {
+                <input class="in amt" type="number" inputmode="decimal" step="any" [attr.aria-label]="(e.amount_fc ? 'Dollars for ' : 'Rupees for ') + e.name" [ngModel]="amounts()[e.id] === undefined ? e.amount_fc ?? e.amount : amounts()[e.id]" (ngModelChange)="amend(e.id, $event)" />
+              }</div>
           }
         </div>
         <div class="row2 go"><button class="btn main" [disabled]="busy() || !picked().length || unsure()" (click)="confirm()">{{ picked().length === ready().length ? 'Yes, all of them' : 'Yes, ' + some(picked().length, 'entry', 'entries') }}</button>
@@ -74,7 +79,7 @@ const WHY: Record<string, string> = { sip: 'Investment', epf: 'EPF contribution'
       @if (oops()) { <p class="err" role="alert">{{ oops() }}</p> }
     </section>
 
-    @if (coming().length) { <details><summary>Expected in the next month</summary><div class="rows">@for (e of coming(); track e.id) { <div><span class="l"><b>{{ e.name }}</b><small>{{ why[e.kind] }}, {{ day(e.date) }}{{ e.wait ? '. ' + e.wait : '' }}</small></span><span class="r"><b>{{ money(e.amount) }}</b></span></div> }</div></details> }
+    @if (coming().length) { <details><summary>Expected in the next month</summary><div class="rows">@for (e of coming(); track e.id) { <div><span class="l"><b>{{ e.name }}{{ whose(e.owner) }}</b><small>{{ about(e) }}{{ e.wait ? '. ' + e.wait : '' }}</small></span><span class="r"><b>{{ money(e.amount) }}</b></span></div> }</div></details> }
     <a class="txt" routerLink="/own">Bank balances, property, insurance and loans</a>
   </div>`,
   styles: [`
@@ -84,7 +89,7 @@ const WHY: Record<string, string> = { sip: 'Investment', epf: 'EPF contribution'
     .drop .btn { position: relative; } .drop label.btn:focus-within { outline: 3px solid var(--act); outline-offset: 3px; }
     .drop ul { list-style: none; padding: 0; width: 100%; } .drop li { display: flex; justify-content: space-between; gap: 14px; padding: 9px 0; border-bottom: 1px solid #414850; } .drop li b { text-align: right; } .drop em { font-style: normal; color: var(--act); }
     .oops { color: var(--bad); font-weight: 500; }
-    .grow { flex: 1; min-width: 0; } .amt { width: 112px; flex: none; text-align: right; font-weight: 600; padding: 0 10px; } .go { margin-top: 14px; }
+    .grow { flex: 1; min-width: 0; } .amt { width: 112px; flex: none; text-align: right; font-weight: 600; padding: 0 10px; } .kind { width: 148px; flex: none; font-weight: 600; } .only { flex: none; } .go { margin-top: 14px; }
     .say { display: grid; grid-template-columns: 1fr auto; gap: 10px; } .read { color: var(--text); }
     input[type=number] { appearance: textfield; } input::-webkit-inner-spin-button { appearance: none; }
   `],
@@ -94,7 +99,6 @@ export class AddComponent {
   auth = inject(AuthService);
   private api = inject(Api);
   some = some; day = day; money = money; num = num; plain = plain; did = did;
-  why = WHY;
   blank: Partial<Draft> = {};
 
   busy = signal(false);
@@ -151,11 +155,23 @@ export class AddComponent {
   picked = computed(() => this.ready().filter(e => !this.off().has(e.id)));
   /** An amount was cleared and not typed again. */
   unsure = computed(() => this.picked().some(e => { const a = this.amounts()[e.id]; return a !== undefined && !((a ?? 0) > 0); }));
+  types = signal<Record<string, string>>({});
+  /** Someone else's, when the list covers the family: ", Priya". */
+  whose(owner: string): string {
+    const o = owner.toLowerCase();
+    return this.auth.member() || o === this.auth.user()?.email.toLowerCase() ? '' : ', ' + this.auth.nameOf(owner);
+  }
+  choose(id: string, type: string) { this.types.update(t => ({ ...t, [id]: type })); }
+  /** The line under the name: what it was, when, and how many units. A dividend's day is a guess, so it says about. */
+  about(e: Expected) {
+    if (e.kind === 'split') return `${day(e.date)}, ${num(e.before, 3)} became ${num(e.after, 3)}`;
+    return `${WHY[e.kind]}, ${e.kind === 'dividend' ? 'about ' : ''}${day(e.date)}${e.quantity ? `, ${num(e.quantity, 3)} units` : ''}${e.amount_fc ? ', in $ after US tax' : ''}`;
+  }
   toggle(id: string) { this.off.update(s => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }); }
   amend(id: string, v: number | null) { this.amounts.update(a => ({ ...a, [id]: v })); }
   async confirm() {
     await this.act(async () => {
-      const r = await this.api.post<{ saved: number }>('/smart/expected/confirm', { ids: this.picked().map(e => e.id), amounts: this.amounts() });
+      const r = await this.api.post<{ saved: number }>('/smart/expected/confirm', { ids: this.picked().map(e => e.id), amounts: this.amounts(), types: this.types() });
       this.say(`Added ${some(r.saved, 'entry', 'entries')}.`);
     });
   }

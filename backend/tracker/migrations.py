@@ -625,6 +625,13 @@ def m010_sign_out_everywhere(db: Database) -> list:
     return [] if "signed_out_at" in db.columns("users") else [("ALTER TABLE users ADD COLUMN signed_out_at INTEGER", None)]
 
 
+def m011_price_events(db: Database) -> list:
+    """Splits, bonuses and dividends as the price source reports them, like price_history: a cache, not a record."""
+    return [("""CREATE TABLE IF NOT EXISTS price_events (
+        symbol TEXT NOT NULL, date TEXT NOT NULL, kind TEXT NOT NULL, value REAL NOT NULL,
+        PRIMARY KEY (symbol, date, kind))""", None)]
+
+
 MIGRATIONS = [
     (1, "core_schema", m001_core_schema),
     (2, "legacy_import", m002_legacy_import),
@@ -636,6 +643,7 @@ MIGRATIONS = [
     (8, "p2p_wallet", m008_p2p_wallet),
     (9, "moves_assets_backups", m009_moves_assets_backups),
     (10, "sign_out_everywhere", m010_sign_out_everywhere),
+    (11, "price_events", m011_price_events),
 ]
 
 

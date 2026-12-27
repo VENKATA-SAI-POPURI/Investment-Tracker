@@ -32,6 +32,13 @@ CESS = 0.04
 SURCHARGE = [(0.0, 0.0), (5_000_000.0, 0.10), (10_000_000.0, 0.15), (20_000_000.0, 0.25)]
 SURCHARGE_GAINS_CAP = 0.15
 
+# Advance tax, s.408 of the Income-tax Act 2025: (month, day, share of the year's tax paid by then). Nothing is due
+# when the tax left after TDS is under the minimum, or from a resident of 60 or more with no business income.
+ADVANCE_TAX = [(6, 15, 0.15), (9, 15, 0.45), (12, 15, 0.75), (3, 15, 1.0)]
+ADVANCE_TAX_MIN = 10_000.0
+ADVANCE_TAX_AGE = 60
+US_DIVIDEND_TAX = 0.25               # cut in the US before a dividend reaches you (India-US treaty); set off here
+
 # Interest declared for the financial year starting 1 April of the year, % a year
 EPF = {2015: 8.80, 2016: 8.65, 2017: 8.55, 2018: 8.65, 2019: 8.50, 2020: 8.50, 2021: 8.10, 2022: 8.15, 2023: 8.25,
        2024: 8.25, 2025: 8.25}
