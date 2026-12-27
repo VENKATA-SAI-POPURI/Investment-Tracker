@@ -53,9 +53,3 @@ def xirr(flows: Iterable[Flow]) -> float | None:
     if not roots:
         return None
     return min(roots, key=lambda r: abs(r - 0.10))
-
-
-def annualise(total_return: float, days: int) -> float | None:
-    if days <= 0 or total_return <= -1:
-        return None
-    return (1 + total_return) ** (365.0 / days) - 1

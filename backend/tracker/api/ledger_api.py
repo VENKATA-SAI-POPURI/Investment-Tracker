@@ -58,20 +58,6 @@ def delete_instrument(iid):
     return jsonify({"message": "Deleted with all its transactions"})
 
 
-@bp.get("/suggestions")
-def suggestions():
-    """Distinct names + metadata for autocomplete (no amounts)."""
-    rows = L().load(g.scope)["instruments"]
-    out = defaultdict(list)
-    for r in rows:
-        if r["asset_class"] in d.UNITISED + (d.EPF,):
-            out[r["asset_class"]].append({k: r.get(k) for k in ("id", "name", "symbol", "market", "sector", "market_cap",
-                                                                 "category", "sub_category")})
-    out["sectors"] = sorted({r["sector"] for r in rows if r.get("sector")})
-    out["platforms"] = sorted({r["platform"] for r in rows if r.get("platform")})
-    return jsonify(out)
-
-
 # ── transactions ──
 
 @bp.get("/transactions")
@@ -771,11 +757,6 @@ def add_forex():
 @bp.post("/prices/refresh")
 def refresh_prices():
     return jsonify(S().refresh_prices(g.scope, force=bool(body().get("force"))))
-
-
-@bp.get("/prices/status")
-def prices_status():
-    return jsonify(S().prices_status())
 
 
 @bp.get("/symbols/search")

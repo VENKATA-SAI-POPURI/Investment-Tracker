@@ -10,7 +10,7 @@ from collections import defaultdict
 from datetime import date
 
 from .. import domain as d
-from .portfolio import EPS, _ORDER, _f, external_flows, run_fifo, to_date, wallet_owners
+from .portfolio import EPS, _ORDER, _f, external_flows, run_fifo, wallet_owners
 from .tax import classify, rule_for
 
 TYPE_LABEL = {d.BUY: "Buy", d.SELL: "Sell", d.DIVIDEND: "Dividend", d.INTEREST: "Interest paid out", d.REPAYMENT: "Repayment",

@@ -51,7 +51,7 @@ def devices(db, owner: str) -> int:
 
 
 def owners(db) -> list[str]:
-    """Every distinct owner with at least one subscribed device, sorted (the daily digest's recipients, R10)."""
+    """Everyone with at least one subscribed device."""
     return sorted(r["owner"] for r in db.query("SELECT DISTINCT owner FROM push_subscriptions") if r["owner"])
 
 

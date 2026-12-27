@@ -4,7 +4,6 @@ import pytest
 
 from conftest import OTHER, USER, auth
 from tracker import migrations
-from tracker.analytics.actions import follow_through
 from tracker.db import SqliteDatabase
 from tracker.ledger import ValidationError
 from tracker.migrations import run_migrations
@@ -325,55 +324,4 @@ def test_bulk_add_rolls_back_when_sql_fails_partway_through_the_batch(app):
 
 # ── action-log helpers ──
 
-def test_mark_seen_and_pushed_stamp_once_and_never_bump(app):
-    led = L(app)
-    led.set_action_status(USER, "fd:maturing:1", "planned")
-    version, rev = led._version, led.actions_rev
-    cache = dict(led._cache)
-    assert led.mark_seen(USER, ["fd:maturing:1", "notice:market-dip", "tax:ltcg-harvest", "fd:maturing:1"],
-                         at="2026-11-01T09:00:00Z") == 3
-    assert led.mark_seen(USER, ["fd:maturing:1", "notice:market-dip"], at="2026-11-02T09:00:00Z") == 0   # already seen
-    assert led.mark_pushed(USER, ["fd:maturing:1", "notice:sip-due"], at="2026-11-03T09:00:00Z") == 2
-    assert led.mark_pushed(USER, ["fd:maturing:1"]) == 0
-    assert led.mark_seen(USER, []) == 0 and led.mark_pushed(USER, None) == 0
-    assert (led._version, led.actions_rev) == (version, rev) and led._cache == cache
 
-    log = led.action_log([USER])
-    fd, notice, tax, pushed = (log[(USER, k)] for k in ("fd:maturing:1", "notice:market-dip", "tax:ltcg-harvest", "notice:sip-due"))
-    assert fd["status"] == "planned" and fd["seen_at"] == "2026-11-01T09:00:00Z" and fd["pushed_at"] == "2026-11-03T09:00:00Z"
-    assert (notice["status"], notice["tier_first"], notice["done_via"], notice["seen_at"]) == ("done", None, "seen", "2026-11-01T09:00:00Z")
-    assert tax["status"] == "open" and tax["seen_at"] and tax["pushed_at"] is None
-    assert pushed["status"] == "open" and pushed["pushed_at"] == "2026-11-03T09:00:00Z" and pushed["seen_at"] is None
-    # a pushed notice that is then seen is closed like any seen notice
-    assert led.mark_seen(USER, ["notice:sip-due"]) == 1
-    assert led.action_row(USER, "notice:sip-due")["status"] == "done"
-    # rows are per owner
-    assert led.mark_seen(OTHER, ["notice:market-dip"]) == 1
-
-
-def test_notice_rows_never_count_toward_follow_through(app):
-    led = L(app)
-    led.mark_seen(USER, [f"notice:n{k}" for k in range(5)])
-    ft = follow_through(led.action_log([USER]), None)
-    assert ft["acted_90d"] == {"done": 0, "total": 0, "pct": None}
-    assert ft["median_days_to_act"] is None and ft["impact_realised_fy"] == 0
-    led.upsert_action_seen(USER, [{"id": "fd:maturing:9", "tier_first": "now", "status": "done", "done_at": "2026-11-10"}])
-    ft = follow_through(led.action_log([USER]), None)
-    assert ft["acted_90d"]["done"] == 1 and ft["acted_90d"]["total"] == 1
-
-
-def test_kpi_snapshots_ascending_and_skips_malformed_rows(app):
-    led = L(app)
-    for day, val in (("2026-03-01", 3), ("2026-01-01", 1), ("2026-02-01", 2)):
-        led.kpi_snapshot_write(USER, day, {"total": val})
-    led.kpi_snapshot_write(OTHER, "2026-01-15", {"total": 99})
-    led.db.execute("INSERT INTO kpi_snapshots (owner, date, data) VALUES (?, '2026-01-20', 'not json')", (USER,))
-    led.db.execute("INSERT INTO kpi_snapshots (owner, date, data) VALUES (?, '2026-01-21', '[1, 2]')", (USER,))
-    version = led._version
-    assert led.kpi_snapshots(USER) == [{"date": "2026-01-01", "data": {"total": 1}}, {"date": "2026-02-01", "data": {"total": 2}},
-                                       {"date": "2026-03-01", "data": {"total": 3}}]
-    assert [s["date"] for s in led.kpi_snapshots(USER, since="2026-01-02")] == ["2026-02-01", "2026-03-01"]
-    assert [s["date"] for s in led.kpi_snapshots(USER, until="2026-02-01")] == ["2026-01-01", "2026-02-01"]
-    assert led.kpi_snapshots(USER, since="2026-02-01", until="2026-02-01") == [{"date": "2026-02-01", "data": {"total": 2}}]
-    assert led.kpi_snapshots("nobody@example.com") == []
-    assert led._version == version

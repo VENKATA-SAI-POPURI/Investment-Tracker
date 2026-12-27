@@ -54,7 +54,8 @@ interface Sip { id: number; name: string; amount: number; day_of_month: number |
       <details name="set" (toggle)="$any($event.target).open && push.load()"><summary>Alerts</summary>
         @if (!push.can) { <p>To get alerts, add this app to your phone's Home Screen and open it from there.</p> } @else if (!push.ready()) { <p>Alerts aren't set up on the server yet.</p> }
         @else { <p>A notification when one of your holdings moves sharply in a day.</p><button class="btn" [class.main]="!push.on()" (click)="push.toggle()">{{ push.on() ? 'Turn off on this phone' : 'Turn on for this phone' }}</button>@if (push.problem()) { <p class="err" role="alert">{{ push.problem() }}</p> } }
-        <form class="fill" (ngSubmit)="saveAlert()"><label class="field"><span>Move in a day, %</span><input class="in" type="number" inputmode="decimal" min="1" max="20" name="al" [(ngModel)]="alertDay" /></label><button class="btn">Save</button></form></details>
+        <form class="fill" (ngSubmit)="saveAlert()"><label class="field"><span>Move in a day, %</span><input class="in" type="number" inputmode="decimal" min="1" max="20" name="al" [(ngModel)]="alertDay" /></label><button class="btn">Save</button></form>
+        <label class="tick"><input type="checkbox" name="rem" [(ngModel)]="remind" (change)="saveAlert()" /> Remind me each morning if something new needs doing</label></details>
     }
 
     <details name="set"><summary>Prices</summary>
@@ -119,8 +120,8 @@ export class SettingsComponent {
   retire: Record<string, number | null> = { life_expectancy: 85 };
   saveRetire() { return this.act(() => this.data.saveSetting('retirementPlan', this.retire), 'Retirement plan saved.'); }
 
-  alertDay = 5;
-  saveAlert() { return this.act(() => this.data.saveSetting('marketAlerts', { enabled: true, push: true, week: 10, digest: false, ...this.data.settings().marketAlerts, day: this.alertDay }), 'Alert level saved.'); }
+  alertDay = 5; remind = false;
+  saveAlert() { return this.act(() => this.data.saveSetting('marketAlerts', { enabled: true, push: true, week: 10, ...this.data.settings().marketAlerts, day: this.alertDay, digest: this.remind }), 'Alerts saved.'); }
 
   sips = signal<Sip[]>([]);
   sip = { instrument_id: null as number | null, amount: null as number | null, day_of_month: 5 };
@@ -157,7 +158,7 @@ export class SettingsComponent {
       this.filled = now;
       untracked(() => {
         this.plan.set({ ...(s.groupTargets ?? o?.targets.suggested.mix ?? {}) });
-        this.slab = s.taxSlabRate ?? 30; this.income = s.annualIncome ?? null; this.alertDay = +(s.marketAlerts?.['day'] ?? 5);
+        this.slab = s.taxSlabRate ?? 30; this.income = s.annualIncome ?? null; this.alertDay = +(s.marketAlerts?.['day'] ?? 5); this.remind = !!s.marketAlerts?.['digest'];
         this.retire = { life_expectancy: 85, ...(s.retirementPlan ?? {}) };
       });
     });

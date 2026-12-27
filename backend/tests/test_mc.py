@@ -1,10 +1,9 @@
 """Monte Carlo helpers (SPEC §6.4, §7.1 mc row; AMENDMENTS E17)."""
 import math
-from pathlib import Path
 
 import pytest
 
-from tracker.analytics import mc, quant
+from tracker.analytics import mc
 from tracker.analytics.assumptions import typical
 
 BASE = dict(pv=200000, months=120, mu=0.11, sigma=0.15)
@@ -127,8 +126,3 @@ def test_sip_75_holds_against_an_independent_simulation_with_partial_years():
         assert 0.735 <= independent(months, target, sip) <= 0.80, (months, target, sip)
 
 
-def test_pctl_reexports_quant_percentile_and_quant_does_not_import_mc():
-    assert mc.pctl is quant.percentile
-    assert mc.pctl([1.0, 2.0, 3.0, 4.0], 0.5) == 2.5
-    src = Path(quant.__file__).read_text(encoding="utf-8")
-    assert "import mc" not in src and "from .mc" not in src

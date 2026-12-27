@@ -2,7 +2,7 @@
 import base64
 from datetime import date, timedelta
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify
 
 from .. import domain as d
 from .. import prices as px

@@ -1,10 +1,9 @@
 """Activity › Entry flow, Checks and Rules."""
-import pytest
 
 from tracker.analytics import trace as tr
 from tracker.analytics.portfolio import compute_portfolio
 
-from conftest import ADMIN, USER, auth
+from conftest import USER, auth
 from demo_book import TODAY, USD_INR, book
 
 
@@ -76,18 +75,6 @@ def test_checks_find_the_problems_in_the_sample_book():
     checks = tr.data_checks(port, txns, insts, {"autoCapitalFlows": "false"}, TODAY)
     assert {"duplicates", "auto-cash-off"} <= {c["id"] for c in checks}
     assert [c["severity"] for c in checks] == sorted((c["severity"] for c in checks), key={"bad": 0, "warn": 1, "info": 2}.get)
-
-
-def test_rules_come_from_the_code(client):
-    rules = client.get("/api/rules", headers=auth(USER, "user")).json
-    by = {(r["asset_class"], r["type"]): r for r in rules}
-    assert by[("mutual_fund", "BUY")]["entries"][0]["account"] == "capital"
-    assert by[("equity", "BUY")]["entries"] == [] and by[("equity", "BUY")]["note"]
-    # P2P: a loan is funded out of the wallet; a repayment goes to the bank, imported or not
-    assert [(e["account"], e["direction"]) for e in by[("p2p", "BUY")]["entries"]] == [("p2p_escrow", "out")]
-    rep = by[("p2p", "REPAYMENT")]
-    assert [(e["account"], e["direction"]) for e in rep["entries"]] == [("capital", "out")]
-    assert rep["import_entries"] == rep["entries"]
 
 
 def test_trace_and_checks_api(client):

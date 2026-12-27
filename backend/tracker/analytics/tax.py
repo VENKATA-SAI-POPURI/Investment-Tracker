@@ -619,8 +619,6 @@ def _price_sale(port: dict, txns: list[dict], instruments: list[dict], i: dict, 
 
 # ── Sale planning for rebalancing (§6.9 P2, AMENDMENTS K12) ──
 
-SALE_ORDER = ("loss", "lt_exempt", "other")
-
 
 def _sellable_queues(port: dict, instruments: list[dict], today: date) -> dict[int, list[dict]]:
     """{instrument_id: open lots oldest first}, cut at the first ELSS-locked lot: a sale is matched FIFO,

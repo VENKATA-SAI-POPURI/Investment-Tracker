@@ -5,7 +5,6 @@ from datetime import date
 import pytest
 
 from tracker import assets
-from tracker import domain as d
 
 from conftest import ADMIN, OTHER, USER, auth
 

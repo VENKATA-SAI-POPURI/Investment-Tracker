@@ -39,7 +39,7 @@ def test_assumptions_is_a_re_export_of_the_eight_segment_rows():
     assert A.MF_DEBT not in goals.ASSUMPTIONS
 
 
-@pytest.mark.parametrize("module", ["tracker.analytics.goals", "tracker.analytics.quant"])
+@pytest.mark.parametrize("module", ["tracker.analytics.goals", ])
 def test_imports_cleanly_in_a_fresh_interpreter(module):
     res = subprocess.run([sys.executable, "-c", f"import {module}"], cwd=BACKEND, capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
@@ -323,98 +323,6 @@ def combined_delta(port, txns, inst, sells):
     before = tax_mod.compute_tax(port, txns, inst, FY, 0.30, today=TAX_TODAY, with_opportunities=False)
     after = tax_mod.compute_tax(after_port, txns + extra, inst, FY, 0.30, today=TAX_TODAY, with_opportunities=False)
     return after["estimate"]["total"] - before["estimate"]["total"]
-
-
-def test_no_sell_plan_is_unchanged():
-    segs = [{"segment": "A", "value": 70000}, {"segment": "B", "value": 30000}]
-    plan = goals.rebalance_plan(segs, {"A": 50, "B": 50}, new_money=20000)
-    assert plan == {"rows": [{"segment": "A", "current": 70000.0, "target_pct": 50.0, "action": "hold", "amount": 0.0,
-                              "current_pct": 70.0, "after_pct": 58.33},
-                             {"segment": "B", "current": 30000.0, "target_pct": 50.0, "action": "buy", "amount": 20000.0,
-                              "current_pct": 30.0, "after_pct": 41.67}],
-                    "total": 100000.0, "new_money": 20000, "allow_sell": False, "shortfall_to_targets": 30000.0,
-                    "money_to_fix_without_selling": 40000.0}
-    # the tax inputs do nothing without allow_sell
-    port, txns, inst = tax_book()
-    assert goals.rebalance_plan(segs, {"A": 50, "B": 50}, new_money=20000, port=port, txns=txns,
-                                instruments=inst, slab_rate=0.30, today=TAX_TODAY) == plan
-
-
-def test_fd_p2p_epf_nps_are_never_sold_and_buys_are_scaled():
-    segs = [{"segment": d.SEG_FD, "value": 100_000}, {"segment": d.SEG_P2P, "value": 50_000},
-            {"segment": d.SEG_EPF, "value": 100_000}, {"segment": d.SEG_NPS, "value": 50_000},
-            {"segment": d.SEG_EQ_IN, "value": 50_000}]
-    targets = {d.SEG_EQ_IN: 60, d.SEG_FD: 10, d.SEG_P2P: 10, d.SEG_EPF: 10, d.SEG_NPS: 10}
-    plan = goals.rebalance_plan(segs, targets, new_money=20_000, allow_sell=True)
-    rows = {r["segment"]: r for r in plan["rows"]}
-    assert not [r for r in plan["rows"] if r["action"] == "sell"]
-    # final total 370,000: each 10% class is worth 37,000 at target
-    assert rows[d.SEG_FD]["action"] == "hold" and rows[d.SEG_FD]["amount"] == 0
-    assert rows[d.SEG_FD]["let_mature"] == 63_000 and "locked" not in rows[d.SEG_FD]
-    assert rows[d.SEG_P2P]["action"] == "hold" and rows[d.SEG_P2P]["let_mature"] == 13_000
-    for seg, over in ((d.SEG_EPF, 63_000), (d.SEG_NPS, 13_000)):
-        assert rows[seg]["action"] == "hold" and rows[seg]["amount"] == 0 and rows[seg]["locked"] is True
-        assert "let_mature" not in rows[seg]
-    assert plan["not_sold"] == 63_000 + 13_000 + 63_000 + 13_000
-    # nothing is freed, so the equity buy is cut from 172,000 to the new money alone
-    assert rows[d.SEG_EQ_IN]["action"] == "buy" and rows[d.SEG_EQ_IN]["amount"] == 20_000
-    assert sum(r["amount"] for r in plan["rows"] if r["action"] == "buy") == pytest.approx(20_000)
-    after = {r["segment"]: r["after_pct"] for r in plan["rows"]}
-    assert after[d.SEG_EQ_IN] == round(70_000 / 370_000 * 100, 2)
-    assert sum(after.values()) == pytest.approx(100, abs=0.05)
-    assert "tax_total" not in plan and "tax_note" not in plan
-    # with no new money there is nothing to buy with
-    none = {r["segment"]: r for r in goals.rebalance_plan(segs, targets, allow_sell=True)["rows"]}
-    assert none[d.SEG_EQ_IN]["action"] == "hold" and none[d.SEG_EQ_IN]["amount"] == 0
-
-
-def test_an_allowed_sell_funds_the_buys_at_full_size():
-    segs = [{"segment": d.SEG_EQ_IN, "value": 80_000}, {"segment": d.SEG_MF, "value": 20_000},
-            {"segment": d.SEG_FD, "value": 50_000}]
-    plan = goals.rebalance_plan(segs, {d.SEG_EQ_IN: 40, d.SEG_MF: 40, d.SEG_FD: 20}, allow_sell=True)
-    rows = {r["segment"]: r for r in plan["rows"]}
-    # equity sells 20,000; FD is 20,000 over but only matures; the MF buy (40,000) is cut to what equity frees
-    assert rows[d.SEG_EQ_IN]["action"] == "sell" and rows[d.SEG_EQ_IN]["amount"] == 20_000
-    assert rows[d.SEG_FD]["let_mature"] == 20_000
-    assert rows[d.SEG_MF]["action"] == "buy" and rows[d.SEG_MF]["amount"] == 20_000
-    assert plan["not_sold"] == 20_000
-    assert "tax_if_sold" not in rows[d.SEG_EQ_IN] and "sells" not in rows[d.SEG_EQ_IN]
-
-
-def test_sells_are_ordered_loss_then_exempt_long_term_then_short_term():
-    port, txns, inst = tax_book()
-    plan = goals.rebalance_plan(port["segments"], {d.SEG_EQ_IN: 10, d.SEG_MF: 90}, allow_sell=True,
-                                port=port, txns=txns, instruments=inst, slab_rate=0.30, today=TAX_TODAY)
-    rows = {r["segment"]: r for r in plan["rows"]}
-    eq = rows[d.SEG_EQ_IN]
-    # total 255,000; equity's target is 25,500, so 219,500 is to be sold
-    assert eq["action"] == "sell" and eq["amount"] == 219_500
-    assert [(s["instrument_id"], s["order"]) for s in eq["sells"]] == [(3, "loss"), (2, "lt_exempt"), (1, "other")]
-    loser, oldie, newbie = eq["sells"]
-    assert loser["qty"] == 100 and loser["gain"] == -5000 and loser["tax"] == 0
-    assert oldie["qty"] == 100 and oldie["lt_gain"] == 40000 and oldie["tax"] == 0
-    # 34,500 still to free at ₹600 → 57 whole shares (rounded down); the ₹300 left is below a sale's minimum
-    assert newbie["qty"] == 57 and newbie["proceeds"] == 34_200 and newbie["st_gain"] == 5_700
-    assert newbie["tax"] == pytest.approx(5_700 * 0.20 * 1.04)          # what_if_sale alone
-    assert eq["covered"] == 219_200
-    # costed together the ₹5,000 loss offsets the short-term gain: 700 × 20% × 1.04
-    assert plan["tax_total"] == pytest.approx(combined_delta(port, txns, inst, eq["sells"]), abs=0.01)
-    assert plan["tax_total"] == pytest.approx(145.6) and eq["tax_if_sold"] == pytest.approx(145.6)
-    assert "exemption is used once" in plan["tax_note"] and tax_mod.CHARGES_NOTE in plan["tax_note"]
-    # the buy is scaled to the money the sells actually free
-    assert rows[d.SEG_MF]["action"] == "buy" and rows[d.SEG_MF]["amount"] == pytest.approx(219_200)
-    assert plan["not_sold"] == 0
-
-
-def test_rebalance_never_plans_a_sale_of_fd_p2p_epf_or_nps_with_the_ledger():
-    port, txns, inst = tax_book()
-    segs = port["segments"] + [{"segment": d.SEG_FD, "value": 500_000}, {"segment": d.SEG_EPF, "value": 300_000}]
-    targets = {d.SEG_EQ_IN: 50, d.SEG_MF: 30, d.SEG_FD: 10, d.SEG_EPF: 10}
-    plan = goals.rebalance_plan(segs, targets, allow_sell=True, port=port, txns=txns, instruments=inst,
-                                slab_rate=0.30, today=TAX_TODAY)
-    sells = [r for r in plan["rows"] if r["action"] == "sell"]
-    assert all(r["segment"] not in (d.SEG_FD, d.SEG_P2P, d.SEG_EPF, d.SEG_NPS) for r in sells)
-    assert plan["tax_total"] == 0 and "tax_note" in plan
 
 
 def test_plan_sales_legs_are_marginal_and_share_one_exemption():

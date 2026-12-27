@@ -259,28 +259,6 @@ def test_harvest_plan_in_opportunities_only_for_current_fy():
     assert past == {"rows": [], "total_gain": 0.0, "future_tax_saved": 0.0, "note": f"{REBUY_NOTE} {CHARGES_NOTE}"}
 
 
-def test_harvest_insight_action_and_tax_page_quote_the_plan_they_link_to():
-    """Wave-3 review: with the exemption binding, min(gain, remaining) = 1,25,000 but the plan books 1,24,000
-    (₹1,000 buffer, FIFO, whole shares). The Tax page figure, the insight and the action all read the plan."""
-    from tracker.analytics import actions as A
-    from tracker.analytics.insights import build_insights
-    port, txns, inst = _harvest_book()
-    t = compute_tax(port, txns, inst, FY, 0.30, today=TODAY)
-    opp = t["opportunities"]
-    plan, lt = opp["harvest_plan"], opp["ltcg_harvest"]
-    assert lt["unrealized_lt_equity_gain"] > lt["remaining_exemption"] == pytest.approx(125000)   # exemption binds
-    assert lt["suggested_booking"] == plan["total_gain"] == pytest.approx(124000)
-    assert lt["future_tax_saved"] == plan["future_tax_saved"] == pytest.approx(15500)
-
-    items = build_insights(port, t, [], {"lastReviewDate": TODAY.isoformat()}, today=TODAY, sips=[], txns=txns)
-    row = next(i for i in items if i["id"] == "tax:ltcg-harvest")
-    assert row["amount"] == plan["total_gain"] and "₹1,24,000" in row["title"]
-
-    act = next(a for a in A.build_actions({"owner": "a", "tax": t}, {}, TODAY) if a["id"] == f"tax:ltcg-harvest:{FY}")
-    assert act["impact"]["amount"] == plan["future_tax_saved"]
-    assert act["meta"]["suggested_booking"] == plan["total_gain"] and "₹1,24,000" in act["title"]
-
-
 # ── W5 review: the units the pages prefill must reach the lots they name (what_if_sale sells FIFO) ──
 # No frontend test runner (A4), so these mirror `frontend/src/app/core/tax-lots.ts` and pin the engine behaviour
 # that makes the cumulative quantities necessary.

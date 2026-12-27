@@ -60,4 +60,3 @@ def parse(text: str) -> dict:
         except (ValueError, KeyError) as e:
             errors.append({"line": n, "error": str(e)})
     return {"format": "template", "rows": rows, "errors": errors}
-

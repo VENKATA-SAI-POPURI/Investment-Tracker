@@ -44,7 +44,6 @@ CAT_GOLD_BOND = "gold bond"                     # commodity: bought when issued 
 CAT_GOLD_BOND_MARKET = "gold bond (exchange)"   # commodity: bought from someone else on the exchange
 CAT_PHYSICAL = "physical"                       # commodity: jewellery, coins and bars, in grams
 
-TXN_TYPES = (BUY, SELL, DIVIDEND, INTEREST, REPAYMENT, MATURITY, FX_IN, FX_OUT, CREDIT, BONUS, SPLIT)
 TXN_TYPES_BY_CLASS = {
     EQUITY: (BUY, SELL, DIVIDEND, BONUS, SPLIT),
     MUTUAL_FUND: (BUY, SELL, DIVIDEND),
@@ -118,7 +117,6 @@ TAX_LISTED_OTHER = "listed_other"      # gold/silver ETFs and other listed units
 TAX_PHYSICAL = "physical"              # gold and silver held as metal
 TAX_INCOME = "income"                  # P2P / FD — interest taxed at slab
 TAX_EXEMPT = "exempt"                  # EPF / NPS — outside capital gains and slab income
-TAX_CLASSES = (TAX_EQUITY, TAX_FOREIGN, TAX_DEBT, TAX_LISTED_OTHER, TAX_PHYSICAL, TAX_INCOME, TAX_EXEMPT)
 
 _FOREIGN_FUND = re.compile(r"\b(us|u\.s\.|global|international|overseas|nasdaq|world|fof)\b", re.I)
 
@@ -160,3 +158,19 @@ def fy_of(date_str: str) -> str:
 def fy_bounds(fy: str) -> tuple[str, str]:
     start = int(fy[2:6])
     return f"{start}-04-01", f"{start + 1}-03-31"
+
+
+def inr(v: float) -> str:
+    """₹12,34,567 in Indian grouping."""
+    v = round(v)
+    s, neg = str(abs(v)), v < 0
+    if len(s) > 3:
+        head, tail = s[:-3], s[-3:]
+        parts = []
+        while len(head) > 2:
+            parts.insert(0, head[-2:])
+            head = head[:-2]
+        if head:
+            parts.insert(0, head)
+        s = ",".join(parts) + "," + tail
+    return ("-₹" if neg else "₹") + s

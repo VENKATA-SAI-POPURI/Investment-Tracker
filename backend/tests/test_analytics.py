@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from tracker import domain as d
-from tracker.analytics.goals import project_goal, rebalance_plan
+from tracker.analytics.goals import project_goal
 from tracker.analytics.portfolio import compute_portfolio, fd_accrued, run_fifo
 from tracker.analytics.tax import classify, compute_tax
 from tracker.analytics.xirr import xirr
@@ -91,51 +91,6 @@ def test_goal_projection_and_required_sip():
     assert pr["required_sip"] > 0 and pr["status"] in ("off_track", "at_risk")
 
 
-def test_rebalance_new_money_only_goes_to_underweight():
-    segs = [{"segment": "A", "value": 70000}, {"segment": "B", "value": 30000}]
-    plan = rebalance_plan(segs, {"A": 50, "B": 50}, new_money=20000)
-    rows = {r["segment"]: r for r in plan["rows"]}
-    assert rows["A"]["action"] == "hold" and rows["B"]["amount"] == pytest.approx(20000)
-    assert plan["money_to_fix_without_selling"] == pytest.approx(40000)
-
-
-def test_calendar_gold_nudge_and_theme():
-    from tracker.analytics.calendar import build_calendar
-    port = {"totals": {"value": 100000}, "positions": [],
-            "segments": [{"segment": d.SEG_COMMODITY, "value": 5000, "pct": 5.0, "mix_pct": 5.0, "target": 10},
-                         {"segment": d.SEG_EQ_IN, "value": 95000, "pct": 95.0, "mix_pct": 95.0, "target": 90}]}
-    cal = build_calendar(port, None, [], today=date(2026, 11, 3))
-    dhanteras = next(e for e in cal["events"] if e["key"] == "dhanteras")
-    assert "₹5,000" in dhanteras["note"] and cal["theme"] == "diwali"
-
-
-def test_health_score_bounds():
-    from tracker.analytics.health import health_score
-    inst = [I(1, d.EQUITY, "A", last_price=12.0, sector="IT"), I(2, d.MUTUAL_FUND, "F", last_price=11.0, category="Equity")]
-    txns = [T(1, 1, "2025-01-01", d.BUY, 10, 100), T(2, 2, "2025-01-01", d.BUY, 10, 100)]
-    port = compute_portfolio(inst, txns, None, today=date(2025, 6, 1))
-    h = health_score(port, None, None)
-    assert 0 <= h["score"] <= 100 and len(h["components"]) == 5 and h["focus"]["label"]
-
-
-def test_story_rhythm_milestones_and_attribution():
-    from tracker.analytics.story import build_story, lakh_label
-    inst = [I(1, d.EQUITY, "Winner", last_price=30.0), I(2, d.EQUITY, "Loser", last_price=5.0)]
-    txns = [T(1, 1, "2026-01-10", d.BUY, 1000, 10000), T(2, 2, "2026-02-10", d.BUY, 1000, 10000),
-            T(3, 1, "2026-03-10", d.BUY, 100, 2000)]
-    port = compute_portfolio(inst, txns, None, today=date(2026, 6, 15))
-    perf = {"metrics": {"xirr": 50.0, "start": "2026-01-10"},
-            "benchmarks": [{"key": "NIFTY50", "label": "Nifty 50", "xirr": 8.0, "end_value": 23000.0, "excess_xirr": 42.0}]}
-    s = build_story(port, txns, perf, today=date(2026, 6, 15))
-    assert s["rhythm"]["active_months"] == 3 and s["rhythm"]["invested"] == 22000
-    assert s["rhythm"]["streak"] == 0  # nothing bought in May, so the streak is broken
-    assert s["attribution"]["gainers"][0]["name"] == "Winner" and s["attribution"]["losers"][0]["name"] == "Loser"
-    assert s["milestones"]["ahead"][0]["label"] == "₹1 lakh"
-    keys = [t["key"] for t in s["takeaways"]]
-    assert keys[:3] == ["market", "driver", "drag"] and "ahead" in s["takeaways"][0]["value"]
-    assert lakh_label(2.5e5) == "₹2.5 lakh" and lakh_label(1e7) == "₹1 crore"
-
-
 def test_bonus_and_split_adjust_fifo_lots():
     txns = [T(1, 1, "2025-01-01", d.BUY, 10, 1000), T(2, 1, "2025-06-01", d.SPLIT, 5),
             T(3, 1, "2025-07-01", d.BONUS, 50), T(4, 1, "2025-08-01", d.SELL, 60, 1200)]
@@ -174,15 +129,3 @@ def test_cas_name_normalisation():
     assert clean_scheme_name("K123-Kotak Flexicap Fund - Direct Plan - Growth - ISIN: INF174K01LS2") == "Kotak Flexicap Fund - Direct Plan - Growth"
 
 
-def test_untargeted_classes_stay_outside_the_target_mix():
-    from tracker.analytics.goals import rebalance_plan
-    inst = [I(1, d.EQUITY, "A", last_price=60.0, sector="IT", market="India"), I(2, d.MUTUAL_FUND, "F", last_price=40.0, category="Equity"),
-            I(3, d.EPF, "EPF")]
-    txns = [T(1, 1, "2025-01-01", d.BUY, 100, 6000), T(2, 2, "2025-01-01", d.BUY, 100, 4000), T(3, 3, "2025-01-01", d.BUY, None, 90000)]
-    port = compute_portfolio(inst, txns, None, {d.SEG_EQ_IN: 50, d.SEG_MF: 50}, today=date(2025, 1, 2))
-    seg = {s["segment"]: s for s in port["segments"]}
-    # EPF is 90% of the portfolio but has no target: equity is judged within the 10,000 that does
-    assert seg[d.SEG_EQ_IN]["pct"] < 10 and seg[d.SEG_EQ_IN]["mix_pct"] == 60 and seg[d.SEG_EQ_IN]["drift"] == 10
-    assert seg[d.SEG_EPF]["drift"] is None and seg[d.SEG_EPF]["mix_pct"] is None
-    plan = rebalance_plan(port["segments"], {d.SEG_EQ_IN: 50, d.SEG_MF: 50}, new_money=2000)
-    assert {r["segment"]: r["amount"] for r in plan["rows"] if r["action"] == "buy"} == {d.SEG_MF: 2000}

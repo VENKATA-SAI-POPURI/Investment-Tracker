@@ -90,9 +90,6 @@ class Prices:
             px *= (1 + y / 100) ** ((day - self.anchor).days / 365.0)
         return px
 
-    def has(self, key: str) -> bool:
-        return key in self.rates or key in self.series
-
 
 def _pme(routed: list[tuple[date, float, str]], prices: Prices, today: date) -> float | None:
     """End value today of putting each flow into its market. `routed` = (date, amount, bench key) with the

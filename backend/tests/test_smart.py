@@ -4,7 +4,6 @@ from datetime import date, timedelta
 
 import pytest
 
-from tracker import domain as d
 from tracker import prices as px
 from tracker import smart
 from tracker.analytics.portfolio import add_months

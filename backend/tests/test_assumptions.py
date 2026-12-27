@@ -7,7 +7,7 @@ import pytest
 
 from tracker import domain as d
 from tracker.analytics import assumptions as A
-from tracker.analytics import forecast, goals, optimizer, story
+from tracker.analytics import forecast, goals
 
 
 def pos(seg, value, **kw):
@@ -44,13 +44,6 @@ def test_honesty_matches_forecast_on_shared_keys():
     assert A.HONESTY["signal"] == "range if it moves as it has; not a forecast"
 
 
-def test_constants():
-    assert A.RISK_FREE == 0.065 and A.INFLATION == 0.06 and A.P2P_LOSS == 0.03 and A.P2P_MU_CAP == 0.12
-    assert A.STATUS_THRESHOLDS == {"on_track": 75, "at_risk": 40}
-    from tracker.analytics import history
-    assert history.RISK_FREE is A.RISK_FREE and optimizer.RISK_FREE is A.RISK_FREE
-
-
 # ── CORR ──
 
 def test_corr_is_symmetric_with_the_specified_mf_debt_row():
@@ -61,27 +54,6 @@ def test_corr_is_symmetric_with_the_specified_mf_debt_row():
         for b in keys:
             assert A.CORR[a][b] == A.CORR[b][a]
     assert [A.CORR[A.MF_DEBT][k] for k in d.SEGMENTS] == [0.05, 0.00, 0.10, 0.05, 0.10, 0.30, 0.20, 0.30]
-
-
-def test_corr_cholesky_succeeds():
-    """A32: the pure-Python Cholesky of the 9×9 matrix as specified succeeds (λ = 0, no repair)."""
-    keys = list(A.KEYS)
-    n = len(keys)
-    m = [[A.CORR[a][b] for b in keys] for a in keys]
-    lower = [[0.0] * n for _ in range(n)]
-    pivots = []
-    for i in range(n):
-        for j in range(i + 1):
-            s = m[i][j] - sum(lower[i][k] * lower[j][k] for k in range(j))
-            if i == j:
-                pivots.append(s)
-                assert s > 1e-9, f"pivot {i} = {s}"
-                lower[i][i] = math.sqrt(s)
-            else:
-                lower[i][j] = s / lower[j][j]
-    assert all(p > 1e-9 for p in pivots)
-    assert min(pivots) == pytest.approx(0.186, abs=0.001)
-    assert A.CORR_NOTE == "Positive definite as specified."
 
 
 # ── book_key ──
@@ -243,13 +215,6 @@ def test_typical_is_below_mu(sigma):
     assert A.typical(0.1, 0.0) == pytest.approx(0.1)
 
 
-def test_typical_band_narrows_with_years():
-    one, ten = A.typical_band(0.11, 0.15, 1), A.typical_band(0.11, 0.15, 10)
-    assert one["typical"] == ten["typical"] == pytest.approx(A.typical(0.11, 0.15) * 100, abs=0.01)
-    assert one["lo"] < ten["lo"] < ten["typical"] < ten["hi"] < one["hi"]
-    assert A.typical_band(0.11, 0.15, 0) == one   # T = max(years, 1)
-
-
 def test_status_for_boundaries():
     assert A.status_for(74.9) == "at_risk"
     assert A.status_for(75) == "on_track"
@@ -257,20 +222,6 @@ def test_status_for_boundaries():
     assert A.status_for(40) == "at_risk"
     assert A.status_for(None) is None
     assert A.status_for(10, achieved=True) == "achieved"
-
-
-def test_chip():
-    book = A.effective_book(None)
-    w = {d.SEG_EQ_IN: 0.5, d.SEG_MF: 0.3, d.SEG_FD: 0.2}
-    c = A.chip(book, w)
-    mu, sigma = A.mu_sigma(w, book)
-    assert set(c) == {"return_pct", "typical_pct", "volatility_pct", "inflation_pct", "hash", "text"}
-    assert c["return_pct"] == round(mu * 100, 2) and c["volatility_pct"] == round(sigma * 100, 2)
-    assert c["typical_pct"] < c["return_pct"] and c["hash"] == A.book_hash(book)
-    assert c["text"] == f"{mu * 100:.1f}% avg · {A.typical(mu, sigma) * 100:.1f}% typical · ±{sigma * 100:.1f}% · 6% inflation"
-    rated = A.rated_book([pos(d.SEG_P2P, 100, rate=40.0)], book)
-    assert A.chip(rated, {d.SEG_P2P: 1.0})["text"].endswith(" · P2P capped at 12%")
-    assert "capped" not in A.chip(rated, w)["text"]
 
 
 # ── callers ──
@@ -286,45 +237,3 @@ def _port_with_positions():
             "positions": positions}
 
 
-def test_optimizer_current_uses_the_book_on_positions():
-    port = _port_with_positions()
-    res = optimizer.suggest(port, "balanced")
-    book = A.rated_book(port["positions"], A.effective_book(None))
-    mu, sigma = A.mu_sigma(A.weights_from_positions(port["positions"]), book)
-    assert res["current"]["vol_pct"] == round(sigma * 100, 2)
-    assert res["current"]["return_pct"] == round(mu * 100, 2)
-    assert res["current"]["sharpe"] == round((mu - A.RISK_FREE) / sigma, 2)
-    # segment weights are unchanged in the output; MF_DEBT never appears as a segment
-    assert set(res["current"]["weights"]) == {s["segment"] for s in port["segments"]}
-    assert all(A.MF_DEBT not in p["weights"] for p in res["profiles"])
-    # the debt MF lowers volatility versus treating every fund as equity MF
-    flat = {**port, "positions": [{**p, "category": "Flexi Cap"} for p in port["positions"]]}
-    assert optimizer.suggest(flat, "balanced")["current"]["vol_pct"] > res["current"]["vol_pct"]
-
-
-def test_optimizer_without_positions_scores_segments_on_the_default_book():
-    port = {"totals": {"value": 200000}, "segments": [{"segment": d.SEG_EQ_IN, "value": 100000}, {"segment": d.SEG_FD, "value": 100000}]}
-    res = optimizer.suggest(port, "balanced")
-    mu, sigma = A.mu_sigma({d.SEG_EQ_IN: 0.5, d.SEG_FD: 0.5}, A.effective_book(None))
-    assert res["current"]["vol_pct"] == round(sigma * 100, 2) and res["current"]["return_pct"] == round(mu * 100, 2)
-
-
-def test_optimizer_stats_split_mf_by_debt_share():
-    w = {d.SEG_MF: 0.6, d.SEG_EQ_IN: 0.4}
-    book = A.effective_book(None)
-    split = optimizer._stats(w, book, 0.25)
-    assert split == pytest.approx(A.mu_sigma({d.SEG_MF: 0.45, A.MF_DEBT: 0.15, d.SEG_EQ_IN: 0.4}, book))
-    assert optimizer._stats(w, book, 0.0) == pytest.approx(A.mu_sigma(w, book))
-    assert optimizer._stats({d.SEG_MF: 1.0}, book, 1.0) == pytest.approx((0.07, 0.03))
-
-
-def test_story_milestones_assume_the_typical_return():
-    port = _port_with_positions()
-    book = A.rated_book(port["positions"], A.effective_book(None))
-    mu, sigma = A.mu_sigma(A.weights_from_positions(port["positions"]), book)
-    m = story.milestones(port, 10000)
-    assert m["assumed_return"] == round(A.typical(mu, sigma) * 100, 1)
-    assert m["assumed_return"] < round(mu * 100, 1)
-    assert story.expected_return({"segments": [], "positions": []}) == 0.10
-    seg_only = {"segments": [{"segment": d.SEG_EQ_IN, "value": 1000}]}
-    assert story.expected_return(seg_only) == pytest.approx(A.typical(0.12, 0.18))

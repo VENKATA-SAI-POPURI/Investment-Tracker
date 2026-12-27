@@ -2,7 +2,7 @@
 
 `required_sip_for` answers "what monthly SIP reaches the target in 75 of 100 futures?" on yearly
 log-normal steps with common random numbers, so the answer is stable and monotone in the target.
-Imports only the standard library, the Book and `quant.percentile`; `quant` must never import `mc`.
+Imports only the standard library, and the Book.
 """
 from __future__ import annotations
 
@@ -10,9 +10,9 @@ import math
 import random
 
 from .assumptions import typical
-from .quant import percentile as pctl
 
-__all__ = ["annual_shocks", "required_sip_for", "pctl", "SIMS"]
+__all__ = ["annual_shocks", "required_sip_for", "SIMS"]
+
 
 SIMS = 400
 

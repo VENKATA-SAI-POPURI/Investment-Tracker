@@ -273,7 +273,7 @@ def r_capital_gains(ctx: ReportContext) -> dict:
     st = sum(r["gain"] for r in rows if r["term"] == "STCG")
     lt = sum(r["gain"] for r in rows if r["term"] == "LTCG")
     return {"columns": cols, "rows": rows, "totals": {"name": "Total", **_sum(rows, "cost", "proceeds", "gain")},
-            "note": f"Short-term {_inr(st)} · Long-term {_inr(lt)} · {fy}. Lots are matched first-in, first-out."}
+            "note": f"Short-term {d.inr(st)} · Long-term {d.inr(lt)} · {fy}. Lots are matched first-in, first-out."}
 
 
 def r_schedule_112a(ctx: ReportContext) -> dict:
@@ -330,7 +330,7 @@ def r_income(ctx: ReportContext) -> dict:
     for r in rows:
         by_kind[r["kind"]] += r["amount"]
     return {"columns": cols, "rows": rows, "totals": {"date": "Total", **_sum(rows, "amount")},
-            "note": " · ".join(f"{k} {_inr(v)}" for k, v in sorted(by_kind.items(), key=lambda kv: -kv[1])) or None}
+            "note": " · ".join(f"{k} {d.inr(v)}" for k, v in sorted(by_kind.items(), key=lambda kv: -kv[1])) or None}
 
 
 # ── Transactions ──
@@ -356,7 +356,7 @@ def r_transactions(ctx: ReportContext) -> dict:
     out = sum(float(r["amount"] or 0) for r in rows if r["type"] == "Buy")
     back = sum(float(r["amount"] or 0) for r in rows if r["type"] == "Sell")
     return {"columns": cols, "rows": rows, "totals": None,
-            "note": f"{len(rows)} transactions · bought {_inr(out)} · sold {_inr(back)}"}
+            "note": f"{len(rows)} transactions · bought {d.inr(out)} · sold {d.inr(back)}"}
 
 
 BUILDERS = {"summary": r_summary, "holdings": r_holdings, "performance": r_performance, "capital_gains": r_capital_gains,
@@ -365,11 +365,6 @@ BUILDERS = {"summary": r_summary, "holdings": r_holdings, "performance": r_perfo
 
 def _sum(rows: list[dict], *keys) -> dict:
     return {k: _r(sum(float(r.get(k) or 0) for r in rows)) for k in keys}
-
-
-def _inr(v: float) -> str:
-    from .analytics.insights import _inr as fmt
-    return fmt(v)
 
 
 def build_report(key: str, ctx: ReportContext) -> dict:
