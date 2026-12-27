@@ -203,10 +203,18 @@ class Services:
     def _context(self, scope: str | None, settings: dict) -> dict:
         port, data = self.portfolio(scope, settings)
         fy = d.fy_of(date.today().isoformat())
-        tax = compute_tax(port, data["transactions"], data["instruments"], fy, self._slab(settings))
+        tax = compute_tax(port, data["transactions"], data["instruments"], fy, self._slab(settings), other_income=self._income(settings))
         sips = self.ledger.sips(scope)
         return {"port": port, "data": data, "fy": fy, "tax": tax,
                 "goals": self._project_goals(scope, port, settings, sips), "sips": sips, "adherence": None}
+
+    @staticmethod
+    def _income(settings: dict) -> float | None:
+        """The owner's yearly income outside this app, for the surcharge; None when not given."""
+        try:
+            return float(settings.get("annualIncome") or 0) or None
+        except (TypeError, ValueError):
+            return None
 
     @staticmethod
     def _slab(settings: dict) -> float:
@@ -379,7 +387,7 @@ class Services:
             base = ctx["tax"]
         else:
             base = self._memo("tax", scope, settings, fy, date.today(), fn=lambda: compute_tax(
-                port, data["transactions"], data["instruments"], fy, self._slab(settings)))
+                port, data["transactions"], data["instruments"], fy, self._slab(settings), other_income=self._income(settings)))
         years = {d.fy_of(r["sell_date"]) for r in port["realized_lots"]}
         years |= {d.fy_of(str(t["date"])) for t in data["transactions"]
                   if t["type"] in (d.DIVIDEND, d.REPAYMENT, d.INTEREST, d.MATURITY)}

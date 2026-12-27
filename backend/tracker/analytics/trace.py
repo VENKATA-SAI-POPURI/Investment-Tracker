@@ -131,6 +131,10 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
         elif typ == d.SPLIT:
             steps.append(_step("lots", "Split", f"Every open lot now has {_q(qty)}× the units; cost and dates unchanged",
                                icon="layers", code="analytics/portfolio.py · run_fifo"))
+        if t.get("kind") in d.MOVES:
+            steps.append(_step("move", {"demerger": "Demerger", "merger": "Merger", "transfer": "Moved within the family"}[t["kind"]],
+                               f"{t.get('notes') or ''}. Cost and purchase dates move with the units; nothing is bought, sold or taxed",
+                               icon="layers", code="moves.py · plan"))
         if typ in (d.BUY, d.SELL, d.BONUS, d.SPLIT):
             lb, _, _ = run_fifo(inst["id"], before)
             la, _, _ = run_fifo(inst["id"], upto)

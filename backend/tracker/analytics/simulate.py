@@ -44,7 +44,7 @@ import math
 import random
 from datetime import date, timedelta
 
-from .. import domain as d
+from .. import domain as d, rates
 from . import assumptions as A
 from . import plans
 
@@ -61,9 +61,9 @@ _IDX = {k: i for i, k in enumerate(STOCH)}
 MONTHLY_STEPS = 24        # D18: monthly for the first 24 months, then quarterly
 QUARTER = 3
 RELEND_CAP = 0.10         # P2P receipts are re-lent while P2P is under 10% of the deterministic total
-CESS = 1.04
-LTCG_RATE = 0.125
-LTCG_EXEMPTION = 125000.0
+CESS = 1 + rates.CESS
+LTCG_RATE = rates.CAPITAL_GAINS["equity"][-1][3]
+LTCG_EXEMPTION = rates.EQUITY_EXEMPTION[-1][1]
 ANNUITY_SHARE = 0.40      # NPS at retirement: 60% lump sum, 40% buys an annuity (K10)
 ANNUITY_RATE = 0.06
 GLIDE_DEFAULTS = {"start_age": 45, "floor": 0.30, "step": 0.01}

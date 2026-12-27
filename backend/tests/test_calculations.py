@@ -137,16 +137,16 @@ def test_cumulative_fd_is_unchanged():
 def test_epf_uncredited_years_compound_on_31_march():
     e = inst(d.EPF, rate=8.25)
     v = port([e], [txn(e, d.BUY, "2024-04-01", 100000)], today=date(2026, 3, 31))["positions"][0]["value"]
-    assert v == pytest.approx(100000 * (1 + 0.0825 * 364 / 365) * 1.0825, abs=1)
+    assert v == pytest.approx(100000 * (1 + 0.0825 * 334 / 365) * 1.0825, abs=1)      # earns from 1 May
 
 
 def test_epf_interest_posted_late_does_not_lose_the_months_since_march():
     e = inst(d.EPF, rate=8.25)
-    tx = [txn(e, d.BUY, "2025-04-01", 100000), txn(e, d.CREDIT, "2026-09-15", 8250)]
+    tx = [txn(e, d.BUY, "2025-04-01", 100000), txn(e, d.CREDIT, "2026-09-15", 7549.32)]     # 334 days at 8.25%
     v = port([e], tx, today=date(2026, 9, 15))["positions"][0]["value"]
-    assert v == pytest.approx(108250 * (1 + 0.0825 * 168 / 365), abs=1)
+    assert v == pytest.approx(107549.32 * (1 + 0.0825 * 168 / 365), abs=1)
     before = port([e], tx[:1], today=date(2026, 9, 14))["positions"][0]["value"]
-    assert v - before == pytest.approx(0, abs=60)      # posting the interest is not itself a gain
+    assert v - before == pytest.approx(0, abs=30)      # posting the interest is not itself a gain
 
 
 # ── returns ──
@@ -203,3 +203,66 @@ def test_gain_is_value_plus_money_out_minus_money_in(seed):
     assert m["end_value"] == pytest.approx(t["value"], abs=0.1)     # the history ends exactly where the portfolio is
     assert m["gain"] == pytest.approx(t["total_gain"], abs=0.1)
     assert m["max_drawdown"] >= -100
+
+# ── buybacks, gold bonds, 2018 prices, surcharge ──
+def test_buyback_follows_the_rule_of_its_date():
+    for sold, dividends, gain in (("2024-09-30", 0, 0), ("2025-06-02", 60000, -40000), ("2026-06-02", 0, 20000)):
+        a = stock()
+        tx = trade(a, "2023-05-01", 40000, sold, 60000)
+        tx[1]["kind"] = d.KIND_BUYBACK
+        r = tax([a], tx, d.fy_of(sold))
+        assert (r["income"].get("dividends", 0), r["total_realized"]) == (dividends, gain), sold
+
+
+@pytest.mark.parametrize("category,kind,sold,taxed", [
+    (d.CAT_GOLD_BOND, d.KIND_REDEMPTION, "2026-06-02", 0), (d.CAT_GOLD_BOND_MARKET, d.KIND_REDEMPTION, "2026-06-02", 60000),
+    (d.CAT_GOLD_BOND_MARKET, d.KIND_REDEMPTION, "2026-03-31", 0), (d.CAT_GOLD_BOND, None, "2026-06-02", 60000)])
+def test_gold_bond_repayment_is_tax_free_only_when_the_rules_say_so(category, kind, sold, taxed):
+    g = inst(d.COMMODITY, tax_class=d.TAX_LISTED_OTHER, category=category)
+    tx = trade(g, "2018-06-01", 30000, sold, 90000)
+    tx[1]["kind"] = kind
+    assert tax([g], tx, d.fy_of(sold))["total_realized"] == taxed
+
+
+def test_gold_bond_interest_is_income():
+    g = inst(d.COMMODITY, tax_class=d.TAX_LISTED_OTHER, category=d.CAT_GOLD_BOND, last_price=9000)
+    tx = [txn(g, d.BUY, "2022-06-01", 50000, 10), txn(g, d.INTEREST, "2026-06-01", 625)]
+    assert tax([g], tx)["income"]["gold_bond_interest"] == 625
+    assert port([g], tx)["positions"][0]["income"] == 625
+
+
+def test_physical_gold_needs_24_months():
+    assert d.default_tax_class(d.COMMODITY, category="Physical") == d.TAX_PHYSICAL
+    assert classify(d.TAX_PHYSICAL, "2024-08-01", "2026-08-01", False)[0] == "STCG"
+    assert classify(d.TAX_PHYSICAL, "2024-08-01", "2026-08-02", False)[:2] == ("LTCG", 0.125)
+
+
+def test_shares_bought_before_february_2018_use_that_days_price():
+    a = stock(fmv_2018=150)
+    tx = trade(a, "2016-01-04", 1000, "2026-06-01", 5000)       # 10 shares: paid 100 each, 150 on 31 Jan 2018, sold at 500
+    assert tax([a], tx)["total_realized"] == 5000 - 1500
+    b = stock(fmv_2018=900)
+    assert tax([b], trade(b, "2016-01-04", 1000, "2026-06-01", 5000))["total_realized"] == 0     # never a made-up loss
+
+
+def test_surcharge_needs_the_total_income_and_is_capped_on_gains():
+    a = stock()
+    tx = trade(a, "2023-05-01", 100000, "2026-06-01", 325000)       # long-term gain 2,25,000: 1,00,000 taxable at 12.5%
+    p = port([a], tx)
+    run = lambda income: compute_tax(p, tx, [a], "FY2026-27", 0.30, TODAY, with_opportunities=False, other_income=income)["estimate"]
+    assert run(None)["surcharge"] == 0
+    assert run(6_000_000)["surcharge"] == pytest.approx(1250) and run(30_000_000)["surcharge"] == pytest.approx(1875)
+    assert run(6_000_000)["total"] == pytest.approx((12500 + 1250) * 1.04)
+
+
+def test_ppf_earns_for_the_month_when_paid_in_by_the_5th():
+    early, late = inst(d.EPF, category="PPF"), inst(d.EPF, category="PPF")
+    on_5th = port([early], [txn(early, d.BUY, "2025-04-05", 100000)], today=date(2026, 3, 31))["positions"][0]
+    on_6th = port([late], [txn(late, d.BUY, "2025-04-06", 100000)], today=date(2026, 3, 31))["positions"][0]
+    assert on_5th["accrued_interest"] == pytest.approx(7100, abs=25) and on_6th["accrued_interest"] == pytest.approx(7100 * 11 / 12, abs=25)
+
+
+def test_provident_fund_uses_each_years_rate():
+    e = inst(d.EPF)
+    v = port([e], [txn(e, d.BUY, "2021-03-10", 100000)], today=date(2023, 3, 31))["positions"][0]["value"]
+    assert v == pytest.approx(100000 * 1.081 * 1.0815, abs=30)      # 8.10% for 2021-22, 8.15% for 2022-23

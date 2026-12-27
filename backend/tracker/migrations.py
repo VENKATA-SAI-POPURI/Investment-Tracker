@@ -599,6 +599,27 @@ def m008_p2p_wallet(db: Database) -> list:
     ]
 
 
+def m009_moves_assets_backups(db: Database) -> list:
+    """Kinds of buys and sells (buyback, demerger, merger, transfer) with the original purchase date and a link that
+    ties the two sides of a move; the 31 January 2018 price; other assets and loans; and in-app backups."""
+    out = [(f"ALTER TABLE transactions ADD COLUMN {c} TEXT", None) for c in ("kind", "acquired_on", "link")
+           if c not in db.columns("transactions")]
+    if "fmv_2018" not in db.columns("instruments"):
+        out.append(("ALTER TABLE instruments ADD COLUMN fmv_2018 REAL", None))
+    return out + [
+        ("""CREATE TABLE IF NOT EXISTS assets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL,
+            value REAL NOT NULL, as_of TEXT NOT NULL, rate REAL, emi REAL, cover REAL, due_date TEXT, notes TEXT,
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""", None),
+        ("""CREATE TABLE IF NOT EXISTS asset_values (
+            asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE, date TEXT NOT NULL, value REAL NOT NULL,
+            PRIMARY KEY (asset_id, date))""", None),
+        ("""CREATE TABLE IF NOT EXISTS backups (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, rows INTEGER NOT NULL, bytes INTEGER NOT NULL,
+            data TEXT NOT NULL)""", None),
+    ]
+
+
 MIGRATIONS = [
     (1, "core_schema", m001_core_schema),
     (2, "legacy_import", m002_legacy_import),
@@ -608,6 +629,7 @@ MIGRATIONS = [
     (6, "sip_goal", m006_sip_goal),
     (7, "us_dividends_in_wallet", m007_us_dividends_in_wallet),
     (8, "p2p_wallet", m008_p2p_wallet),
+    (9, "moves_assets_backups", m009_moves_assets_backups),
 ]
 
 

@@ -8,7 +8,7 @@ from datetime import date, timedelta
 
 from .. import domain as d
 from .assumptions import RISK_FREE  # ~ Indian 1-year T-bill; one source in the Assumption Book
-from .portfolio import (EPF_DEFAULT_RATE, EPS, epf_accrued, epf_balance, fd_accrued, fd_value, p2p_repaid, p2p_write_down_from,
+from .portfolio import (EPS, is_ppf, epf_accrued, epf_balance, fd_accrued, fd_value, p2p_repaid, p2p_write_down_from,
                         run_fifo, to_date, usd_of, deposit_rates, p2p_wallets, _f)
 from .xirr import xirr
 
@@ -168,15 +168,17 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
         elif ac == d.FIXED_DEPOSIT:
             steps[iid] = Series([(dt, fd_value(inst, ts, to_date(dt))) for dt in dates])
         elif ac == d.EPF:
-            rate = _f(inst.get("rate")) or EPF_DEFAULT_RATE
+            rate, ppf = _f(inst.get("rate")) or None, is_ppf(inst)
             pts = []
-            # a point at every 31 March too: uncredited interest joins the balance there
-            ends = {date(y, 3, 31).isoformat() for y in range(to_date(dates[0]).year, today.year + 1)}
+            # points where the interest per day can change too: each month's first day (money starts earning) and
+            # 31 March (uncredited interest joins the balance)
+            ends = {date(y, m, dd).isoformat() for y in range(to_date(dates[0]).year, today.year + 1)
+                    for m, dd in [(3, 31), *((k, 1) for k in range(1, 13))]}
             for dt in sorted({*dates, *(e for e in ends if dates[0] < e <= today_iso)}):
                 upto = [t for t in ts if str(t["date"])[:10] <= dt]
-                acc = epf_accrued(upto, rate, to_date(dt))
+                acc = epf_accrued(upto, rate, to_date(dt), ppf)
                 # interest per day until the next point (the rate of growth itself is constant between points)
-                pts.append((dt, (epf_balance(upto), acc, epf_accrued(upto, rate, to_date(dt) + timedelta(days=1)) - acc)))
+                pts.append((dt, (epf_balance(upto), acc, epf_accrued(upto, rate, to_date(dt) + timedelta(days=1), ppf) - acc)))
             steps[iid] = Series(pts)
 
     def inst_value(iid: int, iso: str, day: date) -> tuple[float, float]:

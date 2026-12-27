@@ -9,7 +9,7 @@ from collections import defaultdict
 from dataclasses import dataclass, asdict
 from datetime import date, timedelta
 
-from .. import domain as d
+from .. import domain as d, rates
 from .xirr import xirr
 
 EPS = 1e-9
@@ -47,6 +47,7 @@ class Lot:
     cost: float
     cost_fc: float
     txn_id: int
+    entered: str = ""    # when the units arrived here; differs from `date` for units moved in with their history
 
 
 @dataclass
@@ -61,6 +62,7 @@ class RealizedLot:
     proceeds_fc: float
     intraday: bool
     sell_txn_id: int = 0
+    kind: str = ""
 
     @property
     def gain(self) -> float:
@@ -72,7 +74,7 @@ class RealizedLot:
 
 
 _ORDER = {d.SPLIT: -1, d.BUY: 0, d.BONUS: 0, d.SELL: 1}
-EPF_DEFAULT_RATE = 8.25  # % a year, the EPFO rate for FY2024-25
+EPF_DEFAULT_RATE = rates.EPF[max(rates.EPF)]  # % a year, the latest declared
 
 
 def run_fifo(instrument_id: int, txns: list[dict]) -> tuple[list[Lot], list[RealizedLot], float]:
@@ -85,7 +87,8 @@ def run_fifo(instrument_id: int, txns: list[dict]) -> tuple[list[Lot], list[Real
         if t["type"] == d.BUY:
             q = _f(t["quantity"])
             if q > EPS:
-                lots.append(Lot(str(t["date"])[:10], q, _f(t["amount"]), _f(t["amount_fc"]), t.get("id") or 0))
+                day = str(t["date"])[:10]
+                lots.append(Lot(str(t.get("acquired_on") or day)[:10], q, _f(t["amount"]), _f(t["amount_fc"]), t.get("id") or 0, day))
         elif t["type"] == d.BONUS:
             # Bonus shares: a new lot at zero cost, held from the allotment date (Indian tax treatment)
             q = _f(t["quantity"])
@@ -99,13 +102,21 @@ def run_fifo(instrument_id: int, txns: list[dict]) -> tuple[list[Lot], list[Real
                     lot.qty *= ratio
         elif t["type"] == d.SELL:
             sell_qty = _f(t["quantity"])
+            if t.get("kind") == d.KIND_DEMERGER:
+                # part of every lot's cost moves to the new company's shares; units and dates stay
+                held = sum(l.cost for l in lots)
+                keep = max(1 - _f(t["amount"]) / held, 0.0) if held > EPS else 1.0
+                for lot in lots:
+                    lot.cost *= keep
+                    lot.cost_fc *= keep
+                continue
             if sell_qty <= EPS:
                 continue
             sdate = str(t["date"])[:10]
             proceeds, proceeds_fc = _f(t["amount"]), _f(t["amount_fc"])
             remaining = sell_qty
-            same_day = [l for l in lots if l.date == sdate]
-            older = [l for l in lots if l.date != sdate]
+            same_day = [l for l in lots if (l.entered or l.date) == sdate and l.date == sdate]
+            older = [l for l in lots if l not in same_day]
             for lot in same_day + older:
                 if remaining <= EPS:
                     break
@@ -114,7 +125,8 @@ def run_fifo(instrument_id: int, txns: list[dict]) -> tuple[list[Lot], list[Real
                 frac_sell = take / sell_qty
                 realized.append(RealizedLot(instrument_id, lot.date, sdate, take, lot.cost * frac_lot,
                                             proceeds * frac_sell, lot.cost_fc * frac_lot, proceeds_fc * frac_sell,
-                                            intraday=lot.date == sdate, sell_txn_id=t.get("id") or 0))
+                                            intraday=lot.date == sdate, sell_txn_id=t.get("id") or 0,
+                                            kind=t.get("kind") or ""))
                 lot.cost -= lot.cost * frac_lot
                 lot.cost_fc -= lot.cost_fc * frac_lot
                 lot.qty -= take
@@ -124,7 +136,7 @@ def run_fifo(instrument_id: int, txns: list[dict]) -> tuple[list[Lot], list[Real
                 unmatched += remaining
                 frac = remaining / sell_qty
                 realized.append(RealizedLot(instrument_id, sdate, sdate, remaining, 0.0, proceeds * frac, 0.0,
-                                            proceeds_fc * frac, intraday=False, sell_txn_id=t.get("id") or 0))
+                                            proceeds_fc * frac, intraday=False, sell_txn_id=t.get("id") or 0, kind=t.get("kind") or ""))
     return lots, realized, unmatched
 
 
@@ -225,7 +237,8 @@ def compute_portfolio(instruments: list[dict], txns: list[dict], usd_inr: float 
         "totals": totals,
         "segments": segments,
         "positions": positions,
-        "realized_lots": [dict(asdict(r), gain=r.gain, holding_days=r.holding_days) for r in realized_all],
+        "realized_lots": [dict(asdict(r), gain=r.gain, holding_days=r.holding_days) for r in realized_all
+                          if r.kind not in d.MOVES],   # a move is neither a sale nor a gain
     }
 
 
@@ -238,7 +251,7 @@ def _base(inst: dict) -> dict:
         "price_source": inst.get("price_source"), "platform": inst.get("platform"), "status": inst.get("status"),
         "ref": inst.get("ref"), "ref2": inst.get("ref2"), "rate": inst.get("rate"),
         "tenure_months": inst.get("tenure_months"), "maturity_date": inst.get("maturity_date"),
-        "notes": inst.get("notes"),
+        "notes": inst.get("notes"), "fmv_2018": inst.get("fmv_2018"),
     }
 
 
@@ -522,33 +535,50 @@ def epf_year_end(day: date) -> date:
     return date(day.year if (day.month, day.day) >= (3, 31) else day.year - 1, 3, 31)
 
 
-def epf_accrued(ts: list[dict], rate_pct: float, today: date) -> float:
+def fund_effective(t: dict, ppf: bool) -> date:
+    """The day a contribution starts, or a withdrawal stops, earning. EPF pays each month on the balance it opened
+    with, so a contribution earns from the next month. PPF pays on the lowest balance after the 5th, so a deposit
+    by the 5th earns for that month. Money withdrawn earns nothing in the month it leaves."""
+    day = to_date(t["date"])
+    first = day.replace(day=1)
+    if t["type"] == d.SELL or (ppf and day.day <= 5):
+        return first
+    return date(first.year + first.month // 12, first.month % 12 + 1, 1)
+
+
+def is_ppf(inst: dict) -> bool:
+    return (inst.get("category") or "").lower() == d.CAT_PPF
+
+
+def epf_accrued(ts: list[dict], rate_pct: float | None, today: date, ppf: bool = False) -> float:
     """Interest earned but not yet credited. EPFO works interest out for a financial year (to 31 March) and often
     posts it months later, so a credit settles interest up to the 31 March on or before its date, not up to the
     day it was posted. Interest accrues on the running balance; a year still uncredited joins the balance on
     31 March, because that is when EPFO adds it."""
-    if not ts or not rate_pct:
+    if not ts:
         return 0.0
     credits = [t for t in ts if t["type"] == d.CREDIT]
-    first = to_date(ts[0]["date"])
+    first = min(to_date(ts[0]["date"]), fund_effective(ts[0], ppf))
     anchor = max(epf_year_end(to_date(credits[-1]["date"])), first) if credits else first
     # everything dated up to the anchor, plus every credit (they all belong to years already closed)
     bal = sum(_f(t["amount"]) if t["type"] == d.BUY else -_f(t["amount"]) if t["type"] == d.SELL else 0.0
-              for t in ts if to_date(t["date"]) <= anchor) + sum(_f(t["amount"]) for t in credits)
-    moves = [(to_date(t["date"]), _f(t["amount"]) if t["type"] == d.BUY else -_f(t["amount"])) for t in ts
-             if t["type"] in (d.BUY, d.SELL) and anchor < to_date(t["date"]) <= today]
+              for t in ts if t["type"] != d.CREDIT and fund_effective(t, ppf) <= anchor) + sum(_f(t["amount"]) for t in credits)
+    moves = [(fund_effective(t, ppf), _f(t["amount"]) if t["type"] == d.BUY else -_f(t["amount"])) for t in ts
+             if t["type"] in (d.BUY, d.SELL) and anchor < fund_effective(t, ppf) <= today]
     year_ends = [date(y, 3, 31) for y in range(anchor.year, today.year + 1) if anchor < date(y, 3, 31) <= today]
-    daily = rate_pct / 100 / 365
+    def daily(frm: date) -> float:
+        return rates.fund_rate(frm + timedelta(days=1), ppf, rate_pct) / 100 / 365
+
     accrued = pending = 0.0      # pending: this year's interest, not earning yet
     cur = anchor
     for day, amt in sorted([*moves, *((y, None) for y in year_ends)], key=lambda e: (e[0], e[1] is None)):
-        pending += (bal + accrued) * daily * (day - cur).days
+        pending += (bal + accrued) * daily(cur) * (day - cur).days
         cur = day
         if amt is None:
             accrued, pending = accrued + pending, 0.0
         else:
             bal += amt
-    pending += (bal + accrued) * daily * max((today - cur).days, 0)
+    pending += (bal + accrued) * daily(cur) * max((today - cur).days, 0)
     return max(accrued + pending, 0.0)
 
 
@@ -556,9 +586,10 @@ def _epf_position(inst: dict, ts: list[dict], today: date) -> dict:
     contributed = sum(_f(t["amount"]) for t in ts if t["type"] == d.BUY)
     credited = sum(_f(t["amount"]) for t in ts if t["type"] == d.CREDIT)
     withdrawn = sum(_f(t["amount"]) for t in ts if t["type"] == d.SELL)
-    rate = _f(inst.get("rate")) or EPF_DEFAULT_RATE
+    ppf = is_ppf(inst)
+    rate = rates.fund_rate(today, ppf, _f(inst.get("rate")) or None)
     balance = contributed + credited - withdrawn
-    accrued = epf_accrued(ts, rate, today) if balance > EPS else 0.0
+    accrued = epf_accrued(ts, _f(inst.get("rate")) or None, today, ppf) if balance > EPS else 0.0
     value = max(balance + accrued, 0.0)
     net_in = max(contributed - withdrawn, 0.0)
     flows = [(to_date(t["date"]), -_f(t["amount"]) if t["type"] == d.BUY else _f(t["amount"]))

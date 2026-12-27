@@ -5,11 +5,11 @@
    "NIFTY500": 6.32,
    "SP500": 4.77
   },
-  "end_value": 704662.23,
-  "gain": 35979.29,
+  "end_value": 704659.38,
+  "gain": 35979.16,
   "max_drawdown": -3.39,
   "net_flows": 5125.0,
-  "start_value": 663557.94,
+  "start_value": 663555.23,
   "twr": 5.38,
   "xirr": 5.39
  },
@@ -19,8 +19,8 @@
    "NIFTY500": 10.1,
    "SP500": 11.5
   },
-  "end_value": 704662.23,
-  "gain": 102012.23,
+  "end_value": 704659.38,
+  "gain": 102009.38,
   "max_drawdown": -5.23,
   "net_flows": 602650.0,
   "start_value": 0.0,
@@ -56,9 +56,9 @@
    "cost": 36000.0,
    "income": 0.0,
    "realized": 0.0,
-   "unrealized": 6027.07,
-   "value": 42027.07,
-   "xirr": 7.46
+   "unrealized": 6024.23,
+   "value": 42024.23,
+   "xirr": 7.45
   },
   "Gold BeES": {
    "cost": 48000.0,
@@ -148,9 +148,9 @@
    "xirr": 10.99
   },
   "EPF": {
-   "total_return": 6027.07,
-   "value": 42027.07,
-   "xirr": 7.46
+   "total_return": 6024.23,
+   "value": 42024.23,
+   "xirr": 7.45
   },
   "Equity (India)": {
    "total_return": -14250.0,
@@ -188,9 +188,9 @@
   "day_change": 2049.0,
   "income": 4330.0,
   "realized": 165.0,
-  "total_gain": 102012.22,
-  "unrealized": 97517.22,
-  "value": 704662.22,
+  "total_gain": 102009.38,
+  "unrealized": 97514.38,
+  "value": 704659.38,
   "xirr": 7.35
  }
 }

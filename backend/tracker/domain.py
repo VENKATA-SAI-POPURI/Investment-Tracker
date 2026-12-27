@@ -30,12 +30,25 @@ CREDIT = "CREDIT"      # EPF: interest credited to the account (stays invested, 
 BONUS = "BONUS"        # corporate action: quantity = bonus shares received, amount = 0
 SPLIT = "SPLIT"        # corporate action: quantity = new shares per old share (e.g. 5 for a 1:5 split)
 CORPORATE_ACTIONS = (BONUS, SPLIT)
+# What kind of BUY or SELL it is (transactions.kind), when it isn't an ordinary trade. The money and units work the same;
+# the kind decides the tax and, for moves, that nothing was really bought or sold.
+KIND_BUYBACK = "buyback"        # the company bought the shares back
+KIND_REDEMPTION = "redemption"  # a gold bond repaid at maturity
+KIND_DEMERGER = "demerger"      # part of the cost moves to a new share; the units stay
+KIND_MERGER = "merger"          # every unit becomes units of another share or fund
+KIND_TRANSFER = "transfer"      # units given to another family member, with their cost and purchase dates
+MOVES = (KIND_DEMERGER, KIND_MERGER, KIND_TRANSFER)
+KINDS = (KIND_BUYBACK, KIND_REDEMPTION, *MOVES)
+CAT_PPF = "ppf"                                 # an EPF-class account with PPF's rates and rules
+CAT_GOLD_BOND = "gold bond"                     # commodity: bought when issued (tax-free at maturity)
+CAT_GOLD_BOND_MARKET = "gold bond (exchange)"   # commodity: bought from someone else on the exchange
+CAT_PHYSICAL = "physical"                       # commodity: jewellery, coins and bars, in grams
 
 TXN_TYPES = (BUY, SELL, DIVIDEND, INTEREST, REPAYMENT, MATURITY, FX_IN, FX_OUT, CREDIT, BONUS, SPLIT)
 TXN_TYPES_BY_CLASS = {
     EQUITY: (BUY, SELL, DIVIDEND, BONUS, SPLIT),
     MUTUAL_FUND: (BUY, SELL, DIVIDEND),
-    COMMODITY: (BUY, SELL),
+    COMMODITY: (BUY, SELL, INTEREST),     # INTEREST: a gold bond's half-yearly payout
     P2P: (BUY, REPAYMENT),
     FIXED_DEPOSIT: (BUY, INTEREST, MATURITY),
     CASH: (FX_IN, FX_OUT),
@@ -102,9 +115,10 @@ TAX_EQUITY = "equity"                  # listed Indian equity & equity-oriented 
 TAX_FOREIGN = "foreign_equity"         # foreign stocks, overseas FoFs
 TAX_DEBT = "debt"                      # specified MFs / debt — always slab
 TAX_LISTED_OTHER = "listed_other"      # gold/silver ETFs and other listed units
+TAX_PHYSICAL = "physical"              # gold and silver held as metal
 TAX_INCOME = "income"                  # P2P / FD — interest taxed at slab
 TAX_EXEMPT = "exempt"                  # EPF / NPS — outside capital gains and slab income
-TAX_CLASSES = (TAX_EQUITY, TAX_FOREIGN, TAX_DEBT, TAX_LISTED_OTHER, TAX_INCOME, TAX_EXEMPT)
+TAX_CLASSES = (TAX_EQUITY, TAX_FOREIGN, TAX_DEBT, TAX_LISTED_OTHER, TAX_PHYSICAL, TAX_INCOME, TAX_EXEMPT)
 
 _FOREIGN_FUND = re.compile(r"\b(us|u\.s\.|global|international|overseas|nasdaq|world|fof)\b", re.I)
 
@@ -121,7 +135,7 @@ def default_tax_class(asset_class: str, market: str | None = None, category: str
             return TAX_FOREIGN
         return TAX_EQUITY
     if asset_class == COMMODITY:
-        return TAX_LISTED_OTHER
+        return TAX_PHYSICAL if (category or "").lower() == CAT_PHYSICAL else TAX_LISTED_OTHER
     if asset_class in (EPF, NPS):
         return TAX_EXEMPT
     return TAX_INCOME

@@ -26,8 +26,8 @@ class Forbidden(PermissionError):
 
 INSTRUMENT_FIELDS = ("name", "symbol", "price_source", "market", "currency", "sector", "market_cap", "category",
                      "sub_category", "tax_class", "platform", "status", "ref", "ref2", "rate", "tenure_months",
-                     "maturity_date", "notes", "last_price")
-TXN_FIELDS = ("date", "type", "quantity", "amount", "amount_fc", "principal", "fees", "notes")
+                     "maturity_date", "notes", "last_price", "fmv_2018")
+TXN_FIELDS = ("date", "type", "quantity", "amount", "amount_fc", "principal", "fees", "notes", "kind", "acquired_on", "link")
 CASH_FIELDS = ("account", "date", "direction", "amount", "category", "kind", "notes")
 GOAL_FIELDS = ("name", "target_amount", "target_date", "monthly_contribution", "expected_return", "allocation",
                "priority", "notes")
@@ -52,7 +52,7 @@ ACTION_TRANSITION_FIELDS = ("status", "done_via", "evidence", "done_at")  # what
 ACTION_CLEARED_ON_OPEN =("done_at", "done_via", "evidence", "snooze_until", "planned_for")
 ACTION_FILL_FIELDS = ("tier_first", "category", "title", "impact", "impact_kind", "due")  # filled when blank only
 NUMERIC = {"quantity", "amount", "amount_fc", "principal", "fees", "rate", "tenure_months", "last_price",
-           "target_amount", "monthly_contribution", "expected_return", "step_up_pct"}
+           "fmv_2018", "target_amount", "monthly_contribution", "expected_return", "step_up_pct"}
 
 
 def _num(v):
@@ -338,7 +338,15 @@ class Ledger:
         for k in ("quantity", "amount_fc", "principal", "fees"):
             if t.get(k) is not None and t[k] < 0:
                 raise ValidationError(f"{k} cannot be negative")
-        if ac in d.UNITISED and t["type"] in (d.BUY, d.SELL):
+        if t.get("kind"):
+            t["kind"] = t["kind"].lower()
+            if t["kind"] not in d.KINDS or t["type"] not in (d.BUY, d.SELL):
+                raise ValidationError("kind must be one of " + ", ".join(d.KINDS) + " on a buy or sell")
+        if t.get("acquired_on"):
+            t["acquired_on"] = _date(t["acquired_on"], "purchase date")
+            if t["acquired_on"] > t["date"]:
+                raise ValidationError("the purchase date can't be after the date the units arrived")
+        if ac in d.UNITISED and t["type"] in (d.BUY, d.SELL) and t.get("kind") != d.KIND_DEMERGER:
             if not t.get("quantity"):
                 raise ValidationError("quantity is required for buys and sells")
         if t["type"] in d.CORPORATE_ACTIONS:
@@ -351,17 +359,23 @@ class Ledger:
         if t["type"] in (d.FX_IN, d.FX_OUT) and not t.get("amount_fc"):
             raise ValidationError("USD amount is required")
         if check_holdings and ac in d.UNITISED and t["type"] == d.SELL:
-            rows = self.db.query("SELECT * FROM transactions WHERE instrument_id = ? AND date <= ? AND id != ?",
-                                 (inst["id"], t["date"], exclude_id or -1))
-            lots, _, _ = run_fifo(inst["id"], rows)
+            every = self.db.query("SELECT * FROM transactions WHERE instrument_id = ? AND id != ?", (inst["id"], exclude_id or -1))
+            lots, _, _ = run_fifo(inst["id"], [r for r in every if str(r["date"])[:10] <= t["date"]])
             held = sum(l.qty for l in lots)
-            if t["quantity"] > held + 1e-6:
+            if (t.get("quantity") or 0) > held + 1e-6:
                 raise ValidationError(f"You held {held:g} units of {inst['name']} on {t['date']}; cannot sell {t['quantity']:g}")
+            # a sale entered late must also leave enough for the sales already recorded after it
+            short = run_fifo(inst["id"], [*every, {**dict.fromkeys(TXN_FIELDS), **t, "id": exclude_id or 10 ** 12}])[2] - run_fifo(inst["id"], every)[2]
+            if short > 1e-6:
+                raise ValidationError(f"You sold {inst['name']} again after {t['date']}; with this sale, {short:g} of those "
+                                      "units would have nothing left to sell")
 
     def _auto_cash(self, inst: dict, t: dict, tid, owner: str, tid_sql: str = "?") -> list:
         """Capital-flow / escrow rows implied by a transaction (same rules as the original app).
         tid_sql lets bulk writes link to a transaction inserted earlier in the same batch."""
         ac, typ, amt, ts = inst["asset_class"], t["type"], float(t.get("amount") or 0), now_iso()
+        if t.get("kind") in d.MOVES:
+            return []      # nothing was bought or sold: no money moved
         rows = []
         tid_params = list(tid) if isinstance(tid, (list, tuple)) else [tid]
 
@@ -486,6 +500,7 @@ class Ledger:
                               [*f.values(), ts, tid]))
         auto = self._auto_enabled(owner)
         for e in entries:
+            owner_e = e.get("owner") or owner
             if e.get("new_instrument"):
                 spec = {**e["new_instrument"]}
                 ac = spec.pop("asset_class")
@@ -499,15 +514,15 @@ class Ledger:
                 f["status"] = (f.get("status") or "active").lower()
                 cols = ["owner", "asset_class", *f.keys(), "created_at", "updated_at"]
                 stmts.append((f"INSERT INTO instruments ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
-                              [owner, ac, *f.values(), ts, ts]))
-                inst = {"asset_class": ac, "name": f["name"], "owner": owner, **f}
+                              [owner_e, ac, *f.values(), ts, ts]))
+                inst = {"asset_class": ac, "name": f["name"], "owner": owner_e, **f}
                 if f.get("ref"):
                     inst_sql = "(SELECT id FROM instruments WHERE owner = ? AND asset_class = ? AND ref = ? ORDER BY id DESC LIMIT 1)"
-                    inst_params = [owner, ac, f["ref"]]
+                    inst_params = [owner_e, ac, f["ref"]]
                 else:
                     inst_sql = ("(SELECT id FROM instruments WHERE owner = ? AND asset_class = ? AND LOWER(name) = LOWER(?) "
                                 "ORDER BY id DESC LIMIT 1)")
-                    inst_params = [owner, ac, f["name"]]
+                    inst_params = [owner_e, ac, f["name"]]
             else:
                 inst = e["instrument"]
                 inst_sql, inst_params = "?", [inst["id"]]
@@ -561,10 +576,20 @@ class Ledger:
         if inst["asset_class"] in d.UNITISED and cur["type"] in (d.BUY, d.BONUS, d.SPLIT):
             rows = self.db.query("SELECT * FROM transactions WHERE instrument_id = ? AND id != ?", (inst["id"], tid))
             _, _, unmatched = run_fifo(inst["id"], rows)
-            if unmatched > 1e-6:
+            if unmatched > 1e-6 and not cur.get("link"):
                 raise ValidationError("Deleting this would leave more units sold than held; delete the sale first")
-        self.db.batch([("DELETE FROM cash_movements WHERE transaction_id = ?", (tid,)),
-                       ("DELETE FROM transactions WHERE id = ?", (tid,))])
+        gone = [tid]
+        if cur.get("link"):     # both sides of a demerger, merger or transfer go together
+            both = self.db.query("SELECT * FROM transactions WHERE link = ?", (cur["link"],))
+            gone = [r["id"] for r in both]
+            for iid in {r["instrument_id"] for r in both}:
+                rest = self.db.query("SELECT * FROM transactions WHERE instrument_id = ?", (iid,))
+                if run_fifo(iid, [r for r in rest if r["id"] not in gone])[2] > run_fifo(iid, rest)[2] + 1e-6:
+                    raise ValidationError("Some of the units that moved have been sold since; delete that sale first")
+        stmts = []
+        for x in gone:
+            stmts += [("DELETE FROM cash_movements WHERE transaction_id = ?", (x,)), ("DELETE FROM transactions WHERE id = ?", (x,))]
+        self.db.batch(stmts)
         self._touch_status(inst)
         self._bump()
 

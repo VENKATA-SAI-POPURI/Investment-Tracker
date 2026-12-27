@@ -15,7 +15,8 @@ Rules encoded (resident individual, as amended by Finance (No.2) Act 2024):
     speculative gains, and capital losses never reduce speculative income.
   * Short-term losses set off against any capital gain; long-term losses only against LTCG.
     Losses left over are brought forward for 8 years (assumes the returns were filed on time).
-  * Health & education cess 4% on the computed tax. Surcharge is not modelled.
+  * Health & education cess 4% on the computed tax. Surcharge applies once the owner's other income is
+    known (setting `annualIncome`); marginal relief is not modelled.
 This is an estimate for planning, not tax advice.
 
 Also here (SPEC §6.9, AMENDMENTS G11):
@@ -36,16 +37,11 @@ from collections import defaultdict
 from dataclasses import asdict
 from datetime import date, timedelta
 
-from .. import domain as d
+from .. import domain as d, rates
 from .portfolio import EPS, RealizedLot, elss_unlock, run_fifo, to_date, with_principal, _f
 
-CUTOFF = "2024-07-23"
-SPECIFIED_FROM = "2023-04-01"      # s.50AA: units bought from this day
-SPECIFIED_NARROWED = "2025-04-01"  # sales from this day: only debt funds stay "specified"
-CARRY_YEARS = 8                    # a capital loss can be used in the eight years after its own
-CESS = 0.04
-EQUITY_EXEMPTION_NEW = 125000.0
-EQUITY_EXEMPTION_OLD = 100000.0
+CARRY_YEARS = rates.CARRY_YEARS
+CESS = rates.CESS
 
 WAIT_WINDOW_DAYS = 90         # what_if_sale: hint to wait when a consumed lot turns long-term within this
 MAX_AHEAD_DAYS = 365          # what_if_sale: furthest sell_date accepted
@@ -63,19 +59,16 @@ class WhatIfError(ValueError):
 def rule_for(tax_class: str, sell_date: str, buy_date: str | None = None) -> dict:
     """The holding period (`lt_months`, None = never long-term) and rates for a sale on `sell_date`. `buy_date`
     matters for debt funds and gold/silver ETFs, whose rules changed for units bought from 1-Apr-2023."""
-    post = sell_date >= CUTOFF
     slab = {"lt_months": None, "st_rate": None, "lt_rate": None, "exempt": False}
-    if tax_class == d.TAX_EQUITY:
-        return {"lt_months": 12, "st_rate": 0.20 if post else 0.15, "lt_rate": 0.125 if post else 0.10, "exempt": True}
-    if tax_class == d.TAX_FOREIGN:
-        return {"lt_months": 24, "st_rate": None, "lt_rate": 0.125 if post else 0.20, "exempt": False}
-    if tax_class == d.TAX_LISTED_OTHER:
-        if buy_date and buy_date >= SPECIFIED_FROM and sell_date < SPECIFIED_NARROWED:
-            return slab
-        return {"lt_months": 12 if post else 36, "st_rate": None, "lt_rate": 0.125 if post else 0.20, "exempt": False}
-    if tax_class == d.TAX_DEBT and buy_date and buy_date < SPECIFIED_FROM:
-        return {"lt_months": 24 if post else 36, "st_rate": None, "lt_rate": 0.125 if post else 0.20, "exempt": False}
-    return slab
+    key = tax_class
+    if tax_class == d.TAX_DEBT and buy_date and buy_date < rates.SPECIFIED_FROM:
+        key = "debt_old"
+    if tax_class == d.TAX_LISTED_OTHER and buy_date and buy_date >= rates.SPECIFIED_FROM and sell_date < rates.SPECIFIED_NARROWED:
+        return slab
+    if key not in rates.CAPITAL_GAINS:
+        return slab
+    _, months, st, lt = rates.on(rates.CAPITAL_GAINS[key], sell_date)
+    return {"lt_months": months, "st_rate": st, "lt_rate": lt, "exempt": tax_class == d.TAX_EQUITY}
 
 
 def long_term_from(buy_date: str, months: int) -> date:
@@ -90,7 +83,7 @@ def long_term_from(buy_date: str, months: int) -> date:
 
 
 def exemption_for(fy: str) -> float:
-    return EQUITY_EXEMPTION_NEW if int(fy[2:6]) >= 2024 else EQUITY_EXEMPTION_OLD
+    return rates.on(rates.EQUITY_EXEMPTION, d.fy_bounds(fy)[0])[1]
 
 
 def classify(tax_class: str, buy_date: str, sell_date: str, intraday: bool) -> tuple[str, float | None, bool]:
@@ -103,6 +96,22 @@ def classify(tax_class: str, buy_date: str, sell_date: str, intraday: bool) -> t
     return "STCG", r["st_rate"], False
 
 
+def tax_cost(inst: dict, buy_date: str, qty: float, cost: float, proceeds: float) -> float:
+    """The cost tax uses for a long-term equity sale. Shares and equity funds bought by 31 January 2018 count at
+    least at that day's price (never above what they sold for)."""
+    fmv = _f(inst.get("fmv_2018"))
+    return max(cost, min(fmv * qty, proceeds)) if fmv and buy_date <= rates.GRANDFATHER_DAY else cost
+
+
+def gold_bond(inst: dict) -> bool:
+    return (inst.get("category") or "").lower() in (d.CAT_GOLD_BOND, d.CAT_GOLD_BOND_MARKET)
+
+
+def buyback_as(r: dict) -> str | None:
+    """How a buyback on its date is taxed: 'exempt', 'dividend' or 'sale'; None when it isn't one."""
+    return rates.on(rates.BUYBACK, r["sell_date"])[1] if r.get("kind") == d.KIND_BUYBACK else None
+
+
 def realized_lots(portfolio: dict, inst: dict[int, dict], fy: str) -> list[dict]:
     """The FY's realized lots with their term and rate."""
     start, end = d.fy_bounds(fy)
@@ -113,11 +122,22 @@ def realized_lots(portfolio: dict, inst: dict[int, dict], fy: str) -> list[dict]
         i = inst.get(r["instrument_id"]) or {}
         tc = i.get("tax_class") or d.default_tax_class(i.get("asset_class", ""), i.get("market"), i.get("category"), i.get("name"))
         term, rate, exempt = classify(tc, r["buy_date"], r["sell_date"], r["intraday"])
+        cost, proceeds = r["cost"], r["proceeds"]
+        how = buyback_as(r)
+        if how == "exempt":
+            continue
+        if how == "dividend":
+            proceeds = 0.0            # the money is dividend income; what you paid is a capital loss
+        if r.get("kind") == d.KIND_REDEMPTION and gold_bond(i) and (
+                r["sell_date"] < rates.GOLD_BOND_ORIGINAL_ONLY or (i.get("category") or "").lower() == d.CAT_GOLD_BOND):
+            continue                  # a gold bond repaid at maturity is tax-free
+        if tc == d.TAX_EQUITY and term == "LTCG":
+            cost = tax_cost(i, r["buy_date"], r["qty"], cost, proceeds)
         lots.append({
             "instrument_id": r["instrument_id"], "name": i.get("name"), "asset_class": i.get("asset_class"),
             "tax_class": tc, "buy_date": r["buy_date"], "sell_date": r["sell_date"], "holding_days": r["holding_days"],
-            "qty": round(r["qty"], 6), "cost": round(r["cost"], 2), "proceeds": round(r["proceeds"], 2),
-            "gain": round(r["gain"], 2), "term": term, "rate": rate, "exempt_eligible": exempt,
+            "qty": round(r["qty"], 6), "cost": round(cost, 2), "proceeds": round(proceeds, 2),
+            "gain": round(proceeds - cost, 2), "term": term, "rate": rate, "exempt_eligible": exempt,
         })
     return lots
 
@@ -167,8 +187,9 @@ def losses_before(portfolio: dict, inst: dict[int, dict], fy: str, slab_rate: fl
 
 
 def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: str, slab_rate: float,
-                today: date | None = None, *, with_opportunities: bool = True) -> dict:
-    """The FY estimate. `with_opportunities=False` skips the harvesting scan (`opportunities` is then
+                today: date | None = None, *, with_opportunities: bool = True, other_income: float | None = None) -> dict:
+    """The FY estimate. `other_income` is the owner's income outside this app (salary and so on); it only decides
+    the surcharge, which needs the total. `with_opportunities=False` skips the harvesting scan (`opportunities` is then
     None); `what_if_sale` uses it because it only reads the estimate and the exemption."""
     today = today or date.today()
     inst = {i["id"]: i for i in instruments}
@@ -214,6 +235,10 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
         i = inst.get(t["instrument_id"]) or {}
         if t["type"] == d.DIVIDEND:
             income["dividends"] += _f(t["amount"])
+        elif t["type"] == d.SELL and buyback_as({"kind": t.get("kind"), "sell_date": ds}) == "dividend":
+            income["dividends"] += _f(t["amount"])
+        elif t["type"] == d.INTEREST and i.get("asset_class") == d.COMMODITY:
+            income["gold_bond_interest"] += _f(t["amount"])
         elif t["type"] == d.REPAYMENT:
             income["p2p_interest"] += _f(t["amount"]) - _f(t["principal"])
         elif t["type"] == d.INTEREST:
@@ -223,7 +248,12 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
     income_total = sum(income.values())
     income_tax = income_total * slab_rate
     cg_tax = tax
-    total_tax = (cg_tax + income_tax) * (1 + CESS)
+    total_income = (other_income or 0.0) + income_total + sum(l["taxable"] for l in lines) + exemption_used
+    sur = rates.surcharge(total_income)
+    capped = min(sur, rates.SURCHARGE_GAINS_CAP)
+    special = sum(l["tax"] for l in lines if not l["slab"]) + income["dividends"] * slab_rate
+    surcharge = special * capped + (cg_tax + income_tax - special) * sur
+    total_tax = (cg_tax + income_tax + surcharge) * (1 + CESS)
 
     return {
         "fy": fy, "start": start, "end": end, "slab_rate": round(slab_rate * 100, 2),
@@ -237,7 +267,8 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
         "tax_lines": lines,
         "income": {k: round(v, 2) for k, v in income.items()}, "income_total": round(income_total, 2),
         "estimate": {"capital_gains_tax": round(cg_tax, 2), "income_tax": round(income_tax, 2),
-                     "cess": round((cg_tax + income_tax) * CESS, 2), "total": round(total_tax, 2)},
+                     "surcharge": round(surcharge, 2), "surcharge_rate": round(sur * 100, 2),
+                     "cess": round((cg_tax + income_tax + surcharge) * CESS, 2), "total": round(total_tax, 2)},
         "opportunities": harvesting(portfolio, instruments, remaining_exemption, slab_rate, today,
                                     realized_gain=sum(v for k, v in gains.items() if k[0] != "SP"),
                                     is_current_fy=start <= today.isoformat() <= end) if with_opportunities else None,
@@ -258,9 +289,10 @@ def open_lot_view(portfolio: dict, instruments: list[dict], today: date) -> list
         for lot in p["open_lots"]:
             r = rule_for(tc, today.isoformat(), lot["date"])
             value = lot["qty"] * p["price"] * mult
-            gain = value - lot["cost"]
             held = (today - to_date(lot["date"])).days
             lt_on = long_term_from(lot["date"], r["lt_months"]) if r["lt_months"] is not None else None
+            long_term = bool(lt_on and today >= lt_on)
+            gain = value - (tax_cost(i, lot["date"], lot["qty"], lot["cost"], value) if long_term and tc == d.TAX_EQUITY else lot["cost"])
             out.append({
                 "instrument_id": p["id"], "name": p["name"], "tax_class": tc, "date": lot["date"], "qty": lot["qty"],
                 "cost": lot["cost"], "value": round(value, 2), "gain": round(gain, 2), "held_days": held,

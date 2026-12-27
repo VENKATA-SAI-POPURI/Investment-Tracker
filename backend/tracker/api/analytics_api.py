@@ -18,7 +18,7 @@ bp = Blueprint("analytics", __name__)
 # action_log only)
 SETTING_KEYS = {"targetAllocation", "taxSlabRate", "lastReviewDate", "reviewSnapshot", "dismissedInsights",
                 "autoCapitalFlows", "baseCurrencyDisplay", "dashboardLayout", "riskProfile", "marketAlerts", "retirementPlan",
-                "emergencyFund", "assumptions", "planScenarios", "groupTargets", "advancedFeatures",
+                "emergencyFund", "assumptions", "planScenarios", "groupTargets", "advancedFeatures", "annualIncome",
                 "p2pDefaultRecovery"}
 RISK_PROFILES = ("conservative", "balanced", "growth", "aggressive")
 # §7.7 / H10: the emergencyFund bounds
@@ -437,6 +437,8 @@ def put_setting(key):
         value = _bounded(value, "Recovery on defaulted P2P loans", 0, 100)
     if key == "marketAlerts":
         value = _market_alerts(value)
+    if key == "annualIncome":
+        value = None if value in (None, "") else _bounded(value, "Yearly income", 0, 1e10)
     if key == "taxSlabRate":
         try:
             v = float(value)
