@@ -274,3 +274,16 @@ def test_provident_fund_uses_each_years_rate():
     e = inst(d.EPF)
     v = port([e], [txn(e, d.BUY, "2021-03-10", 100000)], today=date(2023, 3, 31))["positions"][0]["value"]
     assert v == pytest.approx(100000 * 1.081 * 1.0815, abs=30)      # 8.10% for 2021-22, 8.15% for 2022-23
+
+
+def test_ppf_interest_changes_with_the_quarterly_rate():
+    from tracker import rates
+    from tracker.analytics.portfolio import epf_accrued
+    assert [round(rates.fund_year(y, True), 4) for y in (2015, 2016, 2017, 2018, 2019, 2020, 2025)] == [8.7, 8.05, 7.775, 7.8, 7.925, 7.1, 7.1]
+    # 1 lakh from 1 April 2017 to 31 March 2018: 91 days at 7.9, 184 at 7.8, 90 at 7.6
+    ts = [{"type": "BUY", "date": "2017-04-01", "amount": 100000.0}]
+    got = epf_accrued(ts, None, date(2018, 3, 31), True)
+    assert got == pytest.approx(100000 * (91 * 7.9 + 184 * 7.8 + 90 * 7.6) / 36500, abs=100000 * 0.079 / 365 + 1)
+    # a rate typed on the account counts only where none is declared yet
+    assert rates.fund_rate(date(2026, 11, 1), True, 6.9) == 7.1 and rates.fund_rate(date(2027, 1, 5), True, 6.9) == 6.9
+    assert rates.fund_rate(date(2019, 6, 1)) == 8.5 and rates.fund_rate(date(2018, 6, 1)) == 8.65

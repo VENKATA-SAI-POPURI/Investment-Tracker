@@ -5,7 +5,7 @@ applies from its date until the next row's.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 # Capital gains by tax class: (sales from, months to be long-term, short-term rate, long-term rate).
 # None for months = never long-term. None for a rate = your slab.
@@ -35,7 +35,10 @@ SURCHARGE_GAINS_CAP = 0.15
 # Interest declared for the financial year starting 1 April of the year, % a year
 EPF = {2015: 8.80, 2016: 8.65, 2017: 8.55, 2018: 8.65, 2019: 8.50, 2020: 8.50, 2021: 8.10, 2022: 8.15, 2023: 8.25,
        2024: 8.25, 2025: 8.25}
-PPF = {2015: 8.7, 2016: 8.05, 2017: 7.75, 2018: 7.8, 2019: 7.95, 2020: 7.1, 2021: 7.1, 2022: 7.1, 2023: 7.1, 2024: 7.1, 2025: 7.1}
+# PPF is set by quarter: (from, % a year). It was still 7.1 for October to December 2026
+PPF = [("2015-04-01", 8.7), ("2016-04-01", 8.1), ("2016-10-01", 8.0), ("2017-04-01", 7.9), ("2017-07-01", 7.8), ("2018-01-01", 7.6),
+       ("2018-10-01", 8.0), ("2019-07-01", 7.9), ("2020-04-01", 7.1)]
+PPF_KNOWN_TO = "2026-12-31"
 
 
 def on(rows: list[tuple], day: str) -> tuple:
@@ -48,13 +51,22 @@ def on(rows: list[tuple], day: str) -> tuple:
 
 
 def fund_rate(day: date, ppf: bool = False, own: float | None = None) -> float:
-    """The EPF or PPF rate for `day`'s financial year. A year not declared yet uses the rate saved on the account,
-    else the latest declared one."""
-    table = PPF if ppf else EPF
-    fy = day.year if day.month >= 4 else day.year - 1
-    if fy in table:
-        return table[fy]
-    return float(own) if own and fy > max(table) else table[max(table)] if fy > max(table) else table[min(table)]
+    """The EPF or PPF rate on `day`. Where none is declared yet: the rate saved on the account, else the latest one."""
+    if ppf:
+        return float(own) if own and day.isoformat() > PPF_KNOWN_TO else on(PPF, day.isoformat())[1]
+    fy, last = day.year if day.month >= 4 else day.year - 1, max(EPF)
+    return float(own) if own and fy > last else EPF[min(max(fy, min(EPF)), last)]
+
+
+def fund_year(year: int, ppf: bool = False) -> float:
+    """The rate for the whole financial year starting in `year`: the average of its months."""
+    return sum(fund_rate(date(year + (m > 12), (m - 1) % 12 + 1, 1), ppf) for m in range(4, 16)) / 12
+
+
+def ppf_changes(after: date, until: date) -> list[date]:
+    """The last day of each PPF rate between two dates."""
+    days = [date.fromisoformat(r[0]) - timedelta(days=1) for r in PPF[1:]] + [date.fromisoformat(PPF_KNOWN_TO)]
+    return [x for x in days if after < x < until]
 
 
 def surcharge(total_income: float) -> float:

@@ -28,6 +28,6 @@ Three places: **Home, Add, Review**. History, reports, family and Settings are b
 ## Worth knowing
 
 - Tax is an estimate. It leaves out brokerage and STT, the old regime's rebates and US estate or dividend tax credits.
-- EPF and PPF rates for past years are in `rates.py`; check them against EPFO and the post office once.
-- Add the new year's EPF and PPF rate, and any Budget change, to `rates.py` when announced.
+- EPF (by year) and PPF (by quarter) rates in `rates.py` were checked against published histories in December 2026.
+- Add the new year's EPF rate, a changed PPF rate (or move `PPF_KNOWN_TO` on), and any Budget change, to `rates.py` when announced.
 - Google sign-in, phone notifications and live prices cannot be tried in the build sandbox.

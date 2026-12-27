@@ -76,7 +76,7 @@ class Prices:
         fy = day.year if day.month >= 4 else day.year - 1
 
         def grow(year: int) -> float:
-            return 1 + rates.fund_rate(date(year, 4, 1), key == "PPF") / 100
+            return 1 + rates.fund_year(year, key == "PPF") / 100
         if (key, fy) not in self._funds:
             v = 1.0
             for y in range(2000, fy):

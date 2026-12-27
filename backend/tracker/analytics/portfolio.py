@@ -566,6 +566,7 @@ def epf_accrued(ts: list[dict], rate_pct: float | None, today: date, ppf: bool =
               for t in ts if t["type"] != d.CREDIT and fund_effective(t, ppf) <= anchor) + sum(_f(t["amount"]) for t in credits)
     moves = [(fund_effective(t, ppf), _f(t["amount"]) if t["type"] == d.BUY else -_f(t["amount"])) for t in ts
              if t["type"] in (d.BUY, d.SELL) and anchor < fund_effective(t, ppf) <= today]
+    moves += [(x, 0.0) for x in rates.ppf_changes(anchor, today)] if ppf else []      # interest is split where the rate changed
     year_ends = [date(y, 3, 31) for y in range(anchor.year, today.year + 1) if anchor < date(y, 3, 31) <= today]
     def daily(frm: date) -> float:
         return rates.fund_rate(frm + timedelta(days=1), ppf, rate_pct) / 100 / 365
