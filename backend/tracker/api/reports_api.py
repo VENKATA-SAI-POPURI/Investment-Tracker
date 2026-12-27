@@ -25,12 +25,16 @@ def _portfolio_label() -> str:
 
 @bp.get("/reports")
 def catalog():
+    return jsonify(catalog_view())
+
+
+def catalog_view() -> dict:
     this_fy = d.fy_of(date.today().isoformat())
     start = int(this_fy[2:6])
     years = [f"FY{y}-{str(y + 1)[2:]}" for y in range(start, start - 6, -1)]
     held = current_app.extensions["ledger"].load(g.scope)["instruments"]
     abroad = any(i.get("currency") == "USD" for i in held)
-    return jsonify({"reports": [c for c in CATALOG if abroad or c["key"] != "foreign_assets"], "years": years, "asset_classes": list(d.ASSET_CLASSES)})
+    return {"reports": [c for c in CATALOG if abroad or c["key"] != "foreign_assets"], "years": years, "asset_classes": list(d.ASSET_CLASSES)}
 
 
 @bp.get("/reports/<key>")

@@ -63,6 +63,16 @@ export interface Draft {
   category?: string | null; market?: string | null; symbol?: string | null; tenure_months?: number | null;
   choices?: { id: number; name: string }[]; suggestions?: { symbol: string; name: string; exchange: string }[]; missing?: string[]; wait?: string;
 }
+export interface Explain { value: number; put_in: number; taken_out: number; gain: number; xirr: number | null; times_in: number; times_out: number; first_date: string | null;
+  market: { where: string | null; xirr: number | null; end_value: number | null; how: string }; issues: { title: string; fix: string | null }[]; }
+export interface Sale { tax_now: number; net_cash: number; gain: number; wait: { date: string; saving: number } | null; }
+export interface Sip { id: number; name: string; amount: number; frequency: string; day_of_month: number; active: number; }
+export interface Report { key: string; title: string; description: string; filters: string[]; }
+/** What the screens behind the first ones show. */
+export interface More {
+  txns: Txn[]; cash: Cash[]; checks: Check[]; taxes: Record<string, Tax>; goals: { id: number; allocation: Record<string, number> }[]; sips: Sip[];
+  reports: { reports: Report[]; years: string[] }; groups: Record<string, Explain>; lines: Record<number, number[]>; sales: Record<number, Sale | null>;
+}
 export interface Tax {
   fy: string; years: string[]; slab_rate: number | null; people?: { owner: string; total: number; exempt_left: number }[]; total_realized: number;
   realized: { instrument_id: number; name: string; buy_date: string; sell_date: string; qty: number; cost: number; proceeds: number; gain: number; term: string }[];

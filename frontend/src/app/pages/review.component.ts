@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Api, reason } from '../data/api';
@@ -117,7 +117,6 @@ export class ReviewComponent {
   data = inject(Data);
   auth = inject(AuthService);
   private api = inject(Api);
-  private refresh = inject(ChangeDetectorRef);
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   money = money; pct = pct; num = num; rupees = rupees; day = day;
   name = (k: string) => group(k).name;
@@ -156,7 +155,9 @@ export class ReviewComponent {
   label = (d: Drag) => d.kind === 'group' ? group(d.key).name : d.name;
 
   // ── tax ──
-  tax = signal<Tax | null>(null);
+  /** The tax year picked; this year until then. */
+  private fy = signal('');
+  tax = computed<Tax | null>(() => { const t = this.data.more()?.taxes; return t ? t[this.fy()] ?? Object.values(t)[0] : null; });
   waits = computed(() => (this.tax()?.opportunities?.upcoming_long_term ?? []).filter(w => w.tax_saving > 500).slice(0, 2));
   /** Whose it is, when the whole family is on screen. */
   who(id: number) { const p = this.data.positions().find(x => x.id === id); return p && this.auth.canSwitch() && !this.auth.member() && this.auth.members().length > 1 ? ', ' + this.auth.nameOf(p.owner) : ''; }
@@ -169,7 +170,7 @@ export class ReviewComponent {
     return `${rule} ${x.remaining < 1 ? (now ? "You've used all of this year's." : 'You used all of it.') : now ? `You have ${money(x.remaining)} left until 31 March.` : `You left ${money(x.remaining)} unused.`}`;
   };
   losses = computed(() => { const s = this.tax()?.set_off; return s ? s.carry_forward_st + s.carry_forward_lt : 0; });
-  async year(fy?: string) { try { this.tax.set(await this.api.get<Tax>('/tax', { fy })); } catch { /* the rest of the page still stands */ } }
+  year(fy: string) { this.fy.set(fy); }
 
   // ── goals ──
   goal = signal<{ id?: number; name: string; target_amount: number | null; target_date: string; allocation: Record<string, number> } | null>(null);
@@ -180,23 +181,22 @@ export class ReviewComponent {
   goalRings = computed(() => { const g = this.goals().slice(0, 2); return g.length ? g.map((x, i) => ({ share: this.share(x) / 100, color: i ? 'var(--act)' : '#b3a8d4' })) : [{ share: 0, color: 'var(--track)' }]; });
   share = (g: Goal) => Math.max(1, Math.min(100, (g.current / (g.target || 1)) * 100));
   status = (g: Goal) => g.status === 'achieved' ? 'You already have it' : g.status === 'on_track' ? `On track for ${day(g.date)}` : g.extra > 0 ? `About ${money(g.extra)} more a month gets there by ${day(g.date)}` : `Heading for ${money(g.projected)} by ${day(g.date)}`;
-  async open(g: Goal | null) {
+  open(g: Goal | null) {
     this.error.set('');
     this.goal.set(g ? { id: +g.id, name: g.name, target_amount: g.target, target_date: g.date, allocation: { ...(g.allocation ?? {}) } } : { name: '', target_amount: null, target_date: '', allocation: {} });
     if (!g) return;
-    const full = (await this.api.get<{ id: number; allocation: Record<string, number> }[]>('/goals').catch(() => [])).find(x => x.id === +g.id);
-    if (full) { const f = this.goal(); if (f) { f.allocation = full.allocation; this.refresh.markForCheck(); } }
+    const full = this.data.more()?.goals.find(x => x.id === +g.id);
+    if (full) this.goal()!.allocation = { ...full.allocation };
   }
   /** Changed in place: replacing the form's object would drop what is being typed. */
   use(s: string) { const a = this.goal()!.allocation; if (a[s]) delete a[s]; else a[s] = 100; }
   async saveGoal() {
     const { id, ...body } = this.goal()!;
-    try { if (id) await this.api.put(`/goals/${id}`, body); else await this.api.post('/goals', body); this.goal.set(null); await this.data.load(); } catch (e) { this.error.set(reason(e)); }
+    try { if (id) await this.api.put(`/goals/${id}`, body); else await this.api.post('/goals', body); this.goal.set(null); this.data.saved(); } catch (e) { this.error.set(reason(e)); }
   }
-  async dropGoal() { try { await this.api.del(`/goals/${this.goal()!.id}`); this.goal.set(null); await this.data.load(); } catch (e) { this.error.set(reason(e)); } }
+  async dropGoal() { try { await this.api.del(`/goals/${this.goal()!.id}`); this.goal.set(null); this.data.saved(); } catch (e) { this.error.set(reason(e)); } }
 
   constructor() {
-    effect(() => { this.data.version(); untracked(() => void this.year()); });
     // go to what the link asked for once; fresh figures later must not move the page
     let placed = '', seen = '';
     effect(() => { const m = this.moneyIn(), ready = this.data.version() > 0; if (m && ready && m !== placed) { placed = m; untracked(() => this.place(m)); } });

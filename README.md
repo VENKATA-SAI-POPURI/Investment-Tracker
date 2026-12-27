@@ -52,7 +52,7 @@ backend/
     analytics/           the calculations, with no I/O: portfolio, history, overview, xirr, tax, goals, trace, answers;
                          forecast, simulate and mc for the retirement and goal estimates
     importers/           statement readers
-    api/                 routes
+    api/                 routes; start_api.py is what the app reads
   tests/                 offline tests
 frontend/src/app/
   data/                  server calls, sign-in, the shared store, wording and number formats
@@ -100,6 +100,16 @@ npx ng serve --proxy-config proxy.conf.json
 ```
 
 On Windows, `start.vbs` / `stop.vbs` start and stop both.
+
+## Why it is quick, and what to keep that way
+
+- The app shows the figures kept on the device first and freshens them behind. `GET /start` fills the first screens and
+  `GET /start/more` everything behind them, so moving around never waits for the network. A new screen should read from
+  `frontend/src/app/data/data.ts`, not call the server when it opens.
+- The server keeps the whole book, the stored prices and the member list in memory. `Database.rev()` goes up on every
+  write, which is how those copies know they are old, so all writes must go through `Database` and **one** server
+  process must serve the API (`--workers 1`, as in `render.yaml`).
+- Forms close when the server confirms the save; the figures follow from the next read.
 
 ## Tests
 

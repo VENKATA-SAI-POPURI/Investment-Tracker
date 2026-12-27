@@ -4,14 +4,13 @@ import { Router } from '@angular/router';
 import { Api, reason } from '../data/api';
 import { AuthService } from '../data/auth';
 import { Data } from '../data/data';
-import { Draft, Position, Txn } from '../data/types';
+import { Draft, Position } from '../data/types';
 import { day, group, money, num, pct, price, rupees, today, unit } from '../data/words';
 import { DialComponent } from '../parts/dial.component';
 import { EntriesComponent } from '../parts/entries.component';
 import { EntryFormComponent } from '../parts/entry-form.component';
 import { LineComponent } from '../parts/line.component';
 
-interface Sale { tax_now: number; net_cash: number; gain: number; wait: { date: string; saving: number } | null; }
 interface Move { units_received: number; cost_moved: number; cost_left: number; to: string; }
 
 /** One holding: what it did, what selling it would cost, every entry behind it, and the ways to correct it. */
@@ -73,7 +72,7 @@ interface Move { units_received: number; cost_moved: number; cost_left: number; 
         </form>
       }
       <h2 class="hist">Entries</h2>
-      <entry-list [rows]="txns()" (changed)="reload()" />
+      <entry-list [rows]="txns()" [empty]="data.more() ? 'No entries yet.' : 'Loading…'" />
     </div>
   } @else if (data.portfolio()) { <div class="page"><h1>This holding isn't here any more</h1></div> }`,
   styles: [`
@@ -91,9 +90,9 @@ export class HoldingComponent {
   private router = inject(Router);
   money = money; price = price; day = day; num = num; rupees = rupees;
 
-  points = signal<number[]>([]);
-  sale = signal<Sale | null>(null);
-  txns = signal<Txn[]>([]);
+  points = computed(() => this.data.more()?.lines[+this.id()] ?? []);
+  sale = computed(() => this.data.more()?.sales[+this.id()] ?? null);
+  txns = computed(() => (this.data.more()?.txns ?? []).filter(t => t.instrument_id === +this.id()));
   mode = signal<'' | 'add' | 'edit' | 'move'>('');
   plan = signal<Move | null>(null);
   error = signal('');
@@ -149,18 +148,7 @@ export class HoldingComponent {
   });
   next = computed<Partial<Draft>>(() => ({ instrument_id: this.p()!.id, asset_class: this.p()!.asset_class, name: this.p()!.name, type: ({ p2p: 'REPAYMENT', fixed_deposit: 'INTEREST', cash: 'FX_IN' } as Record<string, string>)[this.p()!.asset_class] ?? 'BUY' }));
 
-  constructor() { effect(() => { this.id(); this.data.version(); untracked(() => void this.reload()); }); }
-
-  private shown = 0;
-  async reload() {
-    const id = +this.id(), x = this.p();
-    void this.api.get<Txn[]>('/transactions', { instrument_id: id }).then(t => this.txns.set(t)).catch(() => undefined);
-    if (id !== this.shown) { this.points.set([]); this.sale.set(null); this.mode.set(''); this.shown = id; }
-    if (!x || !this.units() || !x.is_open) return;
-    if (x.symbol) void this.api.get<{ points: [string, number][] }>(`/instruments/${id}/history`).then(h => this.points.set(h.points.map(q => q[1]))).catch(() => undefined);
-    const qty = x.elss ? x.elss.unlocked_qty : x.quantity;      // a tax saver fund can only be sold after three years
-    if (qty && x.has_price && x.asset_class !== 'nps') void this.api.get<Sale>('/tax/what-if', { instrument_id: id, qty }).then(s => this.sale.set(s)).catch(() => undefined);
-  }
+  constructor() { effect(() => { this.id(); untracked(() => this.mode.set('')); }); }
 
   startEdit() {
     const x = this.p()!;
@@ -169,12 +157,12 @@ export class HoldingComponent {
   }
   async saveEdit() {
     const x = this.p()!, was: Record<string, unknown> = { ...x, last_price: x.price }, body = Object.fromEntries(Object.entries(this.e).filter(([k, v]) => (v ?? null) !== (was[k] ?? null)));
-    try { if (Object.keys(body).length) { await this.api.put(`/instruments/${x.id}`, body); await this.data.prices(!!body['symbol']); await this.data.load(); } this.mode.set(''); } catch (err) { this.error.set(reason(err)); }
+    try { if (Object.keys(body).length) { await this.api.put(`/instruments/${x.id}`, body); if (body['symbol']) void this.data.prices(true).then(() => this.data.load()); this.data.saved(); } this.mode.set(''); } catch (err) { this.error.set(reason(err)); }
   }
   async remove() {
     if (!this.sure()) { this.sure.set(true); return; }
     const k = this.p()!.group;
-    try { await this.api.del(`/instruments/${this.id()}`); await this.data.load(); void this.router.navigate(['/g', k]); } catch (err) { this.error.set(reason(err)); }
+    try { await this.api.del(`/instruments/${this.id()}`); this.data.saved(() => this.data.dropPosition(+this.id())); void this.router.navigate(['/g', k]); } catch (err) { this.error.set(reason(err)); }
   }
 
   act(a: string) { this.m = { ...this.m, action: a }; this.plan.set(null); this.error.set(''); }
@@ -183,7 +171,7 @@ export class HoldingComponent {
     const body = { ...this.m, new: { name: this.m.name } }, now = JSON.stringify(body), path = `/instruments/${this.id()}/move`;
     this.error.set('');
     try {
-      if (this.plan() && this.last === now) { await this.api.post(path, body); this.plan.set(null); this.mode.set(''); await this.data.load(); }
+      if (this.plan() && this.last === now) { await this.api.post(path, body); this.plan.set(null); this.mode.set(''); this.data.saved(); }
       else { this.plan.set(await this.api.post<Move>(path + '/preview', body)); this.last = now; }
     } catch (err) { this.error.set(reason(err)); this.plan.set(null); }
   }

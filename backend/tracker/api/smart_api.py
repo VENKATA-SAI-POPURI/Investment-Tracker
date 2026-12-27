@@ -181,9 +181,13 @@ def _expected() -> list[dict]:
 
 @bp.get("/smart/expected")
 def list_expected():
+    return jsonify(expected_view())
+
+
+def expected_view() -> dict:
     keep = ("wait", "quantity", "type")
     rows = [{**{k: v for k, v in e.items() if k not in ("entry", "options")}, **{k: e["entry"].get(k) for k in keep}} for e in _expected()]
-    return jsonify({"due": [r for r in rows if r["due"]], "coming": [r for r in rows if not r["due"]]})
+    return {"due": [r for r in rows if r["due"]], "coming": [r for r in rows if not r["due"]]}
 
 
 @bp.post("/smart/expected/confirm")

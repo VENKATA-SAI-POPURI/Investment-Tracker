@@ -10,6 +10,7 @@ import io
 import re
 import threading
 import time
+from bisect import bisect_left
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
@@ -195,7 +196,7 @@ def refresh_events(db: Database, starts: dict[str, date], max_age_hours: float =
     if not starts:
         return False
     keys = [f"EVENTS:{s}" for s in starts]
-    meta = {m["symbol"]: m for m in db.query(f"SELECT * FROM price_meta WHERE symbol IN ({','.join('?' * len(keys))})", keys)}
+    meta = _meta(db, keys)
     now = datetime.now(timezone.utc)
     todo = []
     for s, start in starts.items():
@@ -237,26 +238,48 @@ def refresh_events(db: Database, starts: dict[str, date], max_age_hours: float =
 
 def stored_events(db: Database, symbols: list[str]) -> dict[str, list[dict]]:
     symbols = sorted(set(s for s in symbols if s))
-    out: dict[str, list[dict]] = {}
-    if symbols:
-        for r in db.query(f"SELECT symbol, date, kind, value FROM price_events WHERE symbol IN ({','.join('?' * len(symbols))}) "
-                          "ORDER BY date", symbols):
-            out.setdefault(r["symbol"], []).append({"date": r["date"], "kind": r["kind"], "value": float(r["value"])})
-    return out
+    if not symbols:
+        return {}
+    kept, _ = _kept(db)
+    if "events" not in kept:
+        every: dict[str, list[dict]] = {}
+        for r in db.query("SELECT symbol, date, kind, value FROM price_events ORDER BY date"):
+            every.setdefault(r["symbol"], []).append({"date": r["date"], "kind": r["kind"], "value": float(r["value"])})
+        kept["events"] = every
+    return {s: [dict(e) for e in kept["events"][s]] for s in symbols if s in kept["events"]}
 
 
 _BG_LOCK = threading.Lock()
 _BG_RUNNING: set[str] = set()
 
 
+def _kept(db: Database) -> tuple[dict, int]:
+    """The market data already read from this database, dropped whole when any of it is written. Closes change a few
+    times a day but every screen needs years of them, so reading them again after each save was most of the wait."""
+    rev, old = db.rev("market"), db.__dict__.get("_market")
+    if not old or old[0] != rev:
+        old = db.__dict__["_market"] = (rev, {"series": {}})
+    return old[1], rev
+
+
+def _meta(db: Database, symbols: list[str]) -> dict[str, dict]:
+    kept, _ = _kept(db)
+    if "meta" not in kept:
+        kept["meta"] = {m["symbol"]: m for m in db.query("SELECT * FROM price_meta")}
+    return {s: kept["meta"][s] for s in symbols if s in kept["meta"]}
+
+
 def _stored(db: Database, symbols: list[str], start: date) -> dict[str, list[tuple[str, float]]]:
-    ph = ",".join("?" * len(symbols))
-    rows = db.query(f"SELECT symbol, date, close FROM price_history WHERE symbol IN ({ph}) AND date >= ? ORDER BY date",
-                    symbols + [start.isoformat()])
-    out: dict[str, list[tuple[str, float]]] = {s: [] for s in symbols}
-    for r in rows:
-        out[r["symbol"]].append((r["date"], r["close"]))
-    return out
+    kept, _ = _kept(db)
+    series, frm = kept["series"], start.isoformat()
+    ask = [s for s in symbols if s not in series or series[s][0] > frm]
+    if ask:
+        ph = ",".join("?" * len(ask))
+        got: dict[str, list[tuple[str, float]]] = {s: [] for s in ask}
+        for r in db.query(f"SELECT symbol, date, close FROM price_history WHERE symbol IN ({ph}) AND date >= ? ORDER BY date", ask + [frm]):
+            got[r["symbol"]].append((r["date"], r["close"]))
+        series.update({s: (frm, rows) for s, rows in got.items()})
+    return {s: series[s][1][bisect_left(series[s][1], (frm,)):] for s in symbols}
 
 
 def history_fast(db: Database, symbols: list[str], start: date, max_age_hours: float = 12,
@@ -270,8 +293,7 @@ def history_fast(db: Database, symbols: list[str], start: date, max_age_hours: f
     symbols = sorted(set(s for s in symbols if s))
     if not symbols:
         return {}
-    ph = ",".join("?" * len(symbols))
-    meta = {m["symbol"]: m for m in db.query(f"SELECT * FROM price_meta WHERE symbol IN ({ph})", symbols)}
+    meta = _meta(db, symbols)
     now = datetime.now(timezone.utc)
     missing, stale = [], []
     for sym in symbols:
@@ -307,8 +329,7 @@ def ensure_history(db: Database, symbols: list[str], start: date, max_age_hours:
     symbols = sorted(set(s for s in symbols if s))
     if not symbols:
         return {}
-    ph = ",".join("?" * len(symbols))
-    meta = {m["symbol"]: m for m in db.query(f"SELECT * FROM price_meta WHERE symbol IN ({ph})", symbols)}
+    meta = _meta(db, symbols)
     now = datetime.now(timezone.utc)
     to_fetch = []
     for s in symbols:
@@ -346,13 +367,7 @@ def ensure_history(db: Database, symbols: list[str], start: date, max_age_hours:
                           (sym, stamp, first, last)))
         if stmts:
             db.batch(stmts)
-
-    rows = db.query(f"SELECT symbol, date, close FROM price_history WHERE symbol IN ({ph}) AND date >= ? ORDER BY date",
-                    symbols + [start.isoformat()])
-    out: dict[str, list[tuple[str, float]]] = {s: [] for s in symbols}
-    for r in rows:
-        out[r["symbol"]].append((r["date"], r["close"]))
-    return out
+    return _stored(db, symbols, start)
 
 
 # ── Symbol search ──

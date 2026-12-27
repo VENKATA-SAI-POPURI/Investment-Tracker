@@ -1,5 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { fromEvent, map } from 'rxjs';
 import { AuthService } from '../data/auth';
 import { Data } from '../data/data';
 import { group, money, pct } from '../data/words';
@@ -36,7 +38,7 @@ import { ReviewComponent } from './review.component';
           <div class="next"><div><b>{{ j.title }}</b><small>{{ j.detail }}</small></div><a class="btn main" [routerLink]="j.link" [queryParams]="j.query">{{ j.go }}</a></div>
         }
       </section>
-      <aside class="right"><page-review [beside]="true" /></aside>
+      @if (wide()) { <aside class="right"><page-review [beside]="true" /></aside> }
     </div>
     } @else {
       <div class="page empty">
@@ -56,9 +58,8 @@ import { ReviewComponent } from './review.component';
     .own { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 46px; border-top: 1px solid var(--line); color: var(--soft); } .own b { color: var(--text); }
     .next { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 12px; } .next b, .next small { display: block; } .next .btn { flex: none; }
     .empty { display: grid; gap: 14px; justify-items: start; padding-top: 12vh; max-width: 480px; }
-    .right { display: none; }
     @media (min-width: 960px) {
-      .home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; padding: 14px var(--pad) 48px; } .right { display: block; }
+      .home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 72px; padding: 14px var(--pad) 48px; }
       .left { position: sticky; top: 14px; align-self: start; } ring-dial { width: 300px; } .list { margin-top: 16px; }
     }
   `],
@@ -70,6 +71,9 @@ export class HomeComponent {
   money = money; pct = pct;
   name = (k: string) => group(k).name;
   color = (k: string) => group(k).color;
+  /** Review sits beside Home on a wide screen; a phone never builds it. */
+  private room = matchMedia('(min-width: 960px)');
+  wide = toSignal(fromEvent<MediaQueryListEvent>(this.room, 'change').pipe(map(e => e.matches)), { initialValue: this.room.matches });
   private all = jobs();
   next = computed(() => this.auth.canWrite() ? this.all()[0] ?? null : null);
   rows = computed(() => (this.data.overview()?.groups ?? []).filter(g => g.value > 0.5).sort((a, b) => b.value - a.value));

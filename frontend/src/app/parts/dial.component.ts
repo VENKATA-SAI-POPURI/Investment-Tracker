@@ -12,19 +12,24 @@ const TICKS = Array.from({ length: 60 }, (_, i) => `M${at(137, i / 60)}L${at(i %
   selector: 'ring-dial',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '[class.first]': 'first' },
   template: `<svg viewBox="0 0 286 286" aria-hidden="true"><path [attr.d]="ticks" class="ticks" />
       @for (a of arcs(); track a.id) { <path pathLength="1" [attr.d]="a.d" [style.stroke]="a.color" [style.--from]="a.from" [style.--share]="a.share" [class.tap]="taps()" (click)="picked.emit(a.id)" /> }</svg>
     <div class="c"><ng-content /></div>`,
   styles: [`
     :host { display: block; position: relative; width: min(270px, 74vw); margin: 0 auto; view-transition-name: dial; }
-    svg { display: block; width: 100%; overflow: visible; } path { fill: none; stroke-width: 18; animation: draw calc(var(--share) * .7s) linear calc(var(--from) * .7s) backwards; } .tap { cursor: pointer; transition: stroke-width .15s; }
-    .ticks { stroke: #ffffff30; stroke-width: 1; animation: none; }
+    svg { display: block; width: 100%; overflow: visible; } path { fill: none; stroke-width: 18; } :host(.first) path:not(.ticks) { animation: draw calc(var(--share) * .4s) linear calc(var(--from) * .4s) backwards; } .tap { cursor: pointer; transition: stroke-width .15s; }
+    .ticks { stroke: #ffffff30; stroke-width: 1; }
     @media (hover: hover) { .tap:hover { stroke-width: 24; } }
     .c { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 2px; text-align: center; padding: 0 38px; pointer-events: none; }
     @keyframes draw { from { stroke-dasharray: 0 1; } to { stroke-dasharray: 1 0; } }
   `],
 })
 export class DialComponent {
+  /** The ring draws itself when the app opens, and is simply there every time after. */
+  private static drawn = false;
+  first = !DialComponent.drawn;
+  constructor() { DialComponent.drawn = true; }
   parts = input.required<Part[]>();
   /** Whether a part of the ring can be tapped. */
   taps = input(true);

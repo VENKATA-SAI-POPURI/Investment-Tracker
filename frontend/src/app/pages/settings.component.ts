@@ -5,12 +5,10 @@ import { Api, reason } from '../data/api';
 import { AuthService } from '../data/auth';
 import { Data } from '../data/data';
 import { Push } from '../data/push';
-import { GroupKey, Member, User } from '../data/types';
+import { GroupKey, Member, Report, Sip, User } from '../data/types';
 import { GROUPS, clock, day, money, some, today } from '../data/words';
 
-interface Report { key: string; title: string; description: string; filters: string[]; }
 interface Backup { id: number; at: string; rows: number; bytes: number; }
-interface Sip { id: number; name: string; amount: number; day_of_month: number | null; frequency: string; instrument_id: number | null; active: number; }
 
 /** Things you set once: opened one at a time, saved one at a time. */
 @Component({
@@ -37,7 +35,7 @@ interface Sip { id: number; name: string; amount: number; day_of_month: number |
           <label class="field"><span>Other income a year</span><input class="in" type="number" inputmode="numeric" min="0" name="inc" [(ngModel)]="income" /></label></div>
           <p>{{ whose() }}Income is used only to work out surcharge, which starts above ₹50 lakh.</p><div class="row2"><button class="btn main">Save tax details</button></div></form></details>
 
-      <details name="set" (toggle)="$any($event.target).open && loadSips()"><summary>Regular investments</summary>
+      <details name="set"><summary>Regular investments</summary>
         <p>The app asks you to confirm these each month. It also notices ones you make every month without setting them here.</p>
         <div class="rows">@for (s of sips(); track s.id) { <div><span class="l"><b>{{ s.name }}</b><small>{{ s.frequency === 'monthly' ? 'Day ' + s.day_of_month + ' of each month' : s.frequency }}</small></span><span class="r"><b>{{ money(s.amount) }}</b><button class="txt" (click)="stopSip(s)">{{ sure() === 'sip' + s.id ? 'Yes, stop it' : 'Stop' }}</button></span></div> }</div>
         <form class="stack" (ngSubmit)="addSip()"><label class="field"><span>Fund or account</span><select class="in" name="si" [(ngModel)]="sip.instrument_id" required><option [ngValue]="null" disabled>Choose</option>@for (p of funds(); track p.id) { <option [ngValue]="p.id">{{ p.name }}</option> }</select></label>
@@ -62,8 +60,8 @@ interface Sip { id: number; name: string; amount: number; day_of_month: number |
       <p>Last updated {{ clock(data.portfolio()?.prices?.last_refresh) }}.@if (missing().length) { No price for {{ missing().join(', ') }}; open it and add a ticker or a price. }</p>
       <button class="btn" [disabled]="data.busy()" (click)="data.prices(true)">{{ data.busy() ? 'Updating…' : 'Update prices now' }}</button></details>
 
-    <details name="set" (toggle)="$any($event.target).open && loadReports()"><summary>Excel reports</summary>
-      <label class="field yr"><span>Tax year</span><select class="in" name="fy" [(ngModel)]="fy">@for (y of years(); track y) { <option [value]="y">{{ y.slice(2) }}</option> }</select></label>
+    <details name="set"><summary>Excel reports</summary>
+      <label class="field yr"><span>Tax year</span><select class="in" name="fy" [ngModel]="fy || years()[0]" (ngModelChange)="fy = $event">@for (y of years(); track y) { <option [value]="y">{{ y.slice(2) }}</option> }</select></label>
       <div class="rows">@for (r of reports(); track r.key) { <button (click)="report(r)"><span class="l"><b>{{ r.title }}</b><small>{{ r.description }}</small></span><span class="get">Download</span></button> }</div></details>
 
     @if (auth.isAdmin()) {
@@ -128,18 +126,16 @@ export class SettingsComponent {
   alertDay = 5; remind = false;
   saveAlert() { return this.act(() => this.data.saveSetting('marketAlerts', { enabled: true, push: true, week: 10, ...this.data.settings().marketAlerts, day: this.alertDay, digest: this.remind }), 'Alerts saved.'); }
 
-  sips = signal<Sip[]>([]);
+  sips = computed(() => (this.data.more()?.sips ?? []).filter(s => s.active));
   sip = { instrument_id: null as number | null, amount: null as number | null, day_of_month: 5 };
   funds = computed(() => this.data.positions().filter(p => p.id > 0 && ['mutual_fund', 'epf', 'nps'].includes(p.asset_class)));
-  async loadSips() { const r = await this.api.get<{ sips?: Sip[]; plans?: Sip[] } | Sip[]>('/sips').catch(() => []); const l = Array.isArray(r) ? r : r.sips ?? r.plans ?? []; this.sips.set(l.filter(s => s.active)); }
-  addSip() { return this.act(async () => { await this.api.post('/sips', { ...this.sip, frequency: 'monthly', start_date: today(), active: 1 }); this.sip = { instrument_id: null, amount: null, day_of_month: 5 }; await this.loadSips(); await this.data.load(); }, 'Added. The app will ask you to confirm it each month.'); }
-  stopSip(s: Sip) { if (this.sure() !== 'sip' + s.id) { this.sure.set('sip' + s.id); return; } void this.act(async () => { await this.api.del(`/sips/${s.id}`); await this.loadSips(); await this.data.load(); }, `${s.name} stopped.`); }
+  addSip() { return this.act(async () => { await this.api.post('/sips', { ...this.sip, frequency: 'monthly', start_date: today(), active: 1 }); this.sip = { instrument_id: null, amount: null, day_of_month: 5 }; this.data.saved(); }, 'Added. The app will ask you to confirm it each month.'); }
+  stopSip(s: Sip) { if (this.sure() !== 'sip' + s.id) { this.sure.set('sip' + s.id); return; } void this.act(async () => { await this.api.del(`/sips/${s.id}`); this.data.saved(); }, `${s.name} stopped.`); }
 
-  reports = signal<Report[]>([]);
-  years = signal<string[]>([]);
+  reports = computed(() => this.data.more()?.reports.reports ?? []);
+  years = computed(() => this.data.more()?.reports.years ?? []);
   fy = '';
-  async loadReports() { if (this.reports().length) return; await this.act(async () => { const r = await this.api.get<{ reports: Report[]; years: string[] }>('/reports'); this.reports.set(r.reports); this.years.set(r.years); this.fy = r.years[0]; }); }
-  report(r: Report) { return this.act(() => this.api.file(`/reports/${r.key}/export.xlsx`, `${r.title} ${today()}.xlsx`, r.filters.includes('fy') ? { fy: this.fy } : {})); }
+  report(r: Report) { return this.act(() => this.api.file(`/reports/${r.key}/export.xlsx`, `${r.title} ${today()}.xlsx`, r.filters.includes('fy') ? { fy: this.fy || this.years()[0] } : {})); }
 
   people = signal<User[]>([]);
   person: { email: string; role: string } = { email: '', role: 'user' };

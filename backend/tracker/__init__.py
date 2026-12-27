@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import gzip
 import os
+import threading
 import time
 import traceback
 
@@ -45,7 +46,7 @@ def create_app(db: Database | None = None) -> Flask:
     app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
     if len(jwt_secret()) < 32:
         print("[auth] JWT_SECRET is short; use at least 32 random characters")
-    db = db or connect_from_env(base_dir)
+    given, db = db, db or connect_from_env(base_dir)
     run_migrations(db)
 
     directory = Directory(db)
@@ -55,7 +56,8 @@ def create_app(db: Database | None = None) -> Flask:
 
     extra = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
     CORS(app, resources={r"/api/*": {"origins": DEFAULT_ORIGINS + extra}},
-         allow_headers=["Authorization", "Content-Type", "X-View-As", "X-Portfolio"], expose_headers=["X-Session-Token"])
+         allow_headers=["Authorization", "Content-Type", "X-View-As", "X-Portfolio"], expose_headers=["X-Session-Token"],
+         max_age=7200)      # the browser asks once whether the app may call this address, not before every call
 
     @app.before_request
     def guard():
@@ -120,8 +122,10 @@ def create_app(db: Database | None = None) -> Flask:
         traceback.print_exc()
         return jsonify({"error": "Something went wrong on the server. Please try again."}), 500
 
-    from .api import activity_api, analytics_api, auth_api, family_api, forecast_api, ledger_api, markets_api, overview_api, reports_api, smart_api
+    from .api import activity_api, analytics_api, auth_api, family_api, forecast_api, ledger_api, markets_api, overview_api, reports_api, smart_api, start_api
     for bp in (auth_api.bp, ledger_api.bp, analytics_api.bp, reports_api.bp, markets_api.bp, forecast_api.bp,
-               overview_api.bp, activity_api.bp, family_api.bp, smart_api.bp):
+               overview_api.bp, activity_api.bp, family_api.bp, smart_api.bp, start_api.bp):
         app.register_blueprint(bp, url_prefix="/api")
+    if given is None:
+        threading.Thread(target=app.extensions["services"].warm, name="warm", daemon=True).start()
     return app

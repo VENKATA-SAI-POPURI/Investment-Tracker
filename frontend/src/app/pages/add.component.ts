@@ -140,8 +140,7 @@ export class AddComponent {
       this.reset();
       if (r.problems.length) this.error.set('Not added: ' + r.problems.join('; '));
       this.say(`Added ${some(r.saved, 'entry', 'entries')}.`);
-      await this.data.load();
-      void this.data.prices(true);
+      void this.data.load().then(() => this.data.prices(true));
     } catch (e) { this.error.set(reason(e)); } finally { this.reading.set(''); }
   }
   flip(id: string) { this.yes.update(s => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; }); }
@@ -171,12 +170,13 @@ export class AddComponent {
   amend(id: string, v: number | null) { this.amounts.update(a => ({ ...a, [id]: v })); }
   async confirm() {
     await this.act(async () => {
-      const r = await this.api.post<{ saved: number }>('/smart/expected/confirm', { ids: this.picked().map(e => e.id), amounts: this.amounts(), types: this.types() });
+      const ids = this.picked().map(e => e.id), r = await this.api.post<{ saved: number }>('/smart/expected/confirm', { ids, amounts: this.amounts(), types: this.types() });
+      this.data.dropExpected(ids);
       this.say(`Added ${some(r.saved, 'entry', 'entries')}.`);
     });
   }
   async skip() {
-    await this.act(async () => { const ids = this.ready().filter(e => this.off().has(e.id)).map(e => e.id); await this.api.post('/smart/expected/skip', { ids }); this.off.set(new Set()); this.say("Noted. The app won't ask about those again."); });
+    await this.act(async () => { const ids = this.ready().filter(e => this.off().has(e.id)).map(e => e.id); await this.api.post('/smart/expected/skip', { ids }); this.data.dropExpected(ids); this.off.set(new Set()); this.say("Noted. The app won't ask about those again."); });
   }
 
   // ── typed ──
@@ -202,6 +202,6 @@ export class AddComponent {
   }
   private async act(f: () => Promise<void>, reload = true) {
     this.busy.set(true); this.oops.set('');
-    try { await f(); if (reload) await this.data.load(); } catch (e) { this.oops.set(reason(e)); } finally { this.busy.set(false); }
+    try { await f(); if (reload) this.data.saved(); } catch (e) { this.oops.set(reason(e)); } finally { this.busy.set(false); }
   }
 }

@@ -1,13 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { Api } from '../data/api';
 import { AuthService } from '../data/auth';
 import { Data } from '../data/data';
 import { group, grew, holds, money, pct, rupees, shade, some, day } from '../data/words';
 import { DialComponent } from '../parts/dial.component';
-
-interface Explain { value: number; put_in: number; taken_out: number; gain: number; xirr: number | null; times_in: number; times_out: number; first_date: string | null;
-  market: { where: string | null; xirr: number | null; end_value: number | null; how: string }; issues: { title: string; fix: string | null }[]; }
 
 /** One group opened: the ring becomes its holdings, with how it did against its market. */
 @Component({
@@ -53,13 +49,12 @@ interface Explain { value: number; put_in: number; taken_out: number; gain: numb
 })
 export class GroupComponent {
   key = input.required<string>();
-  private api = inject(Api);
   private data = inject(Data);
   private auth = inject(AuthService);
   private router = inject(Router);
   money = money; pct = pct; holds = holds; grew = grew; some = some; rupees = rupees; day = day; abs = Math.abs;
   old = signal(false);
-  why = signal<Explain | null>(null);
+  why = computed(() => this.data.more()?.groups[this.key()] ?? null);
 
   /** Where the money goes first, when that isn't the holding itself. */
   into = computed(() => ({ equity_global: ', to your US account', p2p: ', to your P2P wallet' } as Record<string, string>)[this.key()] ?? '');
@@ -73,14 +68,6 @@ export class GroupComponent {
   /** "in the Nifty 500" as a label: "Nifty 500". */
   market(where: string) { const w = where.replace(/^(in|at) (the |a )?/, ''); return w[0].toUpperCase() + w.slice(1); }
   go(id: string | number) { if (+id > 0) void this.router.navigate(['/h', id]); }
-
-  constructor() {
-    effect(() => {
-      const k = this.key();
-      this.data.version();
-      untracked(() => void this.api.get<Explain>(`/overview/group/${k}`).then(w => this.why.set(w)).catch(() => this.why.set(null)));
-    });
-  }
   /** Whose it is, when the whole family is on screen. */
   who(owner: string) { return this.auth.canSwitch() && !this.auth.member() && this.auth.members().length > 1 ? `, ${this.auth.nameOf(owner)}` : ''; }
 }

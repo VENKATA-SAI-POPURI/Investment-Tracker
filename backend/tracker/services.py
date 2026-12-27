@@ -37,6 +37,15 @@ class Services:
         self._snap_written: set[tuple[str, str]] = set()
         self._snap_lock = threading.Lock()
 
+    def warm(self) -> None:
+        """Read and work out the family's figures as the server starts, so the first person in doesn't wait for it."""
+        try:
+            s = self.ledger.get_settings("", "admin")
+            self.answers(None, s)
+            self.performance(None)
+        except Exception as e:  # noqa: BLE001 — only a head start; a request works it out itself
+            print(f"[warm] skipped: {e!r}")
+
     # ── market data ──
     def usd_inr(self) -> float | None:
         raw = self.ledger.system_value("fx:USDINR")
@@ -505,7 +514,8 @@ class Services:
             ctx = self.context(scope, settings)
             data = ctx["data"]
             return tax_mod.what_if_sale(ctx["port"], data["transactions"], data["instruments"], iid, qty, price,
-                                        sell_date, slab, today=today)
+                                        sell_date, slab, today=today,
+                                        shared=self._memo("whatif-base", scope, settings, slab, today, fn=dict))
         return self._memo("whatif", scope, slab, iid, qty, price, sell_date, today, fn=build)
 
     def sips_view(self, scope: str | None) -> dict:

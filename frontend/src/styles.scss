@@ -69,8 +69,9 @@ details > summary::-webkit-details-marker { display: none; }
 
 /* moving between screens: the ring stays where it is and becomes the next one */
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
-  ::view-transition-group(dial) { animation-duration: .28s; }
+  ::view-transition { pointer-events: none; }      /* a tap during the change still counts */
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .09s; }
+  ::view-transition-group(dial) { animation-duration: .16s; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after, ::view-transition-group(*) { animation: none !important; transition: none !important; } }
 @media (min-width: 960px) { :root { --pad: 32px; } .page { padding-bottom: 64px; } }

@@ -62,6 +62,6 @@ export class OwnComponent {
     this.f.set(a ? { id: a.id, kind: a.kind, name: a.name, value: a.kind === 'loan' ? Math.round(a.value) : a.saved_value, as_of: today(), rate: a.rate, emi: a.emi, cover: a.cover, due_date: a.due_date }
       : { kind: 'bank', name: '', value: null, as_of: today(), rate: null, emi: null, cover: null, due_date: null });
   }
-  async save() { const { id, ...b } = this.f()!; try { if (id) await this.api.put(`/assets/${id}`, b); else await this.api.post('/assets', b); this.f.set(null); await this.data.load(); } catch (e) { this.error.set(reason(e)); } }
-  async remove() { if (!this.sure()) { this.sure.set(true); return; } try { await this.api.del(`/assets/${this.f()!.id}`); this.f.set(null); await this.data.load(); } catch (e) { this.error.set(reason(e)); } }
+  async save() { const { id, ...b } = this.f()!; try { if (id) await this.api.put(`/assets/${id}`, b); else await this.api.post('/assets', b); this.f.set(null); this.data.saved(); } catch (e) { this.error.set(reason(e)); } }
+  async remove() { if (!this.sure()) { this.sure.set(true); return; } try { await this.api.del(`/assets/${this.f()!.id}`); this.f.set(null); this.data.saved(); } catch (e) { this.error.set(reason(e)); } }
 }

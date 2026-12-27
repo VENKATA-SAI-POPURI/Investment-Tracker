@@ -12,9 +12,10 @@ export class Api {
   private http = inject(HttpClient);
   private url = (path: string) => environment.apiUrl + path;
 
-  get<T>(path: string, q: Query = {}): Promise<T> {
+  /** `whose` reads another member's figures ("family" for everyone's) than the one on screen. */
+  get<T>(path: string, q: Query = {}, whose?: string): Promise<T> {
     const params = Object.fromEntries(Object.entries(q).filter(([, v]) => v !== null && v !== undefined && v !== '')) as Record<string, string | number | boolean>;
-    return firstValueFrom(this.http.get<T>(this.url(path), { params }));
+    return firstValueFrom(this.http.get<T>(this.url(path), { params, headers: whose ? { 'X-Portfolio': whose } : {} }));
   }
   post<T>(path: string, body: unknown = {}): Promise<T> { return firstValueFrom(this.http.post<T>(this.url(path), body)); }
   put<T>(path: string, body: unknown): Promise<T> { return firstValueFrom(this.http.put<T>(this.url(path), body)); }
@@ -38,7 +39,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const token = auth.token();
   const setHeaders: Record<string, string> = {};
   if (token) setHeaders['Authorization'] = `Bearer ${token}`;
-  if (auth.canSwitch() && auth.member()) setHeaders['X-Portfolio'] = auth.member()!;
+  if (auth.canSwitch() && auth.member() && !req.headers.has('X-Portfolio')) setHeaders['X-Portfolio'] = auth.member()!;
   return next(req.clone({ setHeaders })).pipe(tap(r => {
     const fresh = r instanceof HttpResponse && r.headers.get('X-Session-Token');
     if (fresh) auth.renew(token, fresh);

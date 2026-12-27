@@ -86,6 +86,9 @@ class Ledger:
         self._actions_rev = 0
         self._ttl = cache_ttl
         self._lock = threading.Lock()
+        self._book: tuple | None = None
+        self._book_lock = threading.RLock()
+        self._closes: tuple[int, dict] = (-1, {})
 
     # ── cache ──
     def _bump(self):
@@ -93,16 +96,40 @@ class Ledger:
             self._version += 1
             self._cache.clear()
 
-
     def _cached(self, key, fn):
         with self._lock:
-            hit = self._cache.get(key)
-            if hit and hit[0] == self._version and time.time() - hit[1] < self._ttl:
+            now, hit = self._version, self._cache.get(key)
+            if hit and hit[0] == now and time.time() - hit[1] < self._ttl:
                 return hit[2]
         val = fn()
         with self._lock:
-            self._cache[key] = (self._version, time.time(), val)
+            if self._version == now:      # a save that landed meanwhile may not be in `val`
+                self._cache[key] = (now, time.time(), val)
         return val
+
+    def tables(self) -> dict[str, list[dict]]:
+        """Everything the family has entered, read in one trip and kept until the next write to any of it: with the
+        database across the network, trips are nearly all of the time a request takes. Shared: copy before changing."""
+        with self._book_lock:
+            rev = self.db.rev("book")
+            if self._book and self._book[0] == rev and time.time() - self._book[1] < self._ttl:
+                return self._book[2]
+            res = self.db.batch([
+                ("SELECT * FROM instruments ORDER BY id", None),
+                ("SELECT * FROM transactions ORDER BY date, id", None),
+                ("SELECT * FROM cash_movements ORDER BY date, id", None),
+                ("SELECT s.*, i.name AS instrument_name, i.asset_class FROM sip_plans s LEFT JOIN instruments i "
+                 "ON i.id = s.instrument_id ORDER BY s.active DESC, s.day_of_month, s.name", None),
+                ("SELECT * FROM goals ORDER BY target_date", None),
+                ("SELECT * FROM assets ORDER BY kind, name", None),
+                ("SELECT owner, key, value FROM user_settings", None),
+            ], atomic=False)
+            out = {k: r.rows for k, r in zip(("instruments", "transactions", "cash_movements", "sips", "goals", "assets", "settings"), res)}
+            self._book = (rev, time.time(), out)
+            return out
+
+    def _mine(self, table: str, scope: str | None) -> list[dict]:
+        return [dict(r) for r in self.tables()[table] if not scope or r["owner"] == scope]
 
     def _peek(self, key):
         """The cached value for `key` without building it: None when missing, from an older version or expired."""
@@ -120,45 +147,50 @@ class Ledger:
 
     def load(self, scope: str | None) -> dict:
         def fetch():
-            w, p = self._where(scope)
-            res = self.db.batch([
-                (f"SELECT * FROM instruments WHERE {w} ORDER BY id", p),
-                (f"SELECT * FROM transactions WHERE {w} ORDER BY date, id", p),
-                (f"SELECT * FROM cash_movements WHERE {w} ORDER BY date, id", p),
-            ], atomic=False)
-            self._known_prices(res[0].rows)
-            return {"instruments": res[0].rows, "transactions": res[1].rows, "cash_movements": res[2].rows}
+            out = {k: self._mine(k, scope) for k in ("instruments", "transactions", "cash_movements")}
+            self._known_prices(out["instruments"])
+            return out
         return self._cached(("load", scope), fetch)
 
     def _known_prices(self, instruments: list[dict]):
         """Fill in a price that hasn't been fetched yet: the same ticker's price on another holding, else its last
         stored close. Without it the holding would count at cost while the value chart used the stored close."""
-        for i in instruments:
-            if not i.get("symbol") or i.get("last_price") or i["asset_class"] == d.CASH:
-                continue
-            q = self.db.one("SELECT last_price, prev_close, last_price_at FROM instruments WHERE symbol = ? AND last_price > 0 "
-                            "ORDER BY last_price_at DESC LIMIT 1", (i["symbol"],))
-            if not q:
-                c = self.db.query("SELECT date, close FROM price_history WHERE symbol = ? ORDER BY date DESC LIMIT 2", (i["symbol"],))
-                q = {"last_price": c[0]["close"], "prev_close": c[1]["close"] if len(c) > 1 else None, "last_price_at": c[0]["date"]} if c else None
-            if q:
-                i.update(q)
+        todo = [i for i in instruments if i.get("symbol") and not i.get("last_price") and i["asset_class"] != d.CASH]
+        if not todo:
+            return
+        known: dict[str, dict] = {}
+        for i in self.tables()["instruments"]:
+            old = known.get(i["symbol"])
+            if (i["last_price"] or 0) > 0 and (not old or (i["last_price_at"] or "") > (old["last_price_at"] or "")):
+                known[i["symbol"]] = {k: i[k] for k in ("last_price", "prev_close", "last_price_at")}
+        rev = self.db.rev("market")
+        if self._closes[0] != rev:
+            self._closes = (rev, {})
+        closes = self._closes[1]
+        want = {i["symbol"] for i in todo} - known.keys()
+        ask = sorted(want - closes.keys())
+        if ask:
+            res = self.db.batch([("SELECT date, close FROM price_history WHERE symbol = ? ORDER BY date DESC LIMIT 2", (s,)) for s in ask], atomic=False)
+            closes.update({s: r.rows for s, r in zip(ask, res)})
+        for s in want:
+            c = closes[s]
+            if c:
+                known[s] = {"last_price": c[0]["close"], "prev_close": c[1]["close"] if len(c) > 1 else None, "last_price_at": c[0]["date"]}
+        for i in todo:
+            i.update(known.get(i["symbol"]) or {})
 
     def instrument(self, iid: int, scope: str | None) -> dict:
-        w, p = self._where(scope)
-        row = self.db.one(f"SELECT * FROM instruments WHERE id = ? AND {w}", [iid] + p)
+        row = next((i for i in self.tables()["instruments"] if i["id"] == iid and (not scope or i["owner"] == scope)), None)
         if not row:
             raise NotFound("Instrument not found")
-        return row
+        return dict(row)
 
     def transaction(self, tid: int, scope: str | None) -> dict:
-        w, p = self._where(scope, "t.")
-        row = self.db.one(f"SELECT t.*, i.asset_class, i.name AS instrument_name, i.currency, i.ref, i.platform "
-                          f"FROM transactions t JOIN instruments i ON i.id = t.instrument_id WHERE t.id = ? AND {w}",
-                          [tid] + p)
-        if not row:
+        row = next((t for t in self.tables()["transactions"] if t["id"] == tid and (not scope or t["owner"] == scope)), None)
+        inst = row and next((i for i in self.tables()["instruments"] if i["id"] == row["instrument_id"]), None)
+        if not inst:
             raise NotFound("Transaction not found")
-        return row
+        return {**row, "asset_class": inst["asset_class"], "instrument_name": inst["name"], **{k: inst[k] for k in ("currency", "ref", "platform")}}
 
     def transaction_rows(self, scope: str | None, filters: dict | None = None) -> list[dict]:
         """Today's GET /transactions items, newest first: each transaction plus instrument_name, asset_class,
@@ -649,7 +681,7 @@ class Ledger:
     def get_settings(self, email: str, role: str) -> dict:
         def fetch():
             owner = self.settings_owner(email, role)
-            rows = self.db.query("SELECT owner, key, value FROM user_settings WHERE owner IN (?, '__global__')", (owner,))
+            rows = [r for r in self.tables()["settings"] if r["owner"] in (owner, "__global__")]
             out = {}
             for r in sorted(rows, key=lambda r: r["owner"] != "__global__"):  # user values override global
                 try:
@@ -661,9 +693,8 @@ class Ledger:
 
     def setting_keys(self, owner: str) -> set[str]:
         """The setting keys that have a row of their own under this settings owner (an email or '__global__').
-        GET /settings reports the keys a member inherits from '__global__' with it (AMENDMENTS R8, R11). Uncached:
-        one small indexed read."""
-        return {r["key"] for r in self.db.query("SELECT key FROM user_settings WHERE owner = ?", (owner,))}
+        GET /settings reports the keys a member inherits from '__global__' with it (AMENDMENTS R8, R11)."""
+        return {r["key"] for r in self.tables()["settings"] if r["owner"] == owner}
 
     def set_setting(self, email: str, role: str, key: str, value):
         owner = self.settings_owner(email, role)
@@ -675,8 +706,7 @@ class Ledger:
 
     def system_value(self, key: str):
         def fetch():
-            row = self.db.one("SELECT value FROM user_settings WHERE owner = '__system__' AND key = ?", (key,))
-            return row["value"] if row else None
+            return next((r["value"] for r in self.tables()["settings"] if r["owner"] == "__system__" and r["key"] == key), None)
         return self._cached(("system", key), fetch)
 
     def set_system_value(self, key: str, value: str):
@@ -688,8 +718,7 @@ class Ledger:
 
     # ── goals ──
     def goals(self, scope: str | None) -> list[dict]:
-        w, p = self._where(scope)
-        return self.db.query(f"SELECT * FROM goals WHERE {w} ORDER BY target_date", p)
+        return self._mine("goals", scope)
 
     def save_goal(self, owner: str, scope: str | None, data: dict, gid: int | None = None) -> dict:
         g = _clean(data, GOAL_FIELDS)
@@ -751,9 +780,7 @@ class Ledger:
 
     # ── SIP plans ──
     def sips(self, scope: str | None) -> list[dict]:
-        w, p = self._where(scope, "s.")
-        return self.db.query(f"SELECT s.*, i.name AS instrument_name, i.asset_class FROM sip_plans s "
-                             f"LEFT JOIN instruments i ON i.id = s.instrument_id WHERE {w} ORDER BY s.active DESC, s.day_of_month, s.name", p)
+        return self._mine("sips", scope)
 
     def save_sip(self, owner: str, scope: str | None, data: dict, sid: int | None = None) -> dict:
         """Create (sid None) or update a SIP plan. `goal_id` links it to a goal of the plan's owner (the `owner`
