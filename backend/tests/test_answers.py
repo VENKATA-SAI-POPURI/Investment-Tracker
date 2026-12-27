@@ -65,7 +65,7 @@ def test_goals_short_by_a_monthly_amount():
     house = next(g for g in res["goals"] if g["name"] == "House")
     assert house["extra"] == 6200 and res["goals"][0]["name"] == "House"     # short ones first, rounded up to ₹100
     a = q(res, "goals")
-    assert a["answer"] == "1 of 2 on track" and "House needs ₹6.2K more a month" == a["detail"]
+    assert a["answer"] == "1 of 2 on track" and "House needs ₹6,200 more a month" == a["detail"]
 
 
 def test_checks_become_one_todo():

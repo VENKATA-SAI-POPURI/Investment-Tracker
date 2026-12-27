@@ -8,10 +8,6 @@ def S():
     return current_app.extensions["services"]
 
 
-def L():
-    return current_app.extensions["ledger"]
-
-
 @bp.get("/trace/txn/<int:tid>")
 def trace_txn(tid):
     return jsonify(S().trace(g.scope, S().settings(), tid))
@@ -20,8 +16,3 @@ def trace_txn(tid):
 @bp.get("/checks")
 def checks():
     return jsonify(S().checks(g.scope, S().settings()))
-
-
-@bp.get("/rules")
-def rules():
-    return jsonify(L().cash_rules())

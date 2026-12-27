@@ -17,19 +17,30 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from .. import domain as d
+from .. import rates
 from .portfolio import EPS, _f, external_flows, to_date, wallet_owners
 from .xirr import xirr
 
 # ── market comparison ──
 FD_RATE = 7.0          # % a year: a typical 1–3 year bank FD
-EPF_RATE = 8.25        # % a year: the EPFO rate for FY2024-25
 DIV_YIELD = {"NIFTY500": 1.2, "SP500": 1.4, "GOLD": 0.0}   # % a year added back to price indices (estimate)
-BENCH_LABEL = {"NIFTY500": "Nifty 500", "SP500": "S&P 500 in ₹", "GOLD": "Gold in ₹", "FD": "FD rate",
-               "EPF": "EPFO rate", "NPS": "Nifty 500 + FD mix"}
+LEG_NAME = {"NIFTY500": "the Nifty 500", "SP500": "the S&P 500", "GOLD": "gold", "FD": f"a {FD_RATE:g}% FD",
+            "EPF": "EPFO's rate", "PPF": "the PPF rate"}
 # A holding's market as legs (benchmark key, weight). NPS is roughly half equity, half bonds.
 LEGS = {"NIFTY500": [("NIFTY500", 1.0)], "SP500": [("SP500", 1.0)], "GOLD": [("GOLD", 1.0)], "FD": [("FD", 1.0)],
-        "EPF": [("EPF", 1.0)], "NPS": [("NIFTY500", 0.5), ("FD", 0.5)]}
+        "EPF": [("EPF", 1.0)], "PPF": [("PPF", 1.0)], "NPS": [("NIFTY500", 0.5), ("FD", 0.5)]}
 EQUIVALENT_PP = 0.1    # within ±0.1 percentage points a group is "in line with the market"
+
+
+def market_name(weights: dict[str, float]) -> str:
+    """The market a group is compared with, largest part first: 'in the Nifty 500 and a 7% FD', 'at EPFO's rate'."""
+    legs: dict[str, float] = defaultdict(float)
+    for key, w in weights.items():
+        for leg, share in LEGS[key]:
+            legs[leg] += w * share
+    names = [LEG_NAME[k] for k in sorted(legs, key=lambda k: -legs[k])]
+    joined = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return ("at " if set(legs) <= {"EPF", "PPF"} else "in ") + joined
 
 
 def bench_key(p: dict) -> str:
@@ -43,7 +54,7 @@ def bench_key(p: dict) -> str:
     if ac == d.COMMODITY:
         return "GOLD"
     if ac == d.EPF:
-        return "EPF"
+        return "PPF" if (p.get("category") or "").upper() == "PPF" else "EPF"
     if ac == d.NPS:
         return "NPS"
     return "FD"   # P2P and fixed deposits
@@ -51,9 +62,9 @@ def bench_key(p: dict) -> str:
 
 class Prices:
     """Benchmark price lookups: forward-filled index closes (USD ones converted to rupees), with the dividend
-    yield compounded in, and synthetic fixed-rate series for FD and EPF."""
+    yield compounded in, a fixed-rate series for FDs, and the declared yearly rates for EPF and PPF."""
 
-    def __init__(self, bench_hist: dict, fx_hist: list, fd_rate: float = FD_RATE, epf_rate: float = EPF_RATE):
+    def __init__(self, bench_hist: dict, fx_hist: list, fd_rate: float = FD_RATE):
         self.series: dict[str, tuple[list[str], list[float]]] = {}
         for key, b in (bench_hist or {}).items():
             pts = sorted(b.get("points") or [])
@@ -62,7 +73,8 @@ class Prices:
         self.usd = {k for k, b in (bench_hist or {}).items() if (b.get("currency") or "INR") == "USD"}
         fx = sorted(fx_hist or [])
         self.fx = ([p[0] for p in fx], [float(p[1]) for p in fx])
-        self.rates = {"FD": fd_rate, "EPF": epf_rate}
+        self.rates = {"FD": fd_rate}
+        self._funds: dict[tuple[str, int], float] = {}     # EPF / PPF index at 1 April of each year
         self.anchor = date(2000, 1, 1)
 
     @staticmethod
@@ -70,7 +82,22 @@ class Prices:
         i = bisect_right(s[0], iso) - 1
         return s[1][i] if i >= 0 else None
 
+    def _fund(self, key: str, day: date) -> float:
+        """₹1 left in EPF or PPF since 1 April 2000, at each year's declared rate."""
+        fy = day.year if day.month >= 4 else day.year - 1
+
+        def grow(year: int) -> float:
+            return 1 + rates.fund_year(year, key == "PPF") / 100
+        if (key, fy) not in self._funds:
+            v = 1.0
+            for y in range(2000, fy):
+                v *= grow(y)
+            self._funds[(key, fy)] = v
+        return self._funds[(key, fy)] * grow(fy) ** ((day - date(fy, 4, 1)).days / 365.0)
+
     def price(self, key: str, day: date) -> float | None:
+        if key in ("EPF", "PPF"):
+            return self._fund(key, day)
         if key in self.rates:
             return (1 + self.rates[key] / 100) ** ((day - self.anchor).days / 365.0)
         s = self.series.get(key)
@@ -89,9 +116,6 @@ class Prices:
         if y:
             px *= (1 + y / 100) ** ((day - self.anchor).days / 365.0)
         return px
-
-    def has(self, key: str) -> bool:
-        return key in self.rates or key in self.series
 
 
 def _pme(routed: list[tuple[date, float, str]], prices: Prices, today: date) -> float | None:
@@ -247,7 +271,7 @@ def group_view(port: dict, txns: list[dict], settings: dict, bench_hist: dict | 
             end = _pme(routed[g], prices, today)
             bx = xirr(fl_bench(routed[g], end, today)) if end is not None else None
             diff = (own - bx) * 100 if own is not None and bx is not None else None
-            bench = {"key": main, "label": BENCH_LABEL[main] if len(keys_used[g]) == 1 else BENCH_LABEL[main] + " mix",
+            bench = {"key": main, "where": market_name(keys_used[g]),
                      "xirr": _pct(bx), "end_value": _r(end), "diff": _r(diff),
                      "verdict": None if diff is None else "same" if abs(diff) <= EQUIVALENT_PP else "ahead" if diff > 0 else "behind",
                      "estimate": any(DIV_YIELD.get(leg, 0) for k in keys_used[g] for leg, _ in LEGS[k])}
@@ -367,9 +391,14 @@ def rebalance(groups: list[dict], targets: dict[str, float], new_money: float = 
 
 # ── suggestions (Analysis › Improve, and the top three on Home) ──
 
+def _day(iso: str, today: date) -> str:
+    x = to_date(iso)
+    return f"{x.day} {x:%b}" + ("" if x.year == today.year else f" {x.year}")
+
+
 def _money(v: float) -> str:
     a = abs(v)
-    s = f"₹{a / 1e5:.2f} L" if a >= 1e5 else f"₹{a / 1e3:.1f}K" if a >= 1e3 else f"₹{a:,.0f}"
+    s = f"₹{a / 1e7:.2f} Cr" if a >= 9_999_500 else f"₹{a / 1e5:.2f} L" if a >= 99_999.5 else f"₹{a:,.0f}"
     return ("−" if v < 0 else "") + s
 
 
@@ -392,25 +421,26 @@ def suggestions(view: dict, port: dict, tax: dict | None, today: date, slab: flo
         mv = _f(p.get("maturity_value")) or _f(p["value"])
         under = [g["label"] for g in view["groups"] if (g.get("gap") or 0) <= -2]
         out.append({"id": f"fd:maturing:{p['id']}", "rank": 1, "tone": "info", "icon": "calendar",
-                    "title": f"{p['name']} matures in {p['days_to_maturity']} days",
-                    "detail": f"{_money(mv)} comes back" + (f". Under target: {', '.join(under[:2])}" if under else ""),
+                    "title": f"{p['name']} matures " + {0: "today", 1: "tomorrow"}.get(p["days_to_maturity"], f"in {p['days_to_maturity']} days"),
+                    "detail": f"{_money(mv)} comes back to you" + (f". Under target: {', '.join(under[:2])}" if under else ""),
                     "impact": f"{_money(mv)} to place", "value": mv, "cta": "Plan it", "link": "/analysis?tab=mix"})
     # 2. tax money
     opp = (tax or {}).get("opportunities") or {}
     lt = opp.get("ltcg_harvest") or {}
-    book = _f(lt.get("suggested_booking"))
+    plan = opp.get("harvest_plan")
+    book = _f(plan["total_gain"]) if plan else _f(lt.get("suggested_booking"))      # the figure the Review page lists
     if book >= 5000 and today.month in (1, 2, 3, 10, 11, 12):
         saved = _f(lt.get("future_tax_saved")) or book * 0.125
         out.append({"id": "tax:ltcg-harvest", "rank": 2, "tone": "good", "icon": "sparkle",
-                    "title": "Book tax-free gains",
-                    "detail": f"Sell and buy back {_money(book)} of long-term gains before 31 Mar.",
+                    "title": f"Make {_money(book)} of gains tax-free",
+                    "detail": "Sell and buy back before 31 March.",
                     "impact": f"Save ≈ {_money(saved)}", "value": saved, "cta": "See lots", "link": "/tax"})
     loss = _f(opp.get("loss_harvest_offsettable"))
     if loss >= 5000:
         saved = loss * 0.2
         out.append({"id": "tax:loss-harvest", "rank": 2, "tone": "good", "icon": "receipt",
                     "title": "Use losses to cut this year's tax",
-                    "detail": f"{_money(loss)} of losses can offset gains you've booked this year.",
+                    "detail": f"{_money(loss)} of losses can cancel gains you already made this year.",
                     "impact": f"Save ≈ {_money(saved)}", "value": saved, "cta": "See which", "link": "/tax"})
     # 3. the mix
     total = _f(view["totals"]["value"])
@@ -430,7 +460,7 @@ def suggestions(view: dict, port: dict, tax: dict | None, today: date, slab: flo
         months = (today - to_date(p["first_date"])).days // 30
         out.append({"id": f"review:{p['id']}", "rank": 4, "tone": "bad", "icon": "arrowDown",
                     "title": f"Review {p['name']}",
-                    "detail": f"Down {abs(p['unrealized_pct']):.1f}% over {months} months.",
+                    "detail": f"Down {abs(p['unrealized_pct']):.1f}% on what you paid, over {months} months.",
                     "impact": _money(_f(p.get("unrealized"))), "value": abs(_f(p.get("unrealized"))), "cta": "Open",
                     "link": f"/portfolio?holding={p['id']}", "instrument_id": p["id"]})
     for p in sorted((p for p in pos if p["asset_class"] in d.TRADABLE and total > 0 and _f(p["value"]) / total > 0.15),
@@ -444,7 +474,7 @@ def suggestions(view: dict, port: dict, tax: dict | None, today: date, slab: flo
     if missing:
         out.append({"id": "data:missing-prices", "rank": 1, "tone": "warn", "icon": "alert",
                     "title": f"{len(missing)} holding{'s' if len(missing) > 1 else ''} without a price",
-                    "detail": "Valued at cost until a ticker is added: " + ", ".join(missing[:3]),
+                    "detail": ", ".join(missing[:3]) + (" and more" if len(missing) > 3 else "") + ": counted at what you paid",
                     "impact": "Values may be off", "value": 0.0, "cta": "Fix", "link": "/activity?tab=checks"})
     out.sort(key=lambda s: (s["rank"], -s["value"]))
     return out[:limit]
@@ -475,7 +505,7 @@ def group_explain(port: dict, txns: list[dict], key: str, bench_hist: dict | Non
         pin, pout, val = -sum(a for _, a in fl if a < 0), sum(a for _, a in fl if a > 0), _f(p["value"])
         own = xirr(fl + ([(today, val)] if val > EPS else []))
         holdings.append({"id": p["id"], "name": p["name"], "is_open": p.get("is_open"), "put_in": _r(pin), "taken_out": _r(pout),
-                         "value": _r(val), "gain": _r(val + pout - pin), "xirr": _pct(own), "market": BENCH_LABEL[k],
+                         "value": _r(val), "gain": _r(val + pout - pin), "xirr": _pct(own), "market": market_name({k: 1.0}),
                          "flows": len(fl), "first": min((dt for dt, _ in fl), default=None)})
     value = sum(_f(p["value"]) for p in port["positions"] if key == "all" or p["group"] == key)
     put_in = -sum(a for _, a in flows if a < 0)
@@ -483,7 +513,9 @@ def group_explain(port: dict, txns: list[dict], key: str, bench_hist: dict | Non
     own = xirr(flows + ([(today, value)] if value > EPS else []))
     end = _pme(routed, prices, today) if routed else None
     bx = xirr(fl_bench(routed, end, today)) if end is not None else None
-    used = sorted({k for _, _, k in routed})
+    used: dict[str, float] = defaultdict(float)
+    for _, a, k in routed:
+        used[k] += max(-a, 0.0)
     first = min((dt for dt, _ in flows), default=None)
     years_held = (today - first).days / 365 if first else 0
     for h in holdings:
@@ -492,10 +524,11 @@ def group_explain(port: dict, txns: list[dict], key: str, bench_hist: dict | Non
     return {
         "key": key, "label": "Everything" if key == "all" else d.GROUP_LABELS[key], "as_of": today.isoformat(),
         "value": _r(value), "put_in": _r(put_in), "taken_out": _r(taken_out), "gain": _r(value + taken_out - put_in),
-        "first_date": first.isoformat() if first else None, "years": round(years_held, 1), "flows": len(flows),
+        "first_date": first.isoformat() if first else None, "years": round(years_held, 1),
+        "times_in": sum(1 for _, a in flows if a < 0), "times_out": sum(1 for _, a in flows if a > 0),
         "xirr": _pct(own),
         "simple_pct": _r((value + taken_out - put_in) / put_in * 100) if put_in > EPS else None,
-        "market": {"labels": [BENCH_LABEL[k] for k in used], "end_value": _r(end), "xirr": _pct(bx),
+        "market": {"where": market_name(used) if used else None, "end_value": _r(end), "xirr": _pct(bx),
                    "diff_pts": _r((own - bx) * 100) if own is not None and bx is not None else None,
                    "dividend_yield": {k: DIV_YIELD[leg] for k in used for leg, _ in LEGS[k] if DIV_YIELD.get(leg)},
                    "how": "Each rupee you put in is put into the market on the same day, and each rupee you took out is "

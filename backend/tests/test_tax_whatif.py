@@ -48,7 +48,7 @@ def test_long_term_within_exemption_is_tax_free():
     assert r["price"] == 1500.0                      # D16: defaults to the position price
     assert r["sell_date"] == TODAY.isoformat() and r["fy"] == FY
     assert r["lots"] == [{"date": "2024-01-10", "qty": 100, "cost": 100000, "proceeds": 150000, "gain": 50000,
-                          "term": "LTCG", "rate_pct": 12.5, "lt_on": "2025-01-10"}]
+                          "term": "LTCG", "rate_pct": 12.5, "lt_on": "2025-01-11"}]   # 10 Jan is exactly 12 months
     assert r["wait"] is None
     assert r["effective_pct"] == 0
     assert CHARGES_NOTE in r["note"] and "30% slab incl. 4% cess" in r["note"]
@@ -257,28 +257,6 @@ def test_harvest_plan_in_opportunities_only_for_current_fy():
     assert cur["ltcg_harvest"]["future_tax_saved"] == pytest.approx(cur["ltcg_harvest"]["suggested_booking"] * 0.125)
     past = compute_tax(port, txns, inst, "FY2024-25", 0.30, today=TODAY)["opportunities"]["harvest_plan"]
     assert past == {"rows": [], "total_gain": 0.0, "future_tax_saved": 0.0, "note": f"{REBUY_NOTE} {CHARGES_NOTE}"}
-
-
-def test_harvest_insight_action_and_tax_page_quote_the_plan_they_link_to():
-    """Wave-3 review: with the exemption binding, min(gain, remaining) = 1,25,000 but the plan books 1,24,000
-    (₹1,000 buffer, FIFO, whole shares). The Tax page figure, the insight and the action all read the plan."""
-    from tracker.analytics import actions as A
-    from tracker.analytics.insights import build_insights
-    port, txns, inst = _harvest_book()
-    t = compute_tax(port, txns, inst, FY, 0.30, today=TODAY)
-    opp = t["opportunities"]
-    plan, lt = opp["harvest_plan"], opp["ltcg_harvest"]
-    assert lt["unrealized_lt_equity_gain"] > lt["remaining_exemption"] == pytest.approx(125000)   # exemption binds
-    assert lt["suggested_booking"] == plan["total_gain"] == pytest.approx(124000)
-    assert lt["future_tax_saved"] == plan["future_tax_saved"] == pytest.approx(15500)
-
-    items = build_insights(port, t, [], {"lastReviewDate": TODAY.isoformat()}, today=TODAY, sips=[], txns=txns)
-    row = next(i for i in items if i["id"] == "tax:ltcg-harvest")
-    assert row["amount"] == plan["total_gain"] and "₹1,24,000" in row["title"]
-
-    act = next(a for a in A.build_actions({"owner": "a", "tax": t}, {}, TODAY) if a["id"] == f"tax:ltcg-harvest:{FY}")
-    assert act["impact"]["amount"] == plan["future_tax_saved"]
-    assert act["meta"]["suggested_booking"] == plan["total_gain"] and "₹1,24,000" in act["title"]
 
 
 # ── W5 review: the units the pages prefill must reach the lots they name (what_if_sale sells FIFO) ──

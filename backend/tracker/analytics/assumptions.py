@@ -59,7 +59,6 @@ _CORR_MATRIX = (
     (0.05, 0.00, 0.10, 0.05, 0.10, 0.30, 0.20, 0.30, 1.00),
 )
 CORR: dict[str, dict[str, float]] = {a: {b: _CORR_MATRIX[i][j] for j, b in enumerate(KEYS)} for i, a in enumerate(KEYS)}
-CORR_NOTE = "Positive definite as specified."
 
 # Copy for forward-looking numbers (SPEC §1.9 / §6.12); forecast.HONESTY is this same object (G4).
 # `signal` labels market signals (§6.12); `cone` labels a holding's statistical range (H16).
@@ -79,13 +78,6 @@ HONESTY = {
 # the portfolio chip and /assumptions bands say the same thing instead of 0% ± 0%).
 NO_HOLDINGS_MIX: dict[str, float] = {d.SEG_MF: 1.0}
 NO_HOLDINGS_BASIS = "diversified mutual fund (no holdings yet)"
-
-
-def honesty_view(sims: int) -> dict[str, str]:
-    """HONESTY for a page that lists the labels (GET /assumptions): p50 formatted for `sims`, and the {n}
-    template of `probability` described rather than printed raw (W4 review)."""
-    return {**HONESTY, "p50": HONESTY["p50"].format(sims=f"{int(sims or 0):,}"),
-            "probability": "Chances are given as N of 100 simulated futures"}
 
 
 # ── Positions → keys ──
@@ -318,18 +310,6 @@ def typical(mu: float, sigma: float) -> float:
     return math.exp(math.log(1 + mu) - sigma * sigma / 2) - 1
 
 
-def typical_band(mu: float, sigma: float, years: float) -> dict:
-    """Annualised return over T = max(years, 1) years: the median and the 1-in-10 band, in percent."""
-    t = max(float(years or 0), 1.0)
-    if mu <= -1:
-        return {"typical": -100.0, "lo": -100.0, "hi": -100.0}
-    m = math.log(1 + mu) - sigma * sigma / 2
-    s = sigma / math.sqrt(t)
-    z = 1.2816
-    return {"typical": round((math.exp(m) - 1) * 100, 2), "lo": round((math.exp(m - z * s) - 1) * 100, 2),
-            "hi": round((math.exp(m + z * s) - 1) * 100, 2)}
-
-
 # ── Status ──
 def status_for(prob: float | None, achieved: bool = False) -> str | None:
     """'achieved' when the goal is already met; else ≥75 → 'on_track', ≥40 → 'at_risk', otherwise
@@ -340,21 +320,3 @@ def status_for(prob: float | None, achieved: bool = False) -> str | None:
         return None
     p = float(prob)
     return "on_track" if p >= STATUS_THRESHOLDS["on_track"] else "at_risk" if p >= STATUS_THRESHOLDS["at_risk"] else "off_track"
-
-
-# ── The assumption chip ──
-def chip(book: dict | None, w: dict[str, float]) -> dict:
-    """{return_pct, typical_pct, volatility_pct, inflation_pct, hash, text} for a mix.
-
-    Example text: "11.0% avg · 9.6% typical · ±12.4% · 6% inflation". When the mix holds P2P and its
-    rate was capped, the text adds "P2P capped at 12%"."""
-    book = book or effective_book(None)
-    mu, sigma = mu_sigma(w, book)
-    typ = typical(mu, sigma)
-    infl = float(book.get("inflation_pct", INFLATION * 100))
-    text = f"{mu * 100:.1f}% avg · {typ * 100:.1f}% typical · ±{sigma * 100:.1f}% · {infl:g}% inflation"
-    p2p = (book.get("segments") or {}).get(d.SEG_P2P) or {}
-    if (w or {}).get(d.SEG_P2P, 0) > 0 and p2p.get("capped"):
-        text += f" · P2P capped at {P2P_MU_CAP * 100:g}%"
-    return {"return_pct": round(mu * 100, 2), "typical_pct": round(typ * 100, 2), "volatility_pct": round(sigma * 100, 2),
-            "inflation_pct": round(infl, 2), "hash": book_hash(book), "text": text}

@@ -3,15 +3,22 @@ from __future__ import annotations
 
 import gzip
 import os
+import time
 import traceback
 
-from flask import Flask, jsonify, request
+# "Today" is the owner's day, not the server's: hosts run on UTC, where it is still yesterday until 5:30 am in India
+# (which moved due dates, holding periods and the 1 April change of financial year by a day).
+os.environ["TZ"] = os.environ.get("APP_TIMEZONE") or "Asia/Kolkata"
+if hasattr(time, "tzset"):      # not on Windows, where the PC's own clock is already local
+    time.tzset()
+
+from flask import Flask, g, jsonify, request
 from flask_cors import CORS
 
 from .db import Database, connect_from_env
 from .ledger import Forbidden, Ledger, NotFound, ValidationError
 from .migrations import run_migrations
-from .security import Directory, authenticate
+from .security import Directory, authenticate, jwt_secret
 from .services import Services
 
 DEFAULT_ORIGINS = [
@@ -20,6 +27,8 @@ DEFAULT_ORIGINS = [
     "https://my-investment-tracker.netlify.app",
 ]
 # The scheduled jobs (market scan, daily digest) authenticate with their own token (X-Job-Token), not a user session
+MAX_UPLOAD = 30 * 1024 * 1024      # the largest statement or backup accepted; unlimited requests could fill the server's memory
+MAX_PUBLIC = 16 * 1024             # before anybody has signed in
 PUBLIC_PATHS = {"/api/ping", "/api/auth/google-login", "/api/jobs/market-scan", "/api/jobs/daily-digest"}
 
 
@@ -33,6 +42,9 @@ def create_app(db: Database | None = None) -> Flask:
 
     app = Flask(__name__)
     app.json.sort_keys = False
+    app.config["MAX_CONTENT_LENGTH"] = MAX_UPLOAD
+    if len(jwt_secret()) < 32:
+        print("[auth] JWT_SECRET is short; use at least 32 random characters")
     db = db or connect_from_env(base_dir)
     run_migrations(db)
 
@@ -43,13 +55,24 @@ def create_app(db: Database | None = None) -> Flask:
 
     extra = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
     CORS(app, resources={r"/api/*": {"origins": DEFAULT_ORIGINS + extra}},
-         allow_headers=["Authorization", "Content-Type", "X-View-As", "X-Portfolio"])
+         allow_headers=["Authorization", "Content-Type", "X-View-As", "X-Portfolio"], expose_headers=["X-Session-Token"])
 
     @app.before_request
     def guard():
         if not request.path.startswith("/api/") or request.method == "OPTIONS" or request.path in PUBLIC_PATHS:
+            request.max_content_length = MAX_PUBLIC
             return None
         return authenticate(directory)
+
+    @app.after_request
+    def protect(resp):
+        # Answers are private money data: never stored by a browser or proxy, never shown as a page or inside one
+        resp.headers.update({"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+                             "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+                             "Strict-Transport-Security": "max-age=31536000"})
+        if g.get("renewed") and resp.status_code < 400:
+            resp.headers["X-Session-Token"] = g.renewed
+        return resp
 
     @app.after_request
     def compress(resp):
@@ -84,6 +107,10 @@ def create_app(db: Database | None = None) -> Flask:
     def route_missing(_e):
         return jsonify({"error": "Not found"}), 404
 
+    @app.errorhandler(413)
+    def too_large(_e):
+        return jsonify({"error": "That file is too large (30 MB at most)"}), 413
+
     @app.errorhandler(405)
     def method_missing(_e):
         return jsonify({"error": "Method not allowed"}), 405
@@ -93,8 +120,8 @@ def create_app(db: Database | None = None) -> Flask:
         traceback.print_exc()
         return jsonify({"error": "Something went wrong on the server. Please try again."}), 500
 
-    from .api import activity_api, analytics_api, auth_api, forecast_api, ledger_api, markets_api, overview_api, reports_api
+    from .api import activity_api, analytics_api, auth_api, family_api, forecast_api, ledger_api, markets_api, overview_api, reports_api, smart_api
     for bp in (auth_api.bp, ledger_api.bp, analytics_api.bp, reports_api.bp, markets_api.bp, forecast_api.bp,
-               overview_api.bp, activity_api.bp):
+               overview_api.bp, activity_api.bp, family_api.bp, smart_api.bp):
         app.register_blueprint(bp, url_prefix="/api")
     return app

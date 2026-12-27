@@ -8,7 +8,7 @@ from datetime import date, timedelta
 
 from .. import domain as d
 from .assumptions import RISK_FREE  # ~ Indian 1-year T-bill; one source in the Assumption Book
-from .portfolio import (EPF_DEFAULT_RATE, EPS, epf_accrued, epf_balance, fd_accrued, fd_value, p2p_repaid, p2p_write_down_from,
+from .portfolio import (EPS, is_ppf, epf_accrued, epf_balance, fd_accrued, fd_value, p2p_repaid, p2p_write_down_from,
                         run_fifo, to_date, usd_of, deposit_rates, p2p_wallets, _f)
 from .xirr import xirr
 
@@ -42,8 +42,9 @@ def _range_start(rng: str, first: date, today: date) -> date:
 
 def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[str, list], fx_hist: list,
                   bench_hist: dict[str, dict], today: date | None = None, rng: str = "ALL",
-                  usd_inr: float | None = None, p2p_recovery: float | None = None, cash: list[dict] | None = None) -> dict:
-    """Daily value history, returns, risk and benchmarks. Today's value uses the same prices and USD/INR rate as
+                  usd_inr: float | None = None, p2p_recovery: float | None = None, cash: list[dict] | None = None,
+                  every_day: bool = False) -> dict:
+    """Daily value history, returns, risk and benchmarks. `series` is thinned for drawing unless `every_day`. Today's value uses the same prices and USD/INR rate as
     compute_portfolio (`usd_inr`, each holding's last price), so the two engines agree on today."""
     today = today or date.today()
     if not txns:
@@ -168,11 +169,17 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
         elif ac == d.FIXED_DEPOSIT:
             steps[iid] = Series([(dt, fd_value(inst, ts, to_date(dt))) for dt in dates])
         elif ac == d.EPF:
-            rate = _f(inst.get("rate")) or EPF_DEFAULT_RATE
+            rate, ppf = _f(inst.get("rate")) or None, is_ppf(inst)
             pts = []
-            for dt in dates:
+            # points where the interest per day can change too: each month's first day (money starts earning) and
+            # 31 March (uncredited interest joins the balance)
+            ends = {date(y, m, dd).isoformat() for y in range(to_date(dates[0]).year, today.year + 1)
+                    for m, dd in [(3, 31), *((k, 1) for k in range(1, 13))]}
+            for dt in sorted({*dates, *(e for e in ends if dates[0] < e <= today_iso)}):
                 upto = [t for t in ts if str(t["date"])[:10] <= dt]
-                pts.append((dt, (epf_balance(upto), epf_accrued(upto, rate, to_date(dt)), rate)))
+                acc = epf_accrued(upto, rate, to_date(dt), ppf)
+                # interest per day until the next point (the rate of growth itself is constant between points)
+                pts.append((dt, (epf_balance(upto), acc, epf_accrued(upto, rate, to_date(dt) + timedelta(days=1), ppf) - acc)))
             steps[iid] = Series(pts)
 
     def inst_value(iid: int, iso: str, day: date) -> tuple[float, float]:
@@ -215,11 +222,11 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
             i = bisect_right(steps[iid].dates, iso) - 1
             if i < 0:
                 return 0.0, 0.0
-            bal, acc, rate = steps[iid].vals[i]
+            bal, acc, per_day = steps[iid].vals[i]
             if bal <= EPS:
                 return 0.0, 0.0
             # between entries the interest due grows on the running balance (as epf_accrued does)
-            acc += bal * rate / 100 * (day - to_date(steps[iid].dates[i])).days / 365
+            acc += per_day * (day - to_date(steps[iid].dates[i])).days
             return bal + max(acc, 0.0), bal
         if ac == d.FIXED_DEPOSIT:
             fv = steps[iid].at(iso)
@@ -228,8 +235,7 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
             if fv["value"] and inst.get("rate"):
                 mat = to_date(inst["maturity_date"]) if inst.get("maturity_date") else None
                 end = min(day, mat) if mat else day
-                acc = max(fd_accrued(fv["principal"], _f(inst["rate"]), first_day[iid], end) - fv["principal"] - fv["payouts"], 0.0)
-                return fv["principal"] + acc, fv["principal"]
+                return fd_accrued(fv["balance"], _f(inst["rate"]), fv["anchor"], end), fv["principal"]
             return fv["value"], fv["principal"]
         return 0.0, 0.0
 
@@ -280,9 +286,11 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
         # the first day: money went in and closed at the day's value (a buy above the close is a loss)
         rets.append((days[0], values[0] / flows[0] - 1))
     for i in range(i0 + 1, len(days)):
-        prev = values[i - 1]
-        if prev > EPS:
-            rets.append((days[i], (values[i] - flows[i]) / prev - 1))
+        # money put in works from the start of the day and money taken out leaves at its end, so the day's return is
+        # measured on everything at work that day: a large buy into a small portfolio can't show a fall over 100%
+        base = values[i - 1] + max(flows[i], 0.0)
+        if base > EPS:
+            rets.append((days[i], (values[i] + max(-flows[i], 0.0)) / base - 1))
     idx, index_series = 1.0, [(days[i0], 1.0)]
     for day, r in rets:
         if day == days[i0]:
@@ -388,7 +396,7 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
 
     # ── series, downsampled for transport ──
     window = list(range(i0, len(days)))
-    step = max(1, len(window) // 400)
+    step = 1 if every_day else max(1, len(window) // 400)
     picks = window[::step]
     if picks[-1] != window[-1]:
         picks.append(window[-1])

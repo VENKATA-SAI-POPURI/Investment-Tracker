@@ -1,0 +1,27 @@
+# Once a week, look for newly discovered problems in the packages the app is built on. A failure is emailed to the
+# repository's owner; the fix is usually raising the version it names.
+name: Security
+
+on:
+  schedule:
+    - cron: "17 4 * * 0"
+  workflow_dispatch:
+  push:
+    paths: ["backend/requirements.txt", "frontend/package-lock.json", ".github/workflows/security.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install pip-audit && pip-audit -r backend/requirements.txt
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm audit --audit-level=high
+        working-directory: frontend

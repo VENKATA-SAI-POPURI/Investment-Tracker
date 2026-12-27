@@ -1,101 +1,85 @@
 # Investment Tracker
 
-A family portfolio tracker for Indian investors: stocks (India and US), mutual funds, gold/silver ETFs, P2P loans,
-fixed deposits, EPF, NPS and a USD broker wallet. It answers, in order: **am I OK, am I on track, what should I do
-now, why did it move, what exactly do I own.** Each family member signs in to their own portfolio; admins switch
-between members or see the whole family.
+A family's investments in one picture: Indian and US stocks, mutual funds, gold and silver, P2P loans, fixed deposits,
+EPF, PPF and NPS, with bank balances, property, insurance and loans beside them. Made for a handful of people, mostly
+on a phone.
 
-- **Frontend:** Angular 19 (standalone components, signals, OnPush, lazy routes), deployed on Netlify. Installable as a PWA.
-- **Backend:** Flask API (`backend/tracker`), deployed on Render. Data in Turso (libSQL) or a local SQLite file.
+- **Frontend:** Angular 22 on Netlify, installable on a phone.
+- **Backend:** Flask on Render. Data in Turso (libSQL) or a local SQLite file.
 
-## What it does
+## The app
 
-Navigation follows the questions: **Home · Portfolio · Plan · Actions · Markets**, with Activity, Tax, Reports and
-Settings under More. Every page uses one tier grammar (T0 verdict, T1 the few things that matter, T2 why, T3 detail),
-one status vocabulary (good / watch / act / unset) and labels every forward-looking number as an estimate.
-
-| Page | What it answers |
+| Screen | What it is for |
 |---|---|
-| **Home** `/` | The answer ladder from one `/brief` call: a status headline and value, five vitals (Data freshness, Emergency cushion, Risk vs profile, Mix vs target, Money at risk), the top ranked actions, on-track cards (plan, you vs Nifty 50 on your own cash flows, SIP habit), a context line (market correction, tax window, review due), why it moved, where the money is, money coming in and going out over the next 90 days |
-| **Actions** `/actions` | Every recommendation ranked by real rupees into Now / This month / Worth considering / Good news, with Planned, Done and Snoozed. Plan, snooze, mark done or dismiss each one; SIP buys, FD redeploys and harvests are detected and marked done automatically. Deploy-money planner, tax moves, follow-through score, a six-step quarterly review (`?tab=review`) with health check-up, and an optional AI analyst |
-| **Plan** `/plan` | Overview (portfolio fan chart, funding stack: cushion, earmarked goals, free money; SIP needed vs invested; what moves the needle), Goals (chance of success, SIP needed in 75 of 100 futures, linked SIPs), Retirement (corpus, chance of reaching it and of the money lasting to life expectancy, EPF/NPS as products, depletion age), Scenarios (up to five saved what-ifs compared on common random numbers) |
-| **Portfolio** | **Holdings** (`/holdings/all` and one page per class, column chooser, XIRR and total return), **Performance** (TWR/XIRR vs Nifty 50 / Nifty 500 / S&P 500 / gold, attribution, assumptions check, income), **Risk & mix** `/risk` (risk profile, target mix, rebalance planner with tax-ordered sells and let-FDs-mature, stress tests by β with the effect on your plan, value at risk, correlation, concentration). Class pages for P2P, FDs, USD wallet, EPF and NPS lead with what can go wrong in that class |
-| **Holding** `/holding/:id` | Verdict, its own actions, chart, one signal vocabulary (trend, momentum, Wilder RSI, labelled "price pattern, not a forecast"), statistical price range, FIFO lots with long-term dates, plan-a-sale with the tax |
-| **Tax** `/tax` | FY estimate on FIFO lots (STCG/LTCG, set-off, ₹1.25 L exemption, slab and cess), ways to save (loss harvest, tax-free LTCG harvest plan, wait-for-long-term), what-if sale for any holding |
-| **Activity** | Transactions (paged, searchable), Cash flows (past 24 and next 12 months on one axis), Recurring plans (this month's money, SIP adherence, planned vs actual, arriving money), Import |
-| **Markets** `/markets` | Today, Ideas (Nifty 200 one-week / one-month signals), Watchlist & IPOs; a calm-playbook banner in a correction or crash; push alerts for big moves |
-| **Reports** `/reports` | Portfolio summary, holdings, valuation history, performance review, XIRR, capital gains, ITR Schedule 112A, unrealised gains, income, transactions, holding statement, cash flow; Excel export and print to PDF |
-| **Settings** `/settings` | Profile & emergency cushion, alerts and the daily digest, prices & tickers, family, editable assumptions (return, volatility, inflation per class). An admin editing a member's view edits that member's settings |
-| **Bell and digest** | Do-now actions and events within 7 days, seen state per person; a daily push at 09:15 IST of up to three do-now actions not pushed before |
-| **Imports** | CAS PDF (CAMS / KFintech, NSDL NPS, demat check) via `casparser`; Zerodha Kite tradebook; EPF passbook; CSV template; LenDenClub reports. CSV and CAS commits are atomic |
+| **Home** | What everything is worth, how each group grew (drag across to see any past day), and the one thing that needs you |
+| **Add** | Hand over any statement (mutual fund CAS, Zerodha tradebook, EPF passbook, LenDen report), confirm what was due, or type "bought 10 Infosys at 1500" |
+| **Review** | Your mix against your plan and where new money should go, the market on the same days, tax, goals |
+| A group, a holding | Tap a layer, then a holding: its price against your cost, tax if you sold, every entry and what that entry did |
+| **History, Settings** | Behind the name at the top, with the family switcher, Excel reports and backups |
 
-Old URLs (`/forecast?tab=…`, `/goals`, `/insights`, `/analytics`, `/admin`) redirect to their new homes.
+Each person signs in with Google and sees their own; an admin can see and change everyone's; a guest can only look.
+
+## How the figures are worked out
+
+- Everything comes from dated entries. **Gain = worth now + taken out − put in**, for one holding, a group or the family.
+- **A year** is XIRR: the yearly rate that turns those dated payments into today's worth.
+- **The market** is the same payments put in the matching index on the same days (Nifty 500, S&P 500 in rupees, gold,
+  an FD rate, the declared EPF and PPF rates).
+- **Tax** is an estimate on first-in-first-out lots: holding periods, set-off, losses carried forward, the yearly
+  exemption, prices on 31 January 2018, buybacks, surcharge and cess.
+- **Every government rate is in `backend/tracker/rates.py`, by date.** After a Budget or an EPFO announcement, add a row there.
+- Bank balances, property, insurance and loans count in what you are worth, never in returns.
 
 ## Project layout
 
 ```
 backend/
-  app.py                 gunicorn entry point (app:app)
-  manage.py              backup / migrate / verify / status commands
+  app.py, manage.py      entry point; backup, migrate, verify, key commands
   tracker/
-    db.py                SQLite + Turso clients (atomic batches)
-    migrations.py        versioned schema migrations (incl. one-time legacy import)
-    ledger.py            scoped reads, validated writes, paging, atomic bulk import, action log, KPI snapshots
-    security.py          Google sign-in, JWT sessions, roles
-    prices.py            Yahoo Finance + AMFI quotes and cached daily history
-    services.py          memoised use-cases: one shared context per scope, then brief, actions, plan, risk, tax…
-    notices.py           the bell and the daily digest
-    markets.py           Nifty 200 scan, market state (correction / crash)
-    analytics/           pure engines (no I/O):
-      portfolio, history, xirr      FIFO lots, valuation, TWR / XIRR, benchmarks
-      assumptions                   the Assumption Book: return, volatility, correlation, inflation per class
-      actions, brief, insights      ranked actions with follow-through; the Home brief; rule catalogue
-      goals, mc, plans              goal projection and funding; Monte Carlo helpers; SIP schedule and adherence
-      simulate, forecast            correlated per-class Monte Carlo; projection, retirement, cash flow, stress
-      scenarios, calibration        plan compare and sensitivities; how past projection bands held up
-      quant, signals, optimizer     risk v2 and holding outlook; one signal vocabulary; target mix suggestions
-      tax, calendar, story, health  tax + what-if + harvest plan; 90-day upcoming; narratives; check-up score
-    data/festivals.json  festival dates for the money calendar (extend before they run out; a test warns)
-    reports.py           reports centre (one table shape, Excel export)
-    importers/           CAS, LenDen, Kite, EPF and CSV parsers
-    api/                 Flask blueprints
-  tests/                 pytest suite (offline)
+    ledger.py            validated reads and writes of entries
+    migrations.py        versioned schema
+    rates.py             tax rules and declared rates, by date
+    smart.py             which statement is this, what is due, typed sentences
+    moves.py, assets.py  demergers, mergers, transfers; what you own outside investments
+    backups.py           daily copies and restore
+    prices.py            Yahoo Finance and AMFI prices
+    services.py          one shared, cached read of the portfolio behind every screen
+    notices.py, push.py, markets.py   reminders and price alerts
+    reports.py           Excel reports
+    analytics/           the calculations, with no I/O: portfolio, history, overview, xirr, tax, goals, trace, answers;
+                         forecast, simulate and mc for the retirement and goal estimates
+    importers/           statement readers
+    api/                 routes
+  tests/                 offline tests
 frontend/src/app/
-  core/                  API client and models, auth, store (signals), ActionService and ActionRunner, formatting
-  shared/priority/       the priority grammar: status badge, verdict card, vital chip, action card, assumption chip
-  shared/                charts, transaction form, rebalance planner, what-if sale, nav list, dialogs, icons
-  layout/                app shell (question navigation, portfolio switcher, prices pill, bell, mobile bottom bar)
-  features/              one folder per page (overview = Home, actions, plan, holdings, performance, risk, tax, …)
-design/next-gen/         SPEC.md, WAVES.md and AMENDMENTS.md (AMENDMENTS wins where they differ)
+  data/                  server calls, sign-in, the shared store, wording and number formats
+  parts/                 the layers chart, entry form, entry list, frame
+  pages/                 one file per screen
+design/redesign/PROGRESS.md   decisions and what is left; design/next-gen and the mockups are history
 ```
 
-## Data model
+## Data
 
-Everything is a **ledger**: `instruments` (a stock, fund, ETF, P2P loan, FD, EPF, NPS or the USD wallet) and
-`transactions` (BUY, SELL, DIVIDEND, INTEREST, REPAYMENT, MATURITY, FX_IN, FX_OUT, plus CREDIT for EPF interest and
-BONUS / SPLIT corporate actions). `cash_movements` keeps capital flows and the P2P escrow; entries created from a
-transaction are linked to it and follow edits and deletes.
+`instruments` (what you hold) and `transactions` (what happened to it) are the ledger. `cash_movements` keeps money
+moved between your bank and your investments; rows made from an entry follow its edits and deletion. `assets` keeps what
+you own and owe outside investments. The two sides of a demerger, merger or family transfer are linked and undone together.
+An entry you confirmed because it was due is replaced by the real one when a statement brings it.
 
-Planning and follow-through tables:
+The original per-asset tables were copied into the ledger once by migration 2 and are never changed.
+`python manage.py verify` re-checks their totals.
 
-- `sip_plans`: recurring investments you intend to make, each optionally linked to a goal (`goal_id`). They drive
-  adherence, "due now", the forecasts and the cash-flow calendar. A plan linked to a goal funds that goal only.
-- `goals` and `user_settings`: target allocation, risk profile, retirement plan, emergency cushion, assumption
-  overrides, saved plan scenarios, alerts. Settings are per member, falling back to the family's.
-- `action_log`: one row per action and person (open, planned, snoozed, done, dismissed, expired; first seen, evidence,
-  seen and pushed stamps). It is written without bumping the ledger version, so recording what you did keeps every
-  cached figure warm.
-- `kpi_snapshots`: one row per person per day (status, vitals, plan chances, the one-year projection band), so Home can
-  say what changed since you last looked and calibration can check old bands against what happened.
+A copy of all data is saved daily (two weeks of days, a year of months) and can be restored in Settings.
 
-Forecasts are Monte Carlo over correlated monthly returns per asset class, with SIPs routed to their class, FD/P2P/EPF
-at their own rates, lock-ins, and a glide path into retirement. Return and volatility come from one Assumption Book
-(editable in Settings), blended with the portfolio's own record once it has history; every projection states its
-assumptions and is an estimate, not a promise.
+## Security
 
-The original per-asset tables (`equity`, `mutual_funds`, `p2p`, …) are copied into the ledger once by migration 2,
-which checks control totals before writing and never modifies the old tables. `python manage.py verify` re-checks
-those totals at any time.
+- Google signs people in, and only addresses an admin has added get a session. Every request checks the family list again.
+- Members reach only their own entries, guests can only look, and only admins manage people and backups. `tests/test_security.py`
+  attacks each of these rules on every push.
+- A session ends after 30 days unused and after 180 days at most. Settings can end every session at once, for a lost phone.
+- `netlify.toml` limits what the page may run and contact. If the API's address changes, change it there too.
+- Keys belong in the hosts' settings, never in this repository. A key that was ever committed must be replaced: deleting the
+  file leaves it in the history.
+- `.github/workflows/security.yml` checks the packages for known problems every week.
 
 ## Run locally
 
@@ -119,7 +103,6 @@ On Windows, `start.vbs` / `stop.vbs` start and stop both.
 ```bash
 cd backend && python -m pytest -q        # offline; includes a reconciliation test against backups/turso-*.sqlite if present
 cd frontend && npx ng build              # strict template type-checking
-cd frontend && npm run check             # ngc over every app file, including components no route loads yet
 ```
 
 For a UI check against mocked data, build with `npx ng build --configuration development`; the default build points
@@ -141,20 +124,19 @@ python manage.py job-token   # secret for the scheduled jobs
 Two GitHub workflows call the API with the job token:
 
 - `.github/workflows/market-scan.yml` calls `POST /api/jobs/market-scan` every 30 minutes while NSE is open. It
-  refreshes prices, warms the Markets page and sends price alerts.
-- `.github/workflows/daily-digest.yml` calls `POST /api/jobs/daily-digest` every day at 09:15 IST. It pushes each
-  person who turned the digest on up to three do-now actions they have not been pushed before (a retry sends nothing
-  twice).
+  refreshes prices and sends an alert when a holding moves sharply.
+- `.github/workflows/daily-digest.yml` calls `POST /api/jobs/daily-digest` every day at 09:15 IST. It reminds each
+  person who turned it on of up to three things that newly need doing, each sent once.
 
 To turn them on:
 
 1. On the API host, set `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (from `manage.py vapid-keys`) and `JOB_TOKEN`
    (from `manage.py job-token`).
 2. In the GitHub repository, add the secrets `API_URL` (the API's base URL) and `JOB_TOKEN` (the same value).
-3. On each phone or computer, open Settings → Alerts → Turn on notifications (and the daily digest if wanted). On an
+3. On each phone or computer, open Settings, then Alerts, and turn them on (and the morning reminder if wanted). On an
    iPhone, add the app to the Home Screen first and open it from there.
 
-Without the keys, alerts and actions still appear under the bell; without the secrets, nothing is scheduled.
+Without the keys or the secrets nothing is sent; what needs doing still shows on Home.
 
-Environment variables are listed in `backend/.env.example`. Secrets (Turso token, JWT secret, AI keys) belong in the
+Environment variables are listed in `backend/.env.example`. Secrets (Turso token, JWT secret) belong in the
 Render dashboard or a local `.env`, never in the repository.

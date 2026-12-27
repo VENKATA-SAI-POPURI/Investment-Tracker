@@ -4,4 +4,4 @@ from tracker import create_app
 app = create_app()
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5002, host="0.0.0.0", use_reloader=False)
+    app.run(port=5002)      # this computer only, and never with the debugger, which can run any code

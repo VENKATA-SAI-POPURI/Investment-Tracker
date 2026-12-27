@@ -1,16 +1,22 @@
 """Indian capital-gains estimate per financial year, plus harvesting opportunities.
 
 Rules encoded (resident individual, as amended by Finance (No.2) Act 2024):
+  * Holding periods are calendar months ("more than 12 months"), so leap years don't shift them.
   * Listed equity / equity MFs (s.111A/112A): long-term if held > 12 months.
     STCG 20% (15% for transfers before 23-Jul-2024); LTCG 12.5% (10% before) above an annual
     exemption of ₹1.25 lakh (₹1 lakh up to FY2023-24).
   * Foreign equity / overseas FoFs: long-term if held > 24 months, LTCG 12.5% (20% before
     23-Jul-2024); short-term gains at slab rate.
   * Other listed units (gold/silver ETFs): long-term if held > 12 months, LTCG 12.5%; STCG at slab.
-  * Specified (debt) MFs: slab rate regardless of holding period.
-  * Same-day equity round trips: speculative business income at slab rate.
+    Units bought from 1-Apr-2023 and sold before 1-Apr-2025 were "specified" units (s.50AA): slab rate.
+  * Debt MFs bought from 1-Apr-2023: slab rate regardless of holding period. Older units: long-term if
+    held > 24 months, LTCG 12.5% (before 23-Jul-2024: > 36 months, 20%; indexation is not modelled).
+  * Same-day equity round trips: speculative business income at slab rate. A speculative loss reduces only
+    speculative gains, and capital losses never reduce speculative income.
   * Short-term losses set off against any capital gain; long-term losses only against LTCG.
-  * Health & education cess 4% on the computed tax. Surcharge is not modelled.
+    Losses left over are brought forward for 8 years (assumes the returns were filed on time).
+  * Health & education cess 4% on the computed tax. Surcharge applies once the owner's other income is
+    known (setting `annualIncome`); marginal relief is not modelled.
 This is an estimate for planning, not tax advice.
 
 Also here (SPEC §6.9, AMENDMENTS G11):
@@ -31,13 +37,11 @@ from collections import defaultdict
 from dataclasses import asdict
 from datetime import date, timedelta
 
-from .. import domain as d
-from .portfolio import EPS, RealizedLot, elss_unlock, run_fifo, to_date, _f
+from .. import domain as d, rates
+from .portfolio import EPS, RealizedLot, elss_unlock, run_fifo, to_date, with_principal, _f
 
-CUTOFF = "2024-07-23"
-CESS = 0.04
-EQUITY_EXEMPTION_NEW = 125000.0
-EQUITY_EXEMPTION_OLD = 100000.0
+CARRY_YEARS = rates.CARRY_YEARS
+CESS = rates.CESS
 
 WAIT_WINDOW_DAYS = 90         # what_if_sale: hint to wait when a consumed lot turns long-term within this
 MAX_AHEAD_DAYS = 365          # what_if_sale: furthest sell_date accepted
@@ -52,41 +56,65 @@ class WhatIfError(ValueError):
     """A what-if sale that cannot be priced; the API maps it (a ValueError) to 400 with this message."""
 
 
-def rule_for(tax_class: str, sell_date: str) -> dict:
-    post = sell_date >= CUTOFF
-    if tax_class == d.TAX_EQUITY:
-        return {"lt_days": 365, "st_rate": 0.20 if post else 0.15, "lt_rate": 0.125 if post else 0.10, "exempt": True}
-    if tax_class == d.TAX_FOREIGN:
-        return {"lt_days": 730, "st_rate": None, "lt_rate": 0.125 if post else 0.20, "exempt": False}
-    if tax_class == d.TAX_LISTED_OTHER:
-        return {"lt_days": 365 if post else 1095, "st_rate": None, "lt_rate": 0.125 if post else 0.20, "exempt": False}
-    return {"lt_days": None, "st_rate": None, "lt_rate": None, "exempt": False}  # debt / other: slab
+def rule_for(tax_class: str, sell_date: str, buy_date: str | None = None) -> dict:
+    """The holding period (`lt_months`, None = never long-term) and rates for a sale on `sell_date`. `buy_date`
+    matters for debt funds and gold/silver ETFs, whose rules changed for units bought from 1-Apr-2023."""
+    slab = {"lt_months": None, "st_rate": None, "lt_rate": None, "exempt": False}
+    key = tax_class
+    if tax_class == d.TAX_DEBT and buy_date and buy_date < rates.SPECIFIED_FROM:
+        key = "debt_old"
+    if tax_class == d.TAX_LISTED_OTHER and buy_date and buy_date >= rates.SPECIFIED_FROM and sell_date < rates.SPECIFIED_NARROWED:
+        return slab
+    if key not in rates.CAPITAL_GAINS:
+        return slab
+    _, months, st, lt = rates.on(rates.CAPITAL_GAINS[key], sell_date)
+    return {"lt_months": months, "st_rate": st, "lt_rate": lt, "exempt": tax_class == d.TAX_EQUITY}
+
+
+def long_term_from(buy_date: str, months: int) -> date:
+    """The first day a sale is long-term: the day after the units have been held exactly `months` months
+    ("more than 12 months"). A 29 February purchase completes its years on 1 March."""
+    b = to_date(buy_date)
+    try:
+        same_day = b.replace(year=b.year + months // 12)
+    except ValueError:
+        same_day = date(b.year + months // 12, 3, 1)
+    return same_day + timedelta(days=1)
 
 
 def exemption_for(fy: str) -> float:
-    return EQUITY_EXEMPTION_NEW if int(fy[2:6]) >= 2024 else EQUITY_EXEMPTION_OLD
+    return rates.on(rates.EQUITY_EXEMPTION, d.fy_bounds(fy)[0])[1]
 
 
 def classify(tax_class: str, buy_date: str, sell_date: str, intraday: bool) -> tuple[str, float | None, bool]:
     """-> (term, rate or None for slab, eligible for equity exemption)"""
     if intraday and tax_class == d.TAX_EQUITY:
         return "Intraday", None, False
-    r = rule_for(tax_class, sell_date)
-    held = (to_date(sell_date) - to_date(buy_date)).days
-    if r["lt_days"] is not None and held > r["lt_days"]:
+    r = rule_for(tax_class, sell_date, buy_date)
+    if r["lt_months"] is not None and to_date(sell_date) >= long_term_from(buy_date, r["lt_months"]):
         return "LTCG", r["lt_rate"], r["exempt"]
     return "STCG", r["st_rate"], False
 
 
-def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: str, slab_rate: float,
-                today: date | None = None, *, with_opportunities: bool = True) -> dict:
-    """The FY estimate. `with_opportunities=False` skips the harvesting scan (`opportunities` is then
-    None); `what_if_sale` uses it because it only reads the estimate and the exemption."""
-    today = today or date.today()
-    inst = {i["id"]: i for i in instruments}
-    start, end = d.fy_bounds(fy)
+def tax_cost(inst: dict, buy_date: str, qty: float, cost: float, proceeds: float) -> float:
+    """The cost tax uses for a long-term equity sale. Shares and equity funds bought by 31 January 2018 count at
+    least at that day's price (never above what they sold for)."""
+    fmv = _f(inst.get("fmv_2018"))
+    return max(cost, min(fmv * qty, proceeds)) if fmv and buy_date <= rates.GRANDFATHER_DAY else cost
 
-    # ── realized gains in FY ──
+
+def gold_bond(inst: dict) -> bool:
+    return (inst.get("category") or "").lower() in (d.CAT_GOLD_BOND, d.CAT_GOLD_BOND_MARKET)
+
+
+def buyback_as(r: dict) -> str | None:
+    """How a buyback on its date is taxed: 'exempt', 'dividend' or 'sale'; None when it isn't one."""
+    return rates.on(rates.BUYBACK, r["sell_date"])[1] if r.get("kind") == d.KIND_BUYBACK else None
+
+
+def realized_lots(portfolio: dict, inst: dict[int, dict], fy: str) -> list[dict]:
+    """The FY's realized lots with their term and rate."""
+    start, end = d.fy_bounds(fy)
     lots = []
     for r in portfolio["realized_lots"]:
         if not (start <= r["sell_date"] <= end):
@@ -94,27 +122,44 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
         i = inst.get(r["instrument_id"]) or {}
         tc = i.get("tax_class") or d.default_tax_class(i.get("asset_class", ""), i.get("market"), i.get("category"), i.get("name"))
         term, rate, exempt = classify(tc, r["buy_date"], r["sell_date"], r["intraday"])
+        cost, proceeds = r["cost"], r["proceeds"]
+        paid = cost
+        how = buyback_as(r)
+        if how == "exempt":
+            continue
+        if how == "dividend":
+            proceeds = 0.0            # the money is dividend income; what you paid is a capital loss
+        if r.get("kind") == d.KIND_REDEMPTION and gold_bond(i) and (
+                r["sell_date"] < rates.GOLD_BOND_ORIGINAL_ONLY or (i.get("category") or "").lower() == d.CAT_GOLD_BOND):
+            continue                  # a gold bond repaid at maturity is tax-free
+        if tc == d.TAX_EQUITY and term == "LTCG":
+            cost = tax_cost(i, r["buy_date"], r["qty"], cost, proceeds)
         lots.append({
             "instrument_id": r["instrument_id"], "name": i.get("name"), "asset_class": i.get("asset_class"),
             "tax_class": tc, "buy_date": r["buy_date"], "sell_date": r["sell_date"], "holding_days": r["holding_days"],
-            "qty": round(r["qty"], 6), "cost": round(r["cost"], 2), "proceeds": round(r["proceeds"], 2),
-            "gain": round(r["gain"], 2), "term": term, "rate": rate, "exempt_eligible": exempt,
+            "qty": round(r["qty"], 6), "cost": round(cost, 2), "paid": round(paid, 2), "proceeds": round(proceeds, 2),
+            "fmv_2018": _f(i.get("fmv_2018")) or None, "gain": round(proceeds - cost, 2), "term": term, "rate": rate, "exempt_eligible": exempt,
         })
+    return lots
 
-    # buckets keyed by (term_group, rate, exempt) — slab buckets use rate=slab
+
+def set_off(lots: list[dict], slab_rate: float, pool: list[dict]) -> dict:
+    """One year's gains after losses: this year's losses first, then the brought-forward `pool` ([{fy, st, lt}],
+    oldest first; what is used is taken out of it in place). Buckets are keyed (group, rate, exempt, slab), group
+    being ST, LT or SP (speculative, i.e. intraday)."""
     buckets: dict[tuple, float] = defaultdict(float)
     for l in lots:
-        group = "LT" if l["term"] == "LTCG" else "ST"
+        group = "SP" if l["term"] == "Intraday" else "LT" if l["term"] == "LTCG" else "ST"
         rate = l["rate"] if l["rate"] is not None else slab_rate
-        buckets[(group, rate, l["exempt_eligible"])] += l["gain"]
+        buckets[(group, rate, l["exempt_eligible"], l["rate"] is None)] += l["gain"]
 
-    st_loss = -sum(v for (g, _, _), v in buckets.items() if g == "ST" and v < 0)
-    lt_loss = -sum(v for (g, _, _), v in buckets.items() if g == "LT" and v < 0)
+    st_loss = -sum(v for k, v in buckets.items() if k[0] == "ST" and v < 0)
+    lt_loss = -sum(v for k, v in buckets.items() if k[0] == "LT" and v < 0)
     gains = {k: v for k, v in buckets.items() if v > 0}
 
-    def offset(loss: float, keys: list[tuple]) -> float:
+    def offset(loss: float, groups: tuple[str, ...]) -> float:
         # highest-rate gains first; within LT, non-exempt before exempt (the exemption shields the rest)
-        for k in sorted(keys, key=lambda k: (-k[1], k[2])):
+        for k in sorted((k for k in gains if k[0] in groups), key=lambda k: (-k[1], k[2])):
             if loss <= 0:
                 break
             used = min(gains[k], loss)
@@ -122,8 +167,41 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
             loss -= used
         return loss
 
-    lt_loss_left = offset(lt_loss, [k for k in gains if k[0] == "LT"])
-    st_loss_left = offset(st_loss, list(gains))
+    lt_left = offset(lt_loss, ("LT",))
+    st_left = offset(st_loss, ("ST", "LT"))
+    for p in pool:
+        p["lt"] = offset(p["lt"], ("LT",))
+        p["st"] = offset(p["st"], ("ST", "LT"))
+    return {"gains": gains, "buckets": buckets, "st_loss": st_loss, "lt_loss": lt_loss, "st_left": st_left, "lt_left": lt_left}
+
+
+def losses_before(portfolio: dict, inst: dict[int, dict], fy: str, slab_rate: float) -> list[dict]:
+    """Capital losses still unused at the start of `fy`, worked out year by year from the first sale."""
+    target = int(fy[2:6])
+    years = sorted({int(d.fy_of(r["sell_date"])[2:6]) for r in portfolio["realized_lots"]})
+    pool: list[dict] = []
+    for y in (y for y in years if y < target):
+        pool = [p for p in pool if y - p["fy"] <= CARRY_YEARS]
+        net = set_off(realized_lots(portfolio, inst, d.fy_of(f"{y}-04-01")), slab_rate, pool)
+        pool.append({"fy": y, "st": net["st_left"], "lt": net["lt_left"]})
+    return [p for p in pool if target - p["fy"] <= CARRY_YEARS and p["st"] + p["lt"] > 0.005]
+
+
+def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: str, slab_rate: float,
+                today: date | None = None, *, with_opportunities: bool = True, other_income: float | None = None) -> dict:
+    """The FY estimate. `other_income` is the owner's income outside this app (salary and so on); it only decides
+    the surcharge, which needs the total. `with_opportunities=False` skips the harvesting scan (`opportunities` is then
+    None); `what_if_sale` uses it because it only reads the estimate and the exemption."""
+    today = today or date.today()
+    inst = {i["id"]: i for i in instruments}
+    start, end = d.fy_bounds(fy)
+    lots = realized_lots(portfolio, inst, fy)
+    pool = losses_before(portfolio, inst, fy, slab_rate)
+    brought = {"st": sum(p["st"] for p in pool), "lt": sum(p["lt"] for p in pool)}
+    net = set_off(lots, slab_rate, pool)
+    gains, buckets = net["gains"], net["buckets"]
+    st_loss, lt_loss = net["st_loss"], net["lt_loss"]
+    left = {k: sum(p[k] for p in pool) + net[f"{k}_left"] for k in ("st", "lt")}
     exemption = exemption_for(fy)
     exempt_gain = sum(v for k, v in gains.items() if k[2])
     exemption_used = min(exemption, exempt_gain)
@@ -132,7 +210,7 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
     tax = 0.0
     lines = []
     for k in sorted(gains, key=lambda k: (k[0], -k[1])):
-        group, rate, exempt = k
+        group, rate, exempt, slab = k
         taxable = gains[k]
         if exempt and exempt_left > 0:
             cut = min(taxable, exempt_left)
@@ -142,7 +220,7 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
             continue
         tax += taxable * rate
         lines.append({"group": group, "rate": round(rate * 100, 2), "taxable": round(taxable, 2),
-                      "tax": round(taxable * rate, 2), "slab": rate == slab_rate and not exempt})
+                      "tax": round(taxable * rate, 2), "slab": slab})
 
     summary = defaultdict(float)
     for l in lots:
@@ -151,13 +229,17 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
 
     # ── income in FY (taxed at slab) ──
     income = defaultdict(float)
-    for t in txns:
+    for t in with_principal(instruments, txns):
         ds = str(t["date"])[:10]
         if not (start <= ds <= end):
             continue
         i = inst.get(t["instrument_id"]) or {}
         if t["type"] == d.DIVIDEND:
             income["dividends"] += _f(t["amount"])
+        elif t["type"] == d.SELL and buyback_as({"kind": t.get("kind"), "sell_date": ds}) == "dividend":
+            income["dividends"] += _f(t["amount"])
+        elif t["type"] == d.INTEREST and i.get("asset_class") == d.COMMODITY:
+            income["gold_bond_interest"] += _f(t["amount"])
         elif t["type"] == d.REPAYMENT:
             income["p2p_interest"] += _f(t["amount"]) - _f(t["principal"])
         elif t["type"] == d.INTEREST:
@@ -167,7 +249,12 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
     income_total = sum(income.values())
     income_tax = income_total * slab_rate
     cg_tax = tax
-    total_tax = (cg_tax + income_tax) * (1 + CESS)
+    total_income = (other_income or 0.0) + income_total + sum(l["taxable"] for l in lines) + exemption_used
+    sur = rates.surcharge(total_income)
+    capped = min(sur, rates.SURCHARGE_GAINS_CAP)
+    special = sum(l["tax"] for l in lines if not l["slab"]) + income["dividends"] * slab_rate
+    surcharge = special * capped + (cg_tax + income_tax - special) * sur
+    total_tax = (cg_tax + income_tax + surcharge) * (1 + CESS)
 
     return {
         "fy": fy, "start": start, "end": end, "slab_rate": round(slab_rate * 100, 2),
@@ -175,15 +262,59 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
         "summary": {k: round(v, 2) for k, v in summary.items()},
         "total_realized": round(sum(l["gain"] for l in lots), 2),
         "set_off": {"st_loss": round(st_loss, 2), "lt_loss": round(lt_loss, 2),
-                    "carry_forward_st": round(st_loss_left, 2), "carry_forward_lt": round(lt_loss_left, 2)},
+                    "brought_forward_st": round(brought["st"], 2), "brought_forward_lt": round(brought["lt"], 2),
+                    "carry_forward_st": round(left["st"], 2), "carry_forward_lt": round(left["lt"], 2)},
         "equity_exemption": {"limit": exemption, "used": round(exemption_used, 2), "remaining": round(remaining_exemption, 2)},
         "tax_lines": lines,
         "income": {k: round(v, 2) for k, v in income.items()}, "income_total": round(income_total, 2),
         "estimate": {"capital_gains_tax": round(cg_tax, 2), "income_tax": round(income_tax, 2),
-                     "cess": round((cg_tax + income_tax) * CESS, 2), "total": round(total_tax, 2)},
+                     "surcharge": round(surcharge, 2), "surcharge_rate": round(sur * 100, 2),
+                     "cess": round((cg_tax + income_tax + surcharge) * CESS, 2), "total": round(total_tax, 2)},
         "opportunities": harvesting(portfolio, instruments, remaining_exemption, slab_rate, today,
-                                    realized_gain=sum(v for v in buckets.values() if v > 0),
+                                    taxed_gain={g: sum(l["taxable"] for l in lines if l["group"] == g) for g in ("ST", "LT")},
                                     is_current_fy=start <= today.isoformat() <= end) if with_opportunities else None,
+    }
+
+
+def _add(dicts: list[dict]) -> dict:
+    keys = [k for x in dicts for k in x]
+    return {k: round(sum(x.get(k) or 0.0 for x in dicts), 2) for k in dict.fromkeys(keys)}
+
+
+def family_tax(parts: list[tuple[str, dict]]) -> dict:
+    """Several people's tax side by side. Each person has their own slab, tax-free limit and losses, so every figure
+    here is a sum of figures worked out for one person. `people` keeps what each one owes and has left."""
+    taxes = [t for _, t in parts]
+    first = taxes[0]
+    lines: dict[tuple, dict] = {}
+    for t in taxes:
+        for l in t["tax_lines"]:
+            k = (l["group"], l["rate"], l["slab"])
+            lines[k] = {**l, "taxable": round(lines[k]["taxable"] + l["taxable"], 2), "tax": round(lines[k]["tax"] + l["tax"], 2)} if k in lines else dict(l)
+    ops = [t["opportunities"] for t in taxes if t["opportunities"]]
+    opportunities = None
+    if ops:
+        lt, plans = [o["ltcg_harvest"] for o in ops], [o["harvest_plan"] for o in ops]
+        opportunities = {
+            "loss_harvest": sorted((r for o in ops for r in o["loss_harvest"]), key=lambda e: -(e["st_loss"] + e["lt_loss"])),
+            **_add([{k: o[k] for k in ("loss_harvest_total", "loss_harvest_offsettable")} for o in ops]),
+            "ltcg_harvest": {**_add([{k: v for k, v in x.items() if k != "lots"} for x in lt]), "lots": sorted((l for x in lt for l in x["lots"]), key=lambda l: -l["gain"])[:20]},
+            "upcoming_long_term": sorted((r for o in ops for r in o["upcoming_long_term"]), key=lambda l: l["days_to_lt"])[:20],
+            "open_lots": [l for o in ops for l in o["open_lots"]],
+            "harvest_plan": {**plans[0], "rows": [r for p in plans for r in p["rows"]], **_add([{k: p[k] for k in ("total_gain", "future_tax_saved")} for p in plans])},
+        }
+    slabs = {t["slab_rate"] for t in taxes}
+    return {
+        "fy": first["fy"], "start": first["start"], "end": first["end"], "slab_rate": slabs.pop() if len(slabs) == 1 else None,
+        "realized": sorted((l for t in taxes for l in t["realized"]), key=lambda l: l["sell_date"]),
+        "summary": _add([t["summary"] for t in taxes]), "total_realized": round(sum(t["total_realized"] for t in taxes), 2),
+        "set_off": _add([t["set_off"] for t in taxes]), "equity_exemption": _add([t["equity_exemption"] for t in taxes]),
+        "tax_lines": sorted(lines.values(), key=lambda l: (l["group"], -l["rate"])),
+        "income": _add([t["income"] for t in taxes]), "income_total": round(sum(t["income_total"] for t in taxes), 2),
+        "estimate": {**_add([{k: v for k, v in t["estimate"].items() if k != "surcharge_rate"} for t in taxes]),
+                     "surcharge_rate": max(t["estimate"]["surcharge_rate"] for t in taxes)},
+        "opportunities": opportunities,
+        "people": [{"owner": o, "total": t["estimate"]["total"], "exempt_left": t["equity_exemption"]["remaining"]} for o, t in parts],
     }
 
 
@@ -198,12 +329,13 @@ def open_lot_view(portfolio: dict, instruments: list[dict], today: date) -> list
         i = inst[p["id"]]
         mult = fx if p.get("currency") == "USD" else 1.0
         tc = i.get("tax_class") or d.TAX_EQUITY
-        r = rule_for(tc, today.isoformat())
         for lot in p["open_lots"]:
+            r = rule_for(tc, today.isoformat(), lot["date"])
             value = lot["qty"] * p["price"] * mult
-            gain = value - lot["cost"]
             held = (today - to_date(lot["date"])).days
-            lt_on = to_date(lot["date"]) + timedelta(days=r["lt_days"] + 1) if r["lt_days"] is not None else None
+            lt_on = long_term_from(lot["date"], r["lt_months"]) if r["lt_months"] is not None else None
+            long_term = bool(lt_on and today >= lt_on)
+            gain = value - (tax_cost(i, lot["date"], lot["qty"], lot["cost"], value) if long_term and tc == d.TAX_EQUITY else lot["cost"])
             out.append({
                 "instrument_id": p["id"], "name": p["name"], "tax_class": tc, "date": lot["date"], "qty": lot["qty"],
                 "cost": lot["cost"], "value": round(value, 2), "gain": round(gain, 2), "held_days": held,
@@ -217,7 +349,8 @@ def open_lot_view(portfolio: dict, instruments: list[dict], today: date) -> list
 
 
 def harvesting(portfolio: dict, instruments: list[dict], remaining_exemption: float, slab_rate: float,
-               today: date, realized_gain: float, is_current_fy: bool) -> dict:
+               today: date, taxed_gain: dict[str, float], is_current_fy: bool) -> dict:
+    """`taxed_gain` {ST, LT}: this year's gains still being taxed, after losses and the tax-free limit."""
     lots = open_lot_view(portfolio, instruments, today)
     sellable = [l for l in lots if not l["locked_until"] or l["locked_until"] <= today.isoformat()]
 
@@ -234,6 +367,9 @@ def harvesting(portfolio: dict, instruments: list[dict], remaining_exemption: fl
     for e in loss_list:
         e["st_loss"], e["lt_loss"], e["qty"] = round(e["st_loss"], 2), round(e["lt_loss"], 2), round(e["qty"], 6)
     total_loss = sum(e["st_loss"] + e["lt_loss"] for e in loss_list)
+    # a long-term loss can only cancel long-term gains; a short-term loss cancels either
+    by_lt = min(sum(e["lt_loss"] for e in loss_list), taxed_gain["LT"])
+    offsettable = by_lt + min(sum(e["st_loss"] for e in loss_list), taxed_gain["ST"] + taxed_gain["LT"] - by_lt)
 
     # LTCG harvesting: realise long-term equity gains inside the tax-free limit and rebuy
     lt_equity = [l for l in sellable if l["tax_class"] == d.TAX_EQUITY and l["term"] == "LTCG" and l["gain"] > 0]
@@ -250,14 +386,16 @@ def harvesting(portfolio: dict, instruments: list[dict], remaining_exemption: fl
     for l in lots:
         if l["gain"] > 0 and 0 < l["days_to_lt"] <= 90:
             st = l["st_rate"] if l["st_rate"] is not None else slab_rate
-            saving = l["gain"] * (st - (l["lt_rate"] or 0))
+            # once long-term, share gains inside this year's tax-free limit pay nothing
+            later = max(l["gain"] - remaining_exemption, 0.0) if l["tax_class"] == d.TAX_EQUITY else l["gain"]
+            saving = (l["gain"] * st - later * (l["lt_rate"] or 0)) * (1 + CESS)
             if saving > 0:
                 upcoming.append({**l, "tax_saving": round(saving, 2)})
     upcoming.sort(key=lambda l: l["days_to_lt"])
 
     return {
         "loss_harvest": loss_list, "loss_harvest_total": round(total_loss, 2),
-        "loss_harvest_offsettable": round(min(total_loss, realized_gain), 2),
+        "loss_harvest_offsettable": round(offsettable, 2),
         "ltcg_harvest": {"unrealized_lt_equity_gain": round(lt_equity_gain, 2), "remaining_exemption": round(remaining_exemption, 2),
                          "suggested_booking": round(harvestable, 2), "future_tax_saved": plan["future_tax_saved"],
                          "lots": sorted(lt_equity, key=lambda l: -l["gain"])[:20]},
@@ -499,12 +637,12 @@ def _price_sale(port: dict, txns: list[dict], instruments: list[dict], i: dict, 
     new: list[RealizedLot] = realized[n_base:]  # the synthetic sell sorts last, so its lots come last
 
     tc = _tax_class_of(i)
-    rule = rule_for(tc, sell_s)
     lots, st_gain, lt_gain = [], 0.0, 0.0
     for r in new:
         term, rate, _ = classify(tc, r.buy_date, r.sell_date, r.intraday)
-        lt_on = (to_date(r.buy_date) + timedelta(days=rule["lt_days"] + 1)).isoformat() \
-            if rule["lt_days"] is not None and not r.intraday else None
+        rule = rule_for(tc, sell_s, r.buy_date)
+        lt_on = long_term_from(r.buy_date, rule["lt_months"]).isoformat() \
+            if rule["lt_months"] is not None and not r.intraday else None
         if term == "LTCG":
             lt_gain += r.gain
         else:
@@ -529,8 +667,6 @@ def _price_sale(port: dict, txns: list[dict], instruments: list[dict], i: dict, 
 
 
 # ── Sale planning for rebalancing (§6.9 P2, AMENDMENTS K12) ──
-
-SALE_ORDER = ("loss", "lt_exempt", "other")
 
 
 def _sellable_queues(port: dict, instruments: list[dict], today: date) -> dict[int, list[dict]]:

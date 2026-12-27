@@ -17,7 +17,6 @@ from datetime import datetime
 ROW = re.compile(r"^([A-Z][a-z]{2}-\d{4}) (\d{2}-\d{2}-\d{4}) (CR|DR)\b ?(.*)$")
 NUM = r"-?[\d,]+(?:\.\d+)?"
 FIVE = re.compile(rf"({NUM}) ({NUM}) ({NUM}) ({NUM}) ({NUM})\s*$")
-THREE = re.compile(rf"({NUM}) ({NUM}) ({NUM})\s*$")
 
 
 class PassbookError(ValueError):

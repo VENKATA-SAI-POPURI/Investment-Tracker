@@ -26,8 +26,8 @@ class Forbidden(PermissionError):
 
 INSTRUMENT_FIELDS = ("name", "symbol", "price_source", "market", "currency", "sector", "market_cap", "category",
                      "sub_category", "tax_class", "platform", "status", "ref", "ref2", "rate", "tenure_months",
-                     "maturity_date", "notes", "last_price")
-TXN_FIELDS = ("date", "type", "quantity", "amount", "amount_fc", "principal", "fees", "notes")
+                     "maturity_date", "notes", "last_price", "fmv_2018")
+TXN_FIELDS = ("date", "type", "quantity", "amount", "amount_fc", "principal", "fees", "notes", "kind", "acquired_on", "link")
 CASH_FIELDS = ("account", "date", "direction", "amount", "category", "kind", "notes")
 GOAL_FIELDS = ("name", "target_amount", "target_date", "monthly_contribution", "expected_return", "allocation",
                "priority", "notes")
@@ -43,16 +43,8 @@ TXN_FILTERS = ("asset_class", "instrument_id", "type", "from", "to")
 PAGE_SIZE_MIN, PAGE_SIZE_MAX, QUERY_MAX = 10, 200, 100
 SIP_FREQUENCIES = ("monthly", "quarterly", "weekly", "yearly")
 GLOBAL_OWNER = "__global__"   # the settings owner shared by admins and guests (the family plan)
-ACTION_STATUSES = ("open", "planned", "snoozed", "done", "dismissed", "expired")
-# What a user decision may set, what the computed-on-read upsert may set, and what Undo (status 'open') clears
-ACTION_STATUS_FIELDS = ("snooze_until", "planned_for", "note", "reason", "evidence", "done_at", "done_via")
-ACTION_SEEN_FIELDS = ("first_seen", "tier_first", "category", "title", "impact", "impact_kind", "due", "status",
-                      "done_via", "evidence", "done_at")
-ACTION_TRANSITION_FIELDS = ("status", "done_via", "evidence", "done_at")  # what the computed upsert may change (A6)
-ACTION_CLEARED_ON_OPEN =("done_at", "done_via", "evidence", "snooze_until", "planned_for")
-ACTION_FILL_FIELDS = ("tier_first", "category", "title", "impact", "impact_kind", "due")  # filled when blank only
 NUMERIC = {"quantity", "amount", "amount_fc", "principal", "fees", "rate", "tenure_months", "last_price",
-           "target_amount", "monthly_contribution", "expected_return", "step_up_pct"}
+           "fmv_2018", "target_amount", "monthly_contribution", "expected_return", "step_up_pct"}
 
 
 def _num(v):
@@ -101,15 +93,6 @@ class Ledger:
             self._version += 1
             self._cache.clear()
 
-    def bump_actions(self):
-        """An action status changed. Only memo entries whose key carries actions_rev go stale (by key);
-        the cache is NOT cleared, so the portfolio, tax and plan memos stay warm."""
-        with self._lock:
-            self._actions_rev += 1
-
-    @property
-    def actions_rev(self) -> int:
-        return self._actions_rev
 
     def _cached(self, key, fn):
         with self._lock:
@@ -143,8 +126,23 @@ class Ledger:
                 (f"SELECT * FROM transactions WHERE {w} ORDER BY date, id", p),
                 (f"SELECT * FROM cash_movements WHERE {w} ORDER BY date, id", p),
             ], atomic=False)
+            self._known_prices(res[0].rows)
             return {"instruments": res[0].rows, "transactions": res[1].rows, "cash_movements": res[2].rows}
         return self._cached(("load", scope), fetch)
+
+    def _known_prices(self, instruments: list[dict]):
+        """Fill in a price that hasn't been fetched yet: the same ticker's price on another holding, else its last
+        stored close. Without it the holding would count at cost while the value chart used the stored close."""
+        for i in instruments:
+            if not i.get("symbol") or i.get("last_price") or i["asset_class"] == d.CASH:
+                continue
+            q = self.db.one("SELECT last_price, prev_close, last_price_at FROM instruments WHERE symbol = ? AND last_price > 0 "
+                            "ORDER BY last_price_at DESC LIMIT 1", (i["symbol"],))
+            if not q:
+                c = self.db.query("SELECT date, close FROM price_history WHERE symbol = ? ORDER BY date DESC LIMIT 2", (i["symbol"],))
+                q = {"last_price": c[0]["close"], "prev_close": c[1]["close"] if len(c) > 1 else None, "last_price_at": c[0]["date"]} if c else None
+            if q:
+                i.update(q)
 
     def instrument(self, iid: int, scope: str | None) -> dict:
         w, p = self._where(scope)
@@ -338,7 +336,15 @@ class Ledger:
         for k in ("quantity", "amount_fc", "principal", "fees"):
             if t.get(k) is not None and t[k] < 0:
                 raise ValidationError(f"{k} cannot be negative")
-        if ac in d.UNITISED and t["type"] in (d.BUY, d.SELL):
+        if t.get("kind"):
+            t["kind"] = t["kind"].lower()
+            if t["kind"] not in d.KINDS or t["type"] not in (d.BUY, d.SELL):
+                raise ValidationError("kind must be one of " + ", ".join(d.KINDS) + " on a buy or sell")
+        if t.get("acquired_on"):
+            t["acquired_on"] = _date(t["acquired_on"], "purchase date")
+            if t["acquired_on"] > t["date"]:
+                raise ValidationError("the purchase date can't be after the date the units arrived")
+        if ac in d.UNITISED and t["type"] in (d.BUY, d.SELL) and t.get("kind") != d.KIND_DEMERGER:
             if not t.get("quantity"):
                 raise ValidationError("quantity is required for buys and sells")
         if t["type"] in d.CORPORATE_ACTIONS:
@@ -351,17 +357,23 @@ class Ledger:
         if t["type"] in (d.FX_IN, d.FX_OUT) and not t.get("amount_fc"):
             raise ValidationError("USD amount is required")
         if check_holdings and ac in d.UNITISED and t["type"] == d.SELL:
-            rows = self.db.query("SELECT * FROM transactions WHERE instrument_id = ? AND date <= ? AND id != ?",
-                                 (inst["id"], t["date"], exclude_id or -1))
-            lots, _, _ = run_fifo(inst["id"], rows)
+            every = self.db.query("SELECT * FROM transactions WHERE instrument_id = ? AND id != ?", (inst["id"], exclude_id or -1))
+            lots, _, _ = run_fifo(inst["id"], [r for r in every if str(r["date"])[:10] <= t["date"]])
             held = sum(l.qty for l in lots)
-            if t["quantity"] > held + 1e-6:
+            if (t.get("quantity") or 0) > held + 1e-6:
                 raise ValidationError(f"You held {held:g} units of {inst['name']} on {t['date']}; cannot sell {t['quantity']:g}")
+            # a sale entered late must also leave enough for the sales already recorded after it
+            short = run_fifo(inst["id"], [*every, {**dict.fromkeys(TXN_FIELDS), **t, "id": exclude_id or 10 ** 12}])[2] - run_fifo(inst["id"], every)[2]
+            if short > 1e-6:
+                raise ValidationError(f"You sold {inst['name']} again after {t['date']}; with this sale, {short:g} of those "
+                                      "units would have nothing left to sell")
 
     def _auto_cash(self, inst: dict, t: dict, tid, owner: str, tid_sql: str = "?") -> list:
         """Capital-flow / escrow rows implied by a transaction (same rules as the original app).
         tid_sql lets bulk writes link to a transaction inserted earlier in the same batch."""
         ac, typ, amt, ts = inst["asset_class"], t["type"], float(t.get("amount") or 0), now_iso()
+        if t.get("kind") in d.MOVES:
+            return []      # nothing was bought or sold: no money moved
         rows = []
         tid_params = list(tid) if isinstance(tid, (list, tuple)) else [tid]
 
@@ -486,6 +498,7 @@ class Ledger:
                               [*f.values(), ts, tid]))
         auto = self._auto_enabled(owner)
         for e in entries:
+            owner_e = e.get("owner") or owner
             if e.get("new_instrument"):
                 spec = {**e["new_instrument"]}
                 ac = spec.pop("asset_class")
@@ -499,15 +512,15 @@ class Ledger:
                 f["status"] = (f.get("status") or "active").lower()
                 cols = ["owner", "asset_class", *f.keys(), "created_at", "updated_at"]
                 stmts.append((f"INSERT INTO instruments ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
-                              [owner, ac, *f.values(), ts, ts]))
-                inst = {"asset_class": ac, "name": f["name"], "owner": owner, **f}
+                              [owner_e, ac, *f.values(), ts, ts]))
+                inst = {"asset_class": ac, "name": f["name"], "owner": owner_e, **f}
                 if f.get("ref"):
                     inst_sql = "(SELECT id FROM instruments WHERE owner = ? AND asset_class = ? AND ref = ? ORDER BY id DESC LIMIT 1)"
-                    inst_params = [owner, ac, f["ref"]]
+                    inst_params = [owner_e, ac, f["ref"]]
                 else:
                     inst_sql = ("(SELECT id FROM instruments WHERE owner = ? AND asset_class = ? AND LOWER(name) = LOWER(?) "
                                 "ORDER BY id DESC LIMIT 1)")
-                    inst_params = [owner, ac, f["name"]]
+                    inst_params = [owner_e, ac, f["name"]]
             else:
                 inst = e["instrument"]
                 inst_sql, inst_params = "?", [inst["id"]]
@@ -561,10 +574,20 @@ class Ledger:
         if inst["asset_class"] in d.UNITISED and cur["type"] in (d.BUY, d.BONUS, d.SPLIT):
             rows = self.db.query("SELECT * FROM transactions WHERE instrument_id = ? AND id != ?", (inst["id"], tid))
             _, _, unmatched = run_fifo(inst["id"], rows)
-            if unmatched > 1e-6:
+            if unmatched > 1e-6 and not cur.get("link"):
                 raise ValidationError("Deleting this would leave more units sold than held; delete the sale first")
-        self.db.batch([("DELETE FROM cash_movements WHERE transaction_id = ?", (tid,)),
-                       ("DELETE FROM transactions WHERE id = ?", (tid,))])
+        gone = [tid]
+        if cur.get("link"):     # both sides of a demerger, merger or transfer go together
+            both = self.db.query("SELECT * FROM transactions WHERE link = ?", (cur["link"],))
+            gone = [r["id"] for r in both]
+            for iid in {r["instrument_id"] for r in both}:
+                rest = self.db.query("SELECT * FROM transactions WHERE instrument_id = ?", (iid,))
+                if run_fifo(iid, [r for r in rest if r["id"] not in gone])[2] > run_fifo(iid, rest)[2] + 1e-6:
+                    raise ValidationError("Some of the units that moved have been sold since; delete that sale first")
+        stmts = []
+        for x in gone:
+            stmts += [("DELETE FROM cash_movements WHERE transaction_id = ?", (x,)), ("DELETE FROM transactions WHERE id = ?", (x,))]
+        self.db.batch(stmts)
         self._touch_status(inst)
         self._bump()
 
@@ -806,199 +829,6 @@ class Ledger:
     # None of these call _bump: a status change bumps actions_rev only, and the seen / auto-done upserts and
     # KPI snapshots change nothing a cached computation depends on.
 
-    @staticmethod
-    def _action_row(r: dict) -> dict:
-        row = dict(r)
-        raw = row.get("evidence")
-        try:
-            row["evidence"] = json.loads(raw) if raw else None
-        except (TypeError, json.JSONDecodeError):
-            row["evidence"] = None
-        return row
-
-    def action_log(self, owners: list[str]) -> dict[tuple[str, str], dict]:
-        """Every action_log row for these owners, keyed by (owner, id). `evidence` is decoded from JSON."""
-        owners = [o for o in dict.fromkeys(owners or []) if o]
-        if not owners:
-            return {}
-        rows = self.db.query(f"SELECT * FROM action_log WHERE owner IN ({','.join('?' * len(owners))})", owners)
-        return {(r["owner"], r["id"]): self._action_row(r) for r in rows}
-
-    def log_stamps(self, keys) -> dict[tuple[str, str], dict]:
-        """{(owner, id): {status, seen_at, pushed_at}} for the action_log rows among `keys` ((owner, id) pairs);
-        a pair with no row is absent. The bulk read behind the bell's seen/unread and the digest's pushed_at
-        check (AMENDMENTS R9, R10). Read live, outside any memo (K7)."""
-        keys = [k for k in dict.fromkeys(keys or []) if k and k[0] and k[1]]
-        out: dict[tuple[str, str], dict] = {}
-        by_owner: dict[str, list[str]] = {}
-        for owner, aid in keys:
-            by_owner.setdefault(owner, []).append(aid)
-        for owner, ids in by_owner.items():
-            for i in range(0, len(ids), 400):   # stay well under SQLite's bound-parameter limit
-                chunk = ids[i:i + 400]
-                rows = self.db.query("SELECT owner, id, status, seen_at, pushed_at FROM action_log WHERE owner = ? "
-                                     f"AND id IN ({','.join('?' * len(chunk))})", [owner, *chunk])
-                for r in rows:
-                    out[(r["owner"], r["id"])] = {"status": r["status"], "seen_at": r["seen_at"],
-                                                  "pushed_at": r["pushed_at"]}
-        return out
-
-    def action_row(self, owner: str, aid: str) -> dict | None:
-        r = self.db.one("SELECT * FROM action_log WHERE owner = ? AND id = ?", (owner, aid))
-        return self._action_row(r) if r else None
-
-    def set_action_status(self, owner: str, aid: str, status: str, **fields) -> dict:
-        """Upsert a user's decision on an action (the row is created when it has never been seen).
-        'open' clears the done, snooze and plan fields (Undo). Bumps actions_rev, never the ledger version."""
-        if status not in ACTION_STATUSES:
-            raise ValidationError("status must be one of " + ", ".join(ACTION_STATUSES))
-        if not owner or not aid:
-            raise ValidationError("owner and id are required")
-        unknown = set(fields) - set(ACTION_STATUS_FIELDS)
-        if unknown:
-            raise ValidationError("Unknown field(s): " + ", ".join(sorted(unknown)))
-        f = dict(fields)
-        for k in ("snooze_until", "planned_for"):
-            if f.get(k) not in (None, ""):
-                f[k] = _date(f[k], k.replace("_", " "))
-        if "evidence" in f:
-            f["evidence"] = json.dumps(f["evidence"]) if f["evidence"] is not None else None
-        if status == "open":
-            f.update({k: None for k in ACTION_CLEARED_ON_OPEN})
-        elif status == "done":
-            f.setdefault("done_at", date.today().isoformat())
-            f.setdefault("done_via", "manual")
-        ts = now_iso()
-        cols = ["owner", "id", "status", "first_seen", *f.keys(), "updated_at"]
-        vals = [owner, aid, status, date.today().isoformat(), *f.values(), ts]
-        sets = ", ".join(f"{k} = excluded.{k}" for k in ["status", *f.keys(), "updated_at"])
-        self.db.execute(f"INSERT INTO action_log ({','.join(cols)}) VALUES ({','.join('?' * len(cols))}) "
-                        f"ON CONFLICT(owner, id) DO UPDATE SET {sets}", vals)
-        self.bump_actions()
-        return self.action_row(owner, aid)
-
-    def upsert_action_seen(self, owner: str, rows: list[dict]):
-        """Record actions computed on read: first sighting (first_seen, tier_first, title...) and auto-done or
-        expired transitions (A6).
-
-        On conflict only the status and done fields (status, done_via, evidence, done_at) change; category, title,
-        impact, impact_kind and due are written at first sight and afterwards only fill blanks (§8.4: the impact is
-        the one first seen, which auto_done and follow_through rely on). first_seen and tier_first are never
-        overwritten. The transition applies to computed states only: open, planned, expired, and a snooze that has
-        lapsed (snooze_until < today). A live snooze, done and dismissed are the user's and are left alone.
-        Idempotent, and no bump: the computed result already reflects the change."""
-        today, ts = date.today().isoformat(), now_iso()
-        stmts = []
-        for r in rows or []:
-            aid = r.get("id")
-            if not aid:
-                continue
-            f = {k: r[k] for k in ACTION_SEEN_FIELDS if k in r}
-            if "evidence" in f:
-                f["evidence"] = json.dumps(f["evidence"]) if f["evidence"] is not None else None
-            if f.get("status") is None:
-                f.pop("status", None)
-            elif f["status"] not in ACTION_STATUSES:
-                raise ValidationError(f"Unknown action status '{f['status']}'")
-            f.setdefault("first_seen", today)
-            cols = ["owner", "id", *f.keys(), "updated_at"]
-            upd = [k for k in f if k in ACTION_TRANSITION_FIELDS]
-            sql = f"INSERT INTO action_log ({','.join(cols)}) VALUES ({','.join('?' * len(cols))}) ON CONFLICT(owner, id) "
-            params = [owner, aid, *f.values(), ts]
-            if upd:
-                sets = [f"{k} = excluded.{k}" for k in [*upd, "updated_at"]]
-                if "status" in upd:
-                    sets.append("snooze_until = CASE WHEN excluded.status = 'snoozed' THEN snooze_until END")
-                sql += ("DO UPDATE SET " + ", ".join(sets) + " WHERE action_log.status IN ('open','planned','expired')"
-                        " OR (action_log.status = 'snoozed' AND COALESCE(action_log.snooze_until, '') < ?)")
-                params.append(today)
-            else:
-                sql += "DO NOTHING"
-            stmts.append((sql, params))
-            # A row the user created before it was ever seen (a snooze or Skip posted from Home) has no tier_first,
-            # category or title. Fill the blanks whatever its status; a value already there is never overwritten.
-            fill = [k for k in ACTION_FILL_FIELDS if f.get(k) is not None]
-            if fill:
-                stmts.append((f"UPDATE action_log SET {', '.join(f'{k} = COALESCE({k}, ?)' for k in fill)} "
-                              "WHERE owner = ? AND id = ?", [*(f[k] for k in fill), owner, aid]))
-        if stmts:
-            self.db.batch(stmts)
-
-    def kpi_snapshot_write(self, owner: str, on: str, data: dict) -> bool:
-        """Store the day's KPI snapshot once; a second write for the same (owner, date) is ignored."""
-        res = self.db.execute("INSERT OR IGNORE INTO kpi_snapshots (owner, date, data, created_at) VALUES (?,?,?,?)",
-                              (owner, _date(on), json.dumps(data, default=str), now_iso()))
-        return res.rowcount > 0
-
-    def kpi_snapshot_at(self, owner: str, on_or_before: str) -> dict | None:
-        """The latest snapshot dated on or before `on_or_before`, as {date, data}, or None."""
-        r = self.db.one("SELECT date, data FROM kpi_snapshots WHERE owner = ? AND date <= ? ORDER BY date DESC LIMIT 1",
-                        (owner, _date(on_or_before)))
-        if not r:
-            return None
-        try:
-            return {"date": r["date"], "data": json.loads(r["data"])}
-        except (TypeError, json.JSONDecodeError):
-            return None
-
-    def kpi_snapshots(self, owner: str, since: str | None = None, until: str | None = None) -> list[dict]:
-        """Every KPI snapshot of `owner` dated within [since, until] (either end optional), ascending by date, as
-        [{date, data}] with data decoded. Rows whose data is not a JSON object are skipped. No bump."""
-        sql, params = "SELECT date, data FROM kpi_snapshots WHERE owner = ?", [owner]
-        if since not in (None, ""):
-            sql += " AND date >= ?"
-            params.append(_date(since, "since"))
-        if until not in (None, ""):
-            sql += " AND date <= ?"
-            params.append(_date(until, "until"))
-        out = []
-        for r in self.db.query(sql + " ORDER BY date", params):
-            try:
-                data = json.loads(r["data"])
-            except (TypeError, json.JSONDecodeError):
-                continue
-            if isinstance(data, dict):
-                out.append({"date": r["date"], "data": data})
-        return out
-
-    def _mark(self, owner: str, ids, column: str, at: str | None) -> int:
-        """Stamp `column` (seen_at or pushed_at) on each (owner, id) row where it is still NULL, inserting a missing
-        row (K7). Returns how many rows were stamped. Bookkeeping only: no _bump, no bump_actions."""
-        if not owner:
-            raise ValidationError("owner is required")
-        ids = [i for i in dict.fromkeys(ids or []) if isinstance(i, str) and i]
-        if not ids:
-            return 0
-        at = at or now_iso()
-        today, ts = date.today().isoformat(), now_iso()
-        stmts = []
-        for aid in ids:
-            if column == "seen_at" and aid.startswith("notice:"):
-                # A notice that is not an action: seen means done, and with no tier_first it never counts toward
-                # follow-through (§8.5). A notice row a push created ('open') is closed the same way when seen.
-                stmts.append(("INSERT INTO action_log (owner, id, status, first_seen, tier_first, done_via, seen_at, updated_at) "
-                              "VALUES (?, ?, 'done', ?, NULL, 'seen', ?, ?) ON CONFLICT(owner, id) DO UPDATE SET "
-                              "seen_at = excluded.seen_at, "
-                              "done_via = CASE WHEN action_log.status = 'open' THEN 'seen' ELSE action_log.done_via END, "
-                              "status = CASE WHEN action_log.status = 'open' THEN 'done' ELSE action_log.status END "
-                              "WHERE action_log.seen_at IS NULL", (owner, aid, today, at, ts)))
-            else:
-                stmts.append((f"INSERT INTO action_log (owner, id, status, first_seen, {column}, updated_at) "
-                              f"VALUES (?, ?, 'open', ?, ?, ?) ON CONFLICT(owner, id) DO UPDATE SET {column} = excluded.{column} "
-                              f"WHERE action_log.{column} IS NULL", (owner, aid, today, at, ts)))
-        return sum(max(r.rowcount or 0, 0) for r in self.db.batch(stmts))
-
-    def mark_seen(self, owner: str, ids, at: str | None = None) -> int:
-        """Record that `owner` has seen these action / notice rows (D15: "seen" lives only in action_log.seen_at).
-        An existing row gets seen_at = at (default now) when it has none. A missing 'notice:<id>' row is inserted as
-        status 'done', tier_first NULL, done_via 'seen'; any other missing id is inserted as status 'open'.
-        Returns how many rows were stamped. Bumps neither the ledger version nor actions_rev."""
-        return self._mark(owner, ids, "seen_at", at)
-
-    def mark_pushed(self, owner: str, ids, at: str | None = None) -> int:
-        """The same as mark_seen, on pushed_at: a missing id (notice or action) is inserted as status 'open'.
-        Returns how many rows were stamped. Bumps neither the ledger version nor actions_rev."""
-        return self._mark(owner, ids, "pushed_at", at)
 
     # ── prices ──
     def store_quotes(self, quotes: dict[str, dict | None]):

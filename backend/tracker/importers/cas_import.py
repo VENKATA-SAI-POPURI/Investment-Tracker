@@ -15,7 +15,6 @@ from .. import domain as d
 BUY_TYPES = {"PURCHASE", "PURCHASE_SIP", "SWITCH_IN", "SWITCH_IN_MERGER", "DIVIDEND_REINVEST", "GIFT_IN"}
 SELL_TYPES = {"REDEMPTION", "SWITCH_OUT", "SWITCH_OUT_MERGER", "GIFT_OUT"}
 CHARGE_TYPES = {"STAMP_DUTY_TAX"}  # added to the cost of the same day's purchase
-SKIPPED = {"STT_TAX", "TDS_TAX", "SEGREGATION", "MISC", "UNKNOWN", "REVERSAL"}
 
 _NOISE = re.compile(r"\b(direct|regular|plan|growth|option|dividend|idcw|reinvestment|payout|fund|scheme|the)\b|[^a-z0-9 ]")
 

@@ -77,62 +77,6 @@ def test_guests_cannot_write_assumptions(client):
 
 # ── planScenarios (R5) ──
 
-def test_plan_scenarios_accept_the_shared_fixture(client):
-    h = auth(USER, "user")
-    r = put(client, h, "planScenarios", [{**FIXTURE, "name": "  Retire at 55  ", "colour": "red"}])
-    assert r.status_code == 200
-    (saved,) = r.json["value"]
-    assert saved == {"name": "Retire at 55", "sip": 60000.0, "step": 10.0, "return": None, "retire_age": 55,
-                     "lump_sums": [{"date": "2030-01-01", "amount": 500000.0}], "inflation_pct": 7.0, "mix": None}
-    assert client.get("/api/settings", headers=h).json["planScenarios"] == [saved]
-    # optional fields may be absent; a mix within ± 0.5 of 100 is kept
-    lean = put(client, h, "planScenarios", [{"name": "Lean", "sip": 0, "step": 0,
-                                             "mix": {"Equity (India)": 60.2, "Fixed Deposits": 39.5}}]).json["value"][0]
-    assert lean["return"] is None and lean["retire_age"] is None and lean["lump_sums"] == [] and lean["inflation_pct"] is None
-    assert lean["mix"] == {"Equity (India)": 60.2, "Fixed Deposits": 39.5}
-    assert put(client, h, "planScenarios", [FIXTURE] * 5).status_code == 200
-    assert put(client, h, "planScenarios", None).json["value"] == []
-
-
-@pytest.mark.parametrize("change, field", [
-    ({"name": ""}, "name"),
-    ({"name": "   "}, "name"),
-    ({"name": "x" * 41}, "name"),
-    ({"name": None}, "name"),
-    ({"sip": -1}, "sip"),
-    ({"sip": None}, "sip"),
-    ({"sip": "60000"}, "sip"),
-    ({"step": 51}, "step"),
-    ({"return": 31}, "return"),
-    ({"return": -10.5}, "return"),
-    ({"retire_age": 14.5}, "retire_age"),
-    ({"retire_age": 14}, "retire_age"),
-    ({"retire_age": 55.5}, "retire_age"),
-    ({"lump_sums": [{"date": "2030-01-01", "amount": 1}] * 11}, "lump_sums"),
-    ({"lump_sums": [{"date": "2030-01-01", "amount": -1}]}, "lump_sums[0].amount"),
-    ({"lump_sums": [{"date": "01/01/2030", "amount": 1}]}, "lump_sums[0].date"),
-    ({"lump_sums": {"date": "2030-01-01"}}, "lump_sums"),
-    ({"inflation_pct": 16}, "inflation_pct"),
-    ({"mix": {"Equity (India)": 60, "Fixed Deposits": 39}}, "mix"),
-    ({"mix": {"Gold": 100}}, "mix"),
-    ({"mix": {"Equity (India)": 101}}, "mix"),
-    ({"mix": [100]}, "mix"),
-])
-def test_plan_scenarios_reject_the_shared_fixtures(client, change, field):
-    h = auth(USER, "user")
-    r = put(client, h, "planScenarios", [FIXTURE, {**FIXTURE, **change}])
-    assert r.status_code == 400, change
-    assert r.json["error"].startswith(f"Scenario 2: {field} "), r.json["error"]
-    assert "planScenarios" not in ledger(client).get_settings(USER, "user")
-
-
-def test_plan_scenarios_reject_six_and_non_lists(client):
-    h = auth(USER, "user")
-    r = put(client, h, "planScenarios", [FIXTURE] * 6)
-    assert r.status_code == 400 and "5" in r.json["error"]
-    assert put(client, h, "planScenarios", FIXTURE).status_code == 400
-    assert put(client, h, "planScenarios", ["Retire at 55"]).status_code == 400
-
 
 def test_seen_notices_is_not_a_setting(client):
     assert put(client, auth(USER, "user"), "seenNotices", {"x": "2026-11-14"}).status_code == 400   # D15
@@ -201,19 +145,6 @@ def test_guest_viewing_a_member_reads_that_members_settings_and_cannot_write(cli
     assert client.get("/api/settings", headers=auth(GUEST, "guest")).json["settings_owner"] == GLOBAL
 
 
-def test_review_complete_writes_the_members_review(client):
-    me = auth(ADMIN, "admin")
-    r = client.post("/api/review/complete", headers={**me, "X-Portfolio": OTHER})
-    assert r.status_code == 200
-    L = ledger(client)
-    assert L.get_settings(OTHER, "user")["lastReviewDate"] == r.json["lastReviewDate"]
-    assert {"lastReviewDate", "reviewSnapshot"} <= L.setting_keys(OTHER)
-    assert "lastReviewDate" not in L.setting_keys(GLOBAL)
-    assert client.post("/api/review/complete", headers=me).status_code == 200
-    assert "lastReviewDate" in L.setting_keys(GLOBAL)
-    assert client.post("/api/review/complete", headers=auth(GUEST, "guest")).status_code == 403
-
-
 # ── W7 integrator ──
 
 @pytest.mark.parametrize("bad", ["thirty", None, [30], {"rate": 30}])
@@ -225,12 +156,3 @@ def test_tax_slab_rate_refuses_non_numbers_with_a_400(client, bad):
     assert put(client, h, "taxSlabRate", 30).status_code == 200
 
 
-def test_saved_scenarios_and_compare_share_one_validator(client):
-    """R2: PUT planScenarios runs scenarios.validate_saved, so a saved entry the compare route would refuse is
-    refused at save time with the same field text."""
-    from tracker.analytics import scenarios as scen
-    bad = {**FIXTURE, "mix": {"Equity (India)": 60}}
-    with pytest.raises(scen.ScenarioError) as e:
-        scen.validate_saved([bad])
-    r = put(client, auth(USER, "user"), "planScenarios", [bad])
-    assert r.status_code == 400 and r.json["error"] == str(e.value)

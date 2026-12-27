@@ -232,19 +232,13 @@ def ensure_history(db: Database, symbols: list[str], start: date, max_age_hours:
     return out
 
 
-def stored_history(db: Database, symbol: str, start: date) -> list[tuple[str, float]]:
-    """[(iso_date, close), ...] already stored in price_history for `symbol` from `start`, oldest first.
-
-    A read only (AMENDMENTS D6, H4): no network call and no price_meta write, so a fast endpoint such as /brief
-    can use the closes a slower one (/performance, /risk) fetched earlier without ever fetching them itself."""
-    if not symbol:
-        return []
-    rows = db.query("SELECT date, close FROM price_history WHERE symbol = ? AND date >= ? ORDER BY date",
-                    [symbol, start.isoformat()])
-    return [(r["date"], r["close"]) for r in rows if r.get("close") is not None]
-
-
 # ── Symbol search ──
+
+def market_of(symbol: str | None) -> str | None:
+    """Where a Yahoo symbol trades: India (NSE, BSE), the US (no suffix), or None for anywhere else."""
+    s = (symbol or "").upper()
+    return None if not s else "India" if s.endswith((".NS", ".BO")) else None if "." in s or s.startswith("AMFI:") or "=" in s or s.startswith("^") else "USA"
+
 
 def search_symbols(query: str, asset_class: str | None = None) -> list[dict]:
     q = query.strip()
@@ -265,7 +259,9 @@ def search_symbols(query: str, asset_class: str | None = None) -> list[dict]:
             for m in j.get("quotes", []):
                 if not m.get("symbol"):
                     continue
-                results.append({"symbol": m["symbol"], "name": m.get("longname") or m.get("shortname") or m["symbol"],
+                if not market_of(m["symbol"]):
+                    continue      # an exchange the app has no currency for
+                results.append({"symbol": m["symbol"], "market": market_of(m["symbol"]), "name": m.get("longname") or m.get("shortname") or m["symbol"],
                                 "exchange": m.get("exchDisp") or m.get("exchange"), "type": m.get("typeDisp"),
                                 "source": "yahoo"})
         except Exception as e:  # noqa: BLE001

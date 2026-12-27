@@ -27,7 +27,7 @@ def test_groups_partition_the_portfolio():
     # the USD wallet is the cash of the US broker account, so it sits with Global stocks
     assert by[d.GRP_EQ_GLOBAL]["value"] == pytest.approx(102544 + 7956, abs=0.5)
     # FDs and NPS are Others
-    assert by[d.GRP_OTHERS]["value"] == pytest.approx(111810.97 + 53130.8 + 52000, abs=0.5)
+    assert by[d.GRP_OTHERS]["value"] == pytest.approx(111810.97 + 52834.18 + 52000, abs=0.5)
 
 
 def test_group_return_matches_its_segment_when_one_to_one():
@@ -62,9 +62,9 @@ def test_market_comparison_needs_every_price():
 def test_bench_verdicts_and_labels():
     _, _, v = view()
     by = {g["key"]: g for g in v["groups"]}
-    assert by[d.GRP_EQ_IN]["bench"]["label"] == "Nifty 500"
-    assert by[d.GRP_EPF]["bench"]["label"] == "EPFO rate"
-    assert by[d.GRP_MF]["bench"]["label"].endswith("mix")      # one equity fund, one debt fund
+    assert by[d.GRP_EQ_IN]["bench"]["where"] == "in the Nifty 500"
+    assert by[d.GRP_EPF]["bench"]["where"] == "at EPFO's rate"
+    assert by[d.GRP_MF]["bench"]["where"] == "in the Nifty 500 and a 7% FD"      # one equity fund, one debt fund
     for g in v["groups"]:
         b = g["bench"]
         if b and b["diff"] is not None:
@@ -202,3 +202,11 @@ def test_contributors_add_up_to_the_window_gain_without_cash():
         # the USD wallet (cash) is left out: its gain is the currency move on a small balance
         assert total == pytest.approx(h["metrics"]["gain"], abs=200)
         assert [c["gain"] for c in h["contributors"]] == sorted((c["gain"] for c in h["contributors"]), reverse=True)
+
+
+def test_epf_and_ppf_are_compared_with_their_own_declared_rates():
+    p = ov.Prices({}, [])
+    year = lambda key, y: p.price(key, date(y + 1, 4, 1)) / p.price(key, date(y, 4, 1)) - 1  # noqa: E731
+    assert year("EPF", 2021) == pytest.approx(0.0810) and year("EPF", 2023) == pytest.approx(0.0825)
+    assert year("PPF", 2023) == pytest.approx(0.071, abs=2e-4)          # a leap year is a day longer
+    assert ov.bench_key({"asset_class": d.EPF, "category": "PPF"}) == "PPF" and ov.bench_key({"asset_class": d.EPF}) == "EPF"

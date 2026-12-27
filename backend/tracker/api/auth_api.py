@@ -1,5 +1,6 @@
 from flask import Blueprint, current_app, g, jsonify, request
 
+from .. import push
 from ..security import ROLES, admin_required, issue_token, verify_google_token
 
 bp = Blueprint("auth", __name__)
@@ -30,6 +31,14 @@ def me():
     prof = _dir().profile(g.email)
     return jsonify({"email": g.email, "role": g.role, "name": prof.get("name"), "picture": prof.get("picture"),
                     "real_email": g.real_email, "real_role": g.real_role, "impersonating": g.impersonating})
+
+
+@bp.post("/auth/sign-out-everywhere")
+def sign_out_everywhere():
+    """For a lost phone: every session this person has, this one included, stops working, and so do their notifications."""
+    _dir().sign_out_everywhere(g.real_email)
+    push.unsubscribe(current_app.extensions["db"], g.real_email, None, everywhere=True)
+    return jsonify({"message": "Signed out on every device"})
 
 
 @bp.get("/portfolios")

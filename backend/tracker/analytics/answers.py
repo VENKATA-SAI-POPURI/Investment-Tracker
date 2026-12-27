@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import date
 
 from .. import domain as d
-from .overview import EQUIVALENT_PP, _money, suggestions
+from .overview import EQUIVALENT_PP, _day, _money, suggestions
 
 MIX_BAND = 2.0          # a group within ±2 points of its target counts as on target
 LOSS_PCT = -10.0        # a holding down 10% or more is worth a look
@@ -51,8 +51,8 @@ def dragging(view: dict, port: dict) -> list[dict]:
         gap = _f(b["end_value"]) - _f(g["value"])
         if gap >= MIN_RUPEES:
             out.append({"kind": "group", "key": g["key"], "group": g["key"], "name": g["label"], "amount": round(gap, 2),
-                        "text": f"{g['xirr']:.1f}% a year · {b['label']} did {b['xirr']:.1f}%",
-                        "why": "less than the same money in its market",
+                        "text": f"{'Lost' if g['xirr'] < 0 else 'Made'} {abs(g['xirr']):.1f}% a year; {b['where']}, {b['xirr']:.1f}%",
+                        "why": "less",
                         "cta": "Compare", "link": "/analysis?q=market"})
     for p in port["positions"]:
         if not p.get("is_open"):
@@ -60,12 +60,12 @@ def dragging(view: dict, port: dict) -> list[dict]:
         if p["asset_class"] in d.TRADABLE and (p.get("unrealized_pct") or 0) <= LOSS_PCT and _f(p.get("unrealized")) <= -MIN_RUPEES:
             out.append({"kind": "holding", "id": p["id"], "group": p["group"], "name": p["name"],
                         "amount": round(-_f(p["unrealized"]), 2),
-                        "text": f"Down {abs(p['unrealized_pct']):.1f}% on what you paid", "why": "below what you paid",
+                        "text": f"Down {abs(p['unrealized_pct']):.1f}% on what you paid", "why": "loss",
                         "cta": "Decide", "link": f"/portfolio?holding={p['id']}"})
         elif p["asset_class"] == d.P2P and (p.get("overdue_days") or 0) > 30:
             out.append({"kind": "p2p", "id": p["id"], "group": p["group"], "name": p["name"],
                         "amount": round(_f(p.get("outstanding")), 2),
-                        "text": f"{p['overdue_days']} days late", "why": "at risk",
+                        "text": f"EMI due {_day(p['next_due'], date.today())} not paid" if p.get("next_due") else f"Overdue since {_day(p['maturity_date'], date.today())}", "why": "owed",
                         "cta": "Review", "link": f"/portfolio?holding={p['id']}"})
     out.sort(key=lambda x: -x["amount"])
     return out[:6]
@@ -123,12 +123,13 @@ def todo(view: dict, port: dict, tax: dict | None, checks: list[dict], today: da
             pid = int(s["id"].rsplit(":", 1)[1])
             p = next((x for x in port["positions"] if x["id"] == pid), None)
             mv = (_f(p.get("maturity_value")) or _f(p["value"])) if p else _f(s.get("value"))
-            s.update(flow="invest", cta="Plan it", detail=f"{_money(mv)} to place",
+            s.update(flow="invest", cta="Plan it", detail=f"{_money(mv)} comes back to you",
                      link=f"/flow/invest?amount={mv:.0f}&from={pid}")
         elif s["id"] == "p2p:overdue":
             late = [p for p in port["positions"] if p.get("is_open") and p["asset_class"] == d.P2P and (p.get("overdue_days") or 0) > 30]
             if len(late) == 1:
-                s.update(title=f"{late[0]['name']} is {late[0]['overdue_days']} days late", detail=s["impact"],
+                since = late[0].get("next_due") or late[0]["maturity_date"]
+                s.update(title=f"{late[0]['name']} hasn't paid since {_day(since, today)}", detail=f"{_money(_f(late[0]['outstanding']))} still owed",
                          link=f"/portfolio?holding={late[0]['id']}")
             else:
                 s.update(link="/analysis?q=dragging")

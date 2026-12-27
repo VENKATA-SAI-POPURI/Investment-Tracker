@@ -1,14 +1,10 @@
 import math
-from datetime import date, timedelta
+from datetime import date
 
 from flask import Blueprint, current_app, g, jsonify, request
 
-from .. import ai
 from .. import domain as d
-from .. import notices
-from ..analytics import actions as actions_mod
 from ..analytics import assumptions as A
-from ..analytics import scenarios as scen_mod
 from ..ledger import GLOBAL_OWNER, NotFound, ValidationError
 from ..security import write_required
 
@@ -18,7 +14,7 @@ bp = Blueprint("analytics", __name__)
 # action_log only)
 SETTING_KEYS = {"targetAllocation", "taxSlabRate", "lastReviewDate", "reviewSnapshot", "dismissedInsights",
                 "autoCapitalFlows", "baseCurrencyDisplay", "dashboardLayout", "riskProfile", "marketAlerts", "retirementPlan",
-                "emergencyFund", "assumptions", "planScenarios", "groupTargets", "advancedFeatures",
+                "emergencyFund", "assumptions", "groupTargets", "advancedFeatures", "annualIncome", "expectedSkipped",
                 "p2pDefaultRecovery"}
 RISK_PROFILES = ("conservative", "balanced", "growth", "aggressive")
 # §7.7 / H10: the emergencyFund bounds
@@ -103,70 +99,12 @@ def tax_what_if():
         raise ValidationError(str(e))
 
 
-@bp.get("/insights")
-def insights():
-    res = S().insights(g.scope, S().settings(), with_performance=request.args.get("performance", "1") != "0")
-    return jsonify({"insights": res["insights"],
-                    "benchmarks": (res["performance"] or {}).get("benchmarks", []),
-                    "metrics": (res["performance"] or {}).get("metrics", {})})
-
-
-@bp.get("/pulse")
-def pulse():
-    return jsonify(S().pulse(g.scope, S().settings()))
-
-
-@bp.get("/notifications")
-def notifications():
-    """The bell (§8.6, AMENDMENTS R9): {items: Notice[] with `seen`, unread}. Tier-now actions (`act:` ids),
-    Coming-up events within a week that no action covers, and the market notices. Not memoised (K7)."""
-    return jsonify(notices.notifications(S(), g.scope, S().settings(), S().owner()))
-
-
-@bp.post("/notifications/seen")
-@write_required
-def notifications_seen():
-    """Mark notices seen (R9). Body {ids: ≤ 100 strings of ≤ 200 characters}; returns {unread}. Writers only: a
-    guest shares '__global__' with the admin, so a guest marking seen would clear the admin's bell."""
-    try:
-        ids = notices.validate_ids(body().get("ids"))
-    except ValueError as e:
-        raise ValidationError(str(e))
-    return jsonify(notices.mark_seen(S(), g.scope, S().settings(), S().owner(), ids))
-
-
-@bp.get("/income")
-def income():
-    return jsonify(S().income(g.scope))
-
-
 @bp.get("/instruments/<int:iid>/history")
 def instrument_history(iid):
     return jsonify(S().instrument_history(g.scope, iid))
 
 
-@bp.post("/insights/<path:iid>/dismiss")
-@write_required
-def dismiss(iid):
-    """Alias (E11): snoozes the insight's action in the action log for `days` (1–365, default 30). The response
-    keeps its old shape {dismissed, until} (plus the action id it wrote)."""
-    raw = body().get("days")
-    try:
-        days = int(raw) if raw not in (None, "") else 30
-    except (TypeError, ValueError):
-        raise ValidationError("days must be a whole number")
-    if not 1 <= days <= 365:
-        raise ValidationError("days must be between 1 and 365")
-    if not iid or len(iid) > MAX_ACTION_ID:
-        raise ValidationError("Unknown insight id")
-    return jsonify(S().dismiss_insight(g.scope, S().settings(), iid, days))
-
-
 # ── the Home brief and the action list (SPEC §7.2, AMENDMENTS E3–E10) ──
-
-MAX_ACTION_ID = 200
-POST_STATUSES = ("open", "planned", "snoozed", "done", "dismissed")
-DEFAULT_SNOOZE_DAYS = 30
 
 
 def _iso(value, name: str) -> date:
@@ -176,117 +114,6 @@ def _iso(value, name: str) -> date:
         return date.fromisoformat(value)
     except ValueError:
         raise ValidationError(f"{name} must be a date (YYYY-MM-DD)")
-
-
-@bp.get("/brief")
-def brief():
-    """The Home brief. `since` (the client's last visit, its local date) must be YYYY-MM-DD and not more than one
-    day ahead of the server; exactly one day ahead is today in IST while the server is still on yesterday (E9)."""
-    since = request.args.get("since") or None
-    if since is not None:
-        day, today = _iso(since, "since"), date.today()
-        if day > today + timedelta(days=1):
-            raise ValidationError("since can't be in the future")
-        since = min(day, today).isoformat()
-    return jsonify(S().brief(g.scope, S().settings(), since))
-
-
-@bp.get("/actions")
-def actions():
-    """Ranked actions plus planned, done and snoozed (E4). `status`, `category` and `instrument_id` filter the
-    memoised result; when any is given the summary counts the filtered open and planned rows."""
-    status = request.args.get("status") or None
-    category = request.args.get("category") or None
-    raw_iid = request.args.get("instrument_id") or None
-    if status is not None and status not in (*POST_STATUSES, "expired"):
-        raise ValidationError("status must be one of " + ", ".join(POST_STATUSES))
-    try:
-        iid = int(raw_iid) if raw_iid is not None else None
-    except ValueError:
-        raise ValidationError("instrument_id must be a number")
-    res = S().actions(g.scope, S().settings())
-    if status is None and category is None and iid is None:
-        return jsonify(res)
-
-    def keep(a: dict) -> bool:
-        return ((status is None or a.get("status") == status) and (category is None or a.get("category") == category)
-                and (iid is None or a.get("instrument_id") == iid))
-
-    out = {**res, **{k: [a for a in res[k] if keep(a)] for k in ("actions", "planned", "done", "snoozed")}}
-    out["summary"] = actions_mod.summary(out["actions"] + out["planned"])
-    return jsonify(out)
-
-
-@bp.post("/actions/<path:aid>/status")
-@write_required
-def action_status(aid):
-    """Record the user's decision on an action (E10). Body: {status, until?, planned_for?, note?, reason?,
-    txn_ids? | evidence.txn_ids?}. Bumps actions_rev only; returns the Action."""
-    if len(aid) > MAX_ACTION_ID or not aid.startswith(actions_mod.ACTION_PREFIXES):
-        raise ValidationError("Unknown action id")
-    b = body()
-    status = b.get("status")
-    if status not in POST_STATUSES:
-        raise ValidationError("status must be one of " + ", ".join(POST_STATUSES))
-    today = date.today()
-    fields: dict = {}
-    if b.get("until") not in (None, ""):
-        until = _iso(b["until"], "until")
-        if not today < until <= today + timedelta(days=365):
-            raise ValidationError("until must be after today and within a year")
-        if status == "snoozed":
-            fields["snooze_until"] = until.isoformat()
-    elif status == "snoozed":
-        fields["snooze_until"] = (today + timedelta(days=DEFAULT_SNOOZE_DAYS)).isoformat()
-    if b.get("planned_for") not in (None, ""):
-        pf = _iso(b["planned_for"], "planned_for")
-        if not today <= pf <= today + timedelta(days=365):
-            raise ValidationError("planned_for must be between today and a year from now")
-        if status == "planned":
-            fields["planned_for"] = pf.isoformat()
-    for k in ("note", "reason"):
-        if b.get(k) not in (None, ""):
-            if not isinstance(b[k], str) or len(b[k]) > 500:
-                raise ValidationError(f"{k} must be text of at most 500 characters")
-            fields[k] = b[k]
-    ev = b.get("evidence") if isinstance(b.get("evidence"), dict) else {}
-    txn_ids = b.get("txn_ids") if b.get("txn_ids") is not None else ev.get("txn_ids")
-    if txn_ids is not None:
-        if not isinstance(txn_ids, list) or not all(isinstance(t, int) and not isinstance(t, bool) for t in txn_ids):
-            raise ValidationError("txn_ids must be a list of transaction ids")
-        if txn_ids and status == "done":
-            fields["evidence"] = {"txn_ids": txn_ids}
-    if status == "done":
-        fields["done_via"] = "manual"
-    return jsonify(S().set_action_status(g.scope, S().settings(), aid, status, fields))
-
-
-@bp.get("/rebalance")
-def rebalance():
-    """The segment-level plan toward targets; `net=deploy` nets the deploy sources (A15). The payload carries
-    `months_to_fix` (D2/H14): months of SIPs plus arriving money that close the gap without selling."""
-    try:
-        new_money = float(request.args.get("new_money") or 0)
-    except ValueError:
-        raise ValidationError("new_money must be a number")
-    net = request.args.get("net") or None
-    if net not in (None, "deploy"):
-        raise ValidationError("net must be 'deploy'")
-    return jsonify(S().rebalance(g.scope, S().settings(), max(new_money, 0), request.args.get("allow_sell") == "1",
-                                 net=net))
-
-
-@bp.post("/review/complete")
-@write_required
-def complete_review():
-    """Close the quarterly review: writes lastReviewDate and reviewSnapshot to the settings owner of the view
-    (R11), so an admin reviewing a member records the member's review."""
-    port, _ = S().portfolio(g.scope, S().settings())
-    snapshot = {s["segment"]: s["pct"] for s in port["segments"]}
-    who = S().settings_who()
-    L().set_setting(*who, "lastReviewDate", date.today().isoformat())
-    L().set_setting(*who, "reviewSnapshot", snapshot)
-    return jsonify({"lastReviewDate": date.today().isoformat(), "reviewSnapshot": snapshot})
 
 
 # ── goals ──
@@ -378,16 +205,6 @@ def _emergency_fund(value) -> dict:
     return {"months_target": int(months), "monthly_expenses": expenses, "instrument_ids": clean, "cash_amount": cash}
 
 
-def _plan_scenarios(value) -> list[dict]:
-    """Validate `planScenarios` (§6.10, D14, AMENDMENTS R5) through the one validator the compare route also uses
-    (`scenarios.validate_saved`, R2): ≤ 5 full scenarios, null stores []. A bad entry is a 400 reading
-    "Scenario {n}: {field} {problem}" with n 1-based."""
-    try:
-        return scen_mod.validate_saved(value)
-    except scen_mod.ScenarioError as e:
-        raise ValidationError(str(e))
-
-
 def _market_alerts(value) -> dict:
     """marketAlerts (rebuilt whole on every PUT): {enabled, push, day 1–20, week 2–40, digest}. `digest` is the
     daily action digest flag (K19, R8): a bool, false when absent, so the client always sends the whole object."""
@@ -437,6 +254,8 @@ def put_setting(key):
         value = _bounded(value, "Recovery on defaulted P2P loans", 0, 100)
     if key == "marketAlerts":
         value = _market_alerts(value)
+    if key == "annualIncome":
+        value = None if value in (None, "") else _bounded(value, "Yearly income", 0, 1e10)
     if key == "taxSlabRate":
         try:
             v = float(value)
@@ -471,40 +290,5 @@ def put_setting(key):
         except ValueError as e:
             raise ValidationError(str(e))
         value = value or {}   # null or {} clears the overrides
-    if key == "planScenarios":
-        value = _plan_scenarios(value)
     L().set_setting(*S().settings_who(), key, value)
     return jsonify({"key": key, "value": value})
-
-
-# ── AI ──
-
-def _context() -> str:
-    res = S().insights(g.scope, S().settings())
-    return ai.build_context(res["portfolio"], res["tax"], res["insights"], res["goals"], res["performance"])
-
-
-@bp.get("/ai/status")
-def ai_status():
-    name, _ = ai.provider()
-    return jsonify({"enabled": bool(name), "provider": name, "disclaimer": ai.DISCLAIMER})
-
-
-@bp.post("/ai/analyze")
-def ai_analyze():
-    try:
-        return jsonify({"analysis": ai.analyze(_context()), "disclaimer": ai.DISCLAIMER})
-    except RuntimeError as e:
-        return jsonify({"error": str(e)}), 503
-
-
-@bp.post("/ai/chat")
-def ai_chat():
-    data = body()
-    msg = (data.get("message") or "").strip()
-    if not msg:
-        raise ValidationError("Message is required")
-    try:
-        return jsonify({"reply": ai.chat(_context(), data.get("history") or [], msg)})
-    except RuntimeError as e:
-        return jsonify({"error": str(e)}), 503

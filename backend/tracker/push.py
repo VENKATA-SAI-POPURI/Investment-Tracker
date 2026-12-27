@@ -5,8 +5,24 @@ from __future__ import annotations
 
 import json
 import os
+from urllib.parse import urlsplit
 
 from .migrations import now_iso
+
+
+# Where browsers' own notification services live. The server posts to the address a browser gives it, so any other
+# address is refused: it could point at something only the server can reach.
+PUSH_HOSTS = ("fcm.googleapis.com", "android.googleapis.com", "updates.push.services.mozilla.com", ".push.services.mozilla.com",
+              ".push.apple.com", ".notify.windows.com")
+
+
+def _known_service(endpoint) -> bool:
+    try:
+        u = urlsplit(str(endpoint))
+        return u.scheme == "https" and u.port in (None, 443) and not u.username and any(
+            (u.hostname or "").endswith(h) if h[0] == "." else u.hostname == h for h in PUSH_HOSTS)
+    except ValueError:
+        return False
 
 
 def public_key() -> str | None:
@@ -33,6 +49,8 @@ def subscribe(db, owner: str, sub: dict, device: str | None):
     keys = sub.get("keys") or {}
     if not (sub.get("endpoint") and keys.get("p256dh") and keys.get("auth")):
         raise ValueError("incomplete push subscription")
+    if not _known_service(sub["endpoint"]):
+        raise ValueError("This browser's notification service isn't supported")
     db.execute("INSERT INTO push_subscriptions (owner, endpoint, p256dh, auth, device, created_at) VALUES (?,?,?,?,?,?) "
                "ON CONFLICT(endpoint) DO UPDATE SET owner = excluded.owner, p256dh = excluded.p256dh, auth = excluded.auth, "
                "device = excluded.device", (owner, sub["endpoint"], keys["p256dh"], keys["auth"], (device or "")[:120], now_iso()))
@@ -51,7 +69,7 @@ def devices(db, owner: str) -> int:
 
 
 def owners(db) -> list[str]:
-    """Every distinct owner with at least one subscribed device, sorted (the daily digest's recipients, R10)."""
+    """Everyone with at least one subscribed device."""
     return sorted(r["owner"] for r in db.query("SELECT DISTINCT owner FROM push_subscriptions") if r["owner"])
 
 
@@ -71,6 +89,8 @@ def send(db, owner: str, payload: dict) -> int:
     subs = db.query("SELECT * FROM push_subscriptions WHERE owner = ?", (owner,))
     sent = 0
     for s in subs:
+        if not _known_service(s["endpoint"]):
+            continue
         try:
             webpush({"endpoint": s["endpoint"], "keys": {"p256dh": s["p256dh"], "auth": s["auth"]}},
                     json.dumps(message(payload)), vapid_private_key=os.environ["VAPID_PRIVATE_KEY"],
