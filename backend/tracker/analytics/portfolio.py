@@ -531,8 +531,9 @@ def epf_balance(ts: list[dict], until: str | None = None) -> float:
 
 
 def epf_year_end(day: date) -> date:
-    """The last 31 March on or before `day`."""
-    return date(day.year if (day.month, day.day) >= (3, 31) else day.year - 1, 3, 31)
+    """The 31 March that interest credited on `day` runs up to: that month's end when it is posted in March (the year
+    is closing), otherwise the last one gone by."""
+    return date(day.year if day.month >= 3 else day.year - 1, 3, 31)
 
 
 def fund_effective(t: dict, ppf: bool) -> date:

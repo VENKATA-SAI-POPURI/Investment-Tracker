@@ -145,6 +145,29 @@ def test_a_statement_replaces_what_was_only_confirmed_as_expected(client, app, m
     assert [(t["date"], t["quantity"], t["source"]) for t in rows] == [("2026-03-05", 120.0, "expected"), ("2026-02-06", 124.9, "import:cas"), ("2026-01-05", 100, "manual")]
 
 
+# ── one entry ──
+def test_a_new_holding_and_its_first_entry_are_saved_together(client):
+    one = {"type": "BUY", "date": "2026-01-05", "quantity": 10, "amount": 15000, "instrument": {"name": "Infosys", "asset_class": "equity", "market": "India", "symbol": "INFY.NS"}}
+    assert client.post("/api/smart/entry", headers=H, json=one).status_code == 201
+    assert client.post("/api/smart/entry", headers=H, json=one).status_code == 201      # the same holding, not a second one
+    insts = client.get("/api/instruments", headers=H).json
+    assert [(i["name"], i["symbol"], i["price_source"]) for i in insts] == [("Infosys", "INFY.NS", "yahoo")]
+    bad = {**one, "quantity": None, "instrument": {"name": "TCS", "asset_class": "equity"}}
+    assert client.post("/api/smart/entry", headers=H, json=bad).status_code == 400
+    assert len(client.get("/api/instruments", headers=H).json) == 1                      # nothing half saved
+
+
+def test_fund_units_come_from_the_nav_of_the_day(client, monkeypatch):
+    monkeypatch.setattr(px, "history_fast", lambda db, syms, start: {"AMFI:1": [("2026-01-05", 100.0)]})
+    fund = {"type": "BUY", "date": "2026-01-05", "amount": 10000, "instrument": {"name": "Flexi", "asset_class": "mutual_fund", "symbol": "AMFI:1"}}
+    assert client.post("/api/smart/entry", headers=H, json=fund).status_code == 201
+    assert client.get("/api/transactions", headers=H).json[0]["quantity"] == 99.995
+    late = client.post("/api/smart/entry", headers=H, json={**fund, "date": "2026-03-05"})
+    assert late.status_code == 400 and "NAV" in late.json["error"]
+    ppf = {"type": "BUY", "date": "2026-01-05", "amount": 50000, "instrument": {"name": "PPF", "asset_class": "epf", "category": "PPF"}}
+    assert client.post("/api/smart/entry", headers=H, json=ppf).status_code == 201
+
+
 # ── typed ──
 BOOK = [dict(id=1, name="Infosys", symbol="INFY.NS", asset_class="equity"), dict(id=2, name="Parag Parikh Flexi Cap", symbol="AMFI:1", asset_class="mutual_fund"),
         dict(id=3, name="EPF", asset_class="epf", category=None), dict(id=4, name="HDFC Bank", symbol="HDFCBANK.NS", asset_class="equity"),

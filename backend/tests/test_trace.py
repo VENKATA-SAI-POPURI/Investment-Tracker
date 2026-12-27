@@ -57,7 +57,7 @@ def test_cash_step_explains_missing_entries():
     assert "switched off" in step(run(8, rule=mf_rule, auto=False), "cash")["text"]
     assert "None linked" in step(run(8, rule=mf_rule), "cash")["text"]
     linked = [{"account": "capital", "direction": "in", "amount": 70000, "category": "Mutual Funds"}]
-    assert step(run(8, rule=mf_rule, linked=linked), "cash")["items"] == ["capital · in ₹70,000 · Mutual Funds"]
+    assert step(run(8, rule=mf_rule, linked=linked), "cash")["items"] == ["₹70,000 into your investments"]
 
 
 def test_p2p_repayment_split_and_legacy_estimate():
@@ -97,6 +97,6 @@ def test_trace_and_checks_api(client):
     r = client.get(f"/api/trace/txn/{t['id']}", headers=h)
     assert r.status_code == 200
     cash = next(s for s in r.json["steps"] if s["key"] == "cash")
-    assert cash["items"] and "capital · in ₹15,000" in cash["items"][0]
+    assert cash["items"] and "₹15,000 into your investments" in cash["items"][0]
     assert client.get(f"/api/trace/txn/{t['id']}", headers=auth("other@example.com", "user")).status_code == 404
     assert client.get("/api/checks", headers=h).status_code == 200

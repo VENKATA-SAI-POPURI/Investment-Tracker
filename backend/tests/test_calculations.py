@@ -140,6 +140,14 @@ def test_epf_uncredited_years_compound_on_31_march():
     assert v == pytest.approx(100000 * (1 + 0.0825 * 334 / 365) * 1.0825, abs=1)      # earns from 1 May
 
 
+@pytest.mark.parametrize("day", ["2026-03-01", "2026-03-28", "2026-03-31", "2026-04-02"])
+def test_epf_interest_posted_around_the_year_end_is_counted_once(day):
+    e = inst(d.EPF, rate=8.25)
+    tx = [txn(e, d.BUY, "2025-04-01", 100000), txn(e, d.CREDIT, day, 7549.32)]
+    p = port([e], tx, today=date(2026, 12, 31))["positions"][0]
+    assert p["accrued_interest"] == pytest.approx(107549.32 * 0.0825 * 275 / 365, abs=2)
+
+
 def test_epf_interest_posted_late_does_not_lose_the_months_since_march():
     e = inst(d.EPF, rate=8.25)
     tx = [txn(e, d.BUY, "2025-04-01", 100000), txn(e, d.CREDIT, "2026-09-15", 7549.32)]     # 334 days at 8.25%

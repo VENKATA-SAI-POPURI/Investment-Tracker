@@ -1,4 +1,4 @@
-"""How one entry flows through the app (Activity › Entry flow) and the data checks (Activity › Checks).
+"""How one entry flows through the app and the data checks (both shown in History).
 
 Every step is computed by the same functions the app uses for its numbers (run_fifo, external_flows, tax.rule_for,
 the ledger's own cash rules), so the trace shows what the code really does; a step that looks wrong points at the
@@ -60,41 +60,43 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
     upto = [x for x in ordered if _key(x) <= _key(t)]
     steps: list[dict] = []
     unitised = ac in d.UNITISED
+    label = {(d.EPF, d.BUY): "Contribution", (d.EPF, d.SELL): "Withdrawal", (d.P2P, d.BUY): "Loan", (d.FIXED_DEPOSIT, d.BUY): "Deposit"}.get(
+        (ac, typ), TYPE_LABEL.get(typ, typ))
 
     # 1 · saved and checked
     if unitised and typ == d.SELL:
         lots_b, _, _ = run_fifo(inst["id"], before)
         held = sum(l.qty for l in lots_b)
         ok = held + EPS >= qty
-        steps.append(_step("saved", "Checked & saved",
+        steps.append(_step("saved", "Saved",
                            f"You held {_q(held)} {unit}, so selling {_q(qty)} is allowed" if ok else
                            f"You held only {_q(held)} {unit}: {_q(qty - held)} have no buy behind them",
                            tone="brand" if ok else "warn", icon="shieldCheck", code="ledger.py · Ledger._validate_txn"))
     elif unitised and typ == d.BUY and qty:
-        steps.append(_step("saved", "Checked & saved", f"A new lot of {_q(qty)} {unit} at {_inr(amt / qty)} each",
+        steps.append(_step("saved", "Saved", f"A new lot of {_q(qty)} {unit} at {_inr(amt / qty)} each",
                            icon="shieldCheck", code="ledger.py · Ledger.add_transaction"))
     else:
-        steps.append(_step("saved", "Checked & saved", f"{TYPE_LABEL.get(typ, typ)} of {_inr(amt)} on {t['date']}"
+        steps.append(_step("saved", "Saved", f"{label} of {_inr(amt)} on {t['date']}"
                            + (f" · from {t.get('source')}" if t.get("source") and t.get("source") != "manual" else ""),
                            icon="shieldCheck", code="ledger.py · Ledger.add_transaction"))
 
     # 2 · cash entries (what the app records as money put in or taken out)
     code = f"ledger.py · Ledger._auto_cash ({rule['id']})" if rule else "ledger.py · Ledger._auto_cash"
     if linked_cash:
-        items = [f"{c['account'].replace('_', ' ')} · {'in' if c['direction'] == 'in' else 'out'} {_inr(_f(c['amount']))}"
-                 f"{' · ' + c['category'] if c.get('category') else ''}" for c in linked_cash]
-        steps.append(_step("cash", "Cash entries", f"{len(linked_cash)} made with this entry", icon="wallet2",
+        where = {"capital": "your investments", "p2p_escrow": "the P2P wallet"}
+        items = [f"{_inr(_f(c['amount']))} {'into' if c['direction'] == 'in' else 'out of'} {where[c['account']]}" for c in linked_cash]
+        steps.append(_step("cash", "Cash in and out", "Recorded with it:", icon="wallet2",
                            code=code, items=items))
     else:
         expected = (rule or {}).get("import_entries") if (t.get("source") or "").startswith("import") else (rule or {}).get("entries")
         if expected and not auto_enabled:
-            steps.append(_step("cash", "Cash entries", "None: automatic cash entries are switched off in Settings",
+            steps.append(_step("cash", "Cash in and out", "None: automatic cash entries are switched off in Settings",
                                tone="warn", icon="wallet2", code=code))
         elif expected:
-            steps.append(_step("cash", "Cash entries", "None linked, though this rule makes one. The entry may predate "
+            steps.append(_step("cash", "Cash in and out", "None linked, though this rule makes one. The entry may predate "
                                "the rule, or the cash entry was deleted.", tone="warn", icon="wallet2", code=code))
         else:
-            steps.append(_step("cash", "Cash entries", "None: " + ((rule or {}).get("note") or "this kind of entry creates none"),
+            steps.append(_step("cash", "Cash in and out", "None: " + ((rule or {}).get("note") or "this kind of entry creates none"),
                                tone="warn" if (rule or {}).get("note") else "info", icon="wallet2", code=code))
 
     # 3 · lots, gain and the holding after (unitised holdings)
@@ -166,7 +168,7 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
         fl = external_flows(pos, [t], owners, today)
         if fl:
             v = fl[0][1]
-            steps.append(_step("xirr", "Return (XIRR)", f"Counted as {'+' if v > 0 else ''}{_inr(v)} on {fl[0][0].isoformat()} "
+            steps.append(_step("xirr", "Yearly return", f"Counted as {'+' if v > 0 else ''}{_inr(v)} on {fl[0][0].isoformat()} "
                                f"({'money back to you' if v > 0 else 'money you put in'})", tone="info", icon="repeat",
                                code="analytics/portfolio.py · external_flows"))
         else:
@@ -176,7 +178,7 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
                         "(or this amount on this date, if no top-up was recorded before it)"
                    if ac == d.P2P and typ == d.BUY
                    else "no money crossed into or out of the portfolio")
-            steps.append(_step("xirr", "Return (XIRR)", f"Not a cash flow: {why}", tone="info", icon="repeat",
+            steps.append(_step("xirr", "Yearly return", f"Not a cash flow: {why}", tone="info", icon="repeat",
                                code="analytics/portfolio.py · external_flows"))
 
     # 5 · tax
@@ -228,7 +230,7 @@ def data_checks(port: dict, txns: list[dict], instruments: list[dict], settings:
         "These are valued at what you paid until a ticker is added.",
         [{"instrument_id": p["id"], "name": p["name"], "detail": "valued at cost"} for p in pos
          if p.get("is_open") and p["asset_class"] in d.TRADABLE and not p.get("has_price")],
-        "Open the holding's details and add its ticker (NSE, US or AMFI code).")
+        "Open the holding, then Details, and add its ticker or today's price.")
     add("fd-past-maturity", "warn", "FDs past their maturity date",
         "Still counted as open. Mark them matured so the money shows as back with you.",
         [{"instrument_id": p["id"], "name": p["name"], "detail": f"matured {-(p['days_to_maturity'])} days ago"} for p in pos
@@ -247,10 +249,10 @@ def data_checks(port: dict, txns: list[dict], instruments: list[dict], settings:
         "Still valued at the full amount left. If the platform shows them as defaulted, mark them so.",
         [{"instrument_id": p["id"], "name": p["name"], "detail": f"{p['overdue_days']} days late · {_inr(_f(p.get('outstanding')))} left"}
          for p in pos if p["asset_class"] == d.P2P and (p.get("overdue_days") or 0) > 30],
-        "Open the loan and set its status.")
+        "Open the loan, then Details, and set its status.")
     w = [p for p in pos if p.get("status") == "wallet" and (p.get("wallet") or {}).get("topups", 0) > 1]
     add("p2p-topups-missing", "info", "P2P loans with no wallet top-up recorded before them",
-        "Their amount counts as added to the wallet on the loan date. Record your top-ups (+ › P2P wallet) for exact "
+        "Their amount counts as added to the wallet on the loan date. Record your top-ups under Add for exact "
         "money-in figures and an exact wallet balance.",
         [{"instrument_id": p["id"], "name": p["name"], "detail": f"{_inr(p['wallet']['topups'])} counted as added on loan dates"}
          for p in w], "Add your bank → wallet top-ups, or your current wallet balance as one top-up.")
@@ -267,7 +269,7 @@ def data_checks(port: dict, txns: list[dict], instruments: list[dict], settings:
         "Same holding, date, type, amount and quantity more than once. Fine if real; otherwise delete the extra.",
         [{"instrument_id": ts[0]["instrument_id"], "name": inst_map.get(ts[0]["instrument_id"], {}).get("name", "?"),
           "detail": f"{ts[0]['date']} · {ts[0]['type']} · {_inr(_f(ts[0]['amount']))} × {len(ts)}", "txn_id": ts[-1]["id"]} for ts in dups],
-        "Open the entries list and remove the extra one.")
+        "Open the holding and delete the extra one.")
     if str(settings.get("autoCapitalFlows", "true")).lower() == "false":
         out.append({"id": "auto-cash-off", "severity": "info", "title": "Automatic cash entries are off",
                     "detail": "New entries don't record money in or out, so 'money invested' figures may lag.",

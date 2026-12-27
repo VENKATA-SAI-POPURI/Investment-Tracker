@@ -265,3 +265,47 @@ def parse_text():
     if not inst and out["name"] and out.get("asset_class") is None:
         out["suggestions"] = px.search_symbols(out["name"])[:5]
     return jsonify(out)
+
+
+# ── one entry ──
+@bp.post("/smart/entry")
+@write_required
+def save_entry():
+    """One entry for a holding you have (`instrument_id`) or a new one (`instrument`: name, asset_class, …). A new
+    holding and its first entry are saved together or not at all; a fund's units come from the day's NAV when left out."""
+    data = body()
+    txn = {k: data.get(k) for k in ("type", "date", "quantity", "amount", "amount_fc", "principal", "fees", "notes", "kind")}
+    txn["type"] = str(txn["type"] or d.BUY).upper()
+    inst, new = None, None
+    if data.get("instrument_id"):
+        inst = L().instrument(int(data["instrument_id"]), g.scope)
+    else:
+        spec = data.get("instrument") or {}
+        name, ac = str(spec.get("name") or "").strip(), spec.get("asset_class")
+        if not name or ac not in d.TRADABLE + (d.EPF, d.NPS):
+            raise ValidationError("Choose a holding, or give the new one's name and type")
+        same = [i for i in L().load(g.scope)["instruments"] if i["owner"] == g.owner and i["asset_class"] == ac
+                and (i["name"].lower() == name.lower() or (spec.get("symbol") and i.get("symbol") == spec["symbol"]))]
+        inst = same[0] if same else None
+        new = None if inst else {k: spec.get(k) for k in ("market", "category", "symbol", "tax_class") if spec.get(k)} | {"name": name, "asset_class": ac}
+    if inst and inst["asset_class"] == d.P2P and txn["type"] == d.REPAYMENT and txn["principal"] in (None, ""):
+        txn.pop("principal")
+    txn["date"] = str(txn["date"] or date.today().isoformat())[:10]
+    try:
+        date.fromisoformat(txn["date"])
+    except ValueError:
+        raise ValidationError("Enter the date")
+    kind = inst or new
+    if kind["asset_class"] in (d.MUTUAL_FUND, d.NPS) and txn["type"] in (d.BUY, d.SELL) and txn["quantity"] in (None, "", 0):
+        txn["amount"] = led._num(txn["amount"])
+        if not txn["amount"]:
+            raise ValidationError("Enter the amount")
+        txn = _units(kind, {**txn, "quantity": None})
+        if txn.pop("wait", None):
+            raise ValidationError("The NAV for that day isn't out yet; enter the units, or add it in a day or two" if kind.get("symbol")
+                                  else "Enter the units too; without a ticker the app can't look up the NAV")
+        txn.pop("nav", None)
+    if inst:
+        return jsonify(L().add_transaction(g.owner, g.scope, inst["id"], txn)), 201
+    L().bulk_add(g.owner, [{"instrument": None, "new_instrument": new, "txn": txn, "source": "manual"}])
+    return jsonify({"saved": 1}), 201
