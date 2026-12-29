@@ -1,0 +1,287 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Rebalance
+🔓 Sample data
+Returns
+Nominal
+Real
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+⚠️
+2 of 3 goals have drifted beyond their tolerance. Equity percentages are effective — hybrid funds are decomposed first.
+DRIFT AGAINST THE GLIDE PATH
+A goal de-risks as its target date approaches. Drift is the gap between the equity you hold and the equity the path prescribes today, measured across the goal's equity and debt.
+GOAL
+	XIRR (REALISED)
+	BLENDED RETURN
+	MONTHLY SIP
+	EQUITY NOW
+	EQUITY TARGET
+	DRIFT
+	ALTERNATES
+	TOLERANCE
+	ACTION
+	AMOUNT
+Child's Education	15.0%	12.2%	₹12.8 K/mo	100.0%	65%	35.0%	—	±5%	
+Equity
+→
+Debt
+	₹1,53,537
+Retirement	8.9% *	9.5%	₹17.2 K/mo	42.9%	70%	27.1%	—	±5%	
+Debt
+→
+Equity
+	₹13,86,209
+House Down Payment	11.0% *	8.9%	₹10.5 K/mo	39.8%	40%	0.2%	19%	±5%	Within tolerance — no action needed.	—
+XIRR (realised) is the money-weighted return the goal has actually earned over its cashflows; Blended return is the forward estimate its current mix implies; Monthly SIP is the recurring instalment currently running into the goal, read from the funds' own transactions. A * means the realised figure covers only the holdings with a transaction history — the rest contribute value but no cashflows to solve from.
+Alternates sit outside the equity/debt trade. Gold, crypto and property are neither equity nor a fixed claim, so they're excluded from the drift calculation — which is why every suggested move is one you can actually execute out of the bucket it names. Their share is shown against the goal's own alternate target; a value in amber is off that target by more than the tolerance.
+Amounts are the value to move, before exit loads and capital-gains tax. The panel below prices the tax on selling now — and the SIP panel after it usually avoids that tax entirely.
+🎓 CHILD'S EDUCATION — GLIDE PATH
+Target mix over the 8 years to 2034-12-28. The path holds the goal's starting mix until it is ten years out, then steps equity down into debt once a year, to nothing on the target date: a drawdown you can't wait out is the only risk left that matters.
+🔬 Goal analysis
+All three assets
+Equity vs debt
+0
+2
+4
+6
+8
+Years from now
+0%
+25%
+50%
+75%
+100%
+you: 100% equity
+Equity — 65% todayDebt — 35% todayAlternate — this goal targets none
+Bands are shares of the whole goal. Alternates — gold, property, crypto, REITs — hold flat across the whole path: they're a diversifier, not a de-risking lever, so the curve trades equity into debt inside whatever is left over. This goal targets 0% alternates, so that band is empty. Give it an alternate allocation when you edit the goal and it appears here, holding its width from today to the target date.
+🔬 Goal analysis — 🎓 Child's Education
+Where this goal stands, the range of where its plan takes it, and the de-risking still ahead. Nothing here is saved.
+×
+PROGRESS SINCE INCEPTION
+Money first went into this goal on 28 Dec 2023 — 3 yrs ago.
+INVESTED
+₹3,64,800
+CURRENT VALUE
+₹4,38,678
+GAIN
++₹73,878
++20.3%
+XIRR (REALISED)
+15.0%
+TARGET
+₹1,19,55,376
+8 yrs left
+Money
+₹4,38,678 of ₹1.20 Cr · 4%
+Time
+27% of the way from 28 Dec 2023 to 28 Dec 2034
+The calendar is further along than the money — normal for a goal still being paid into, since most of a SIP goal's corpus is contributed and compounded late. The projection below is the real test.
+PROJECTION TO 28 DEC 2034
+Each month is priced on the glide path's mix for that point — its blended return, and its blended volatility for the range — so both step down as the goal de-risks.
+Monthly SIP (₹)
+Running ₹12.8 K
+Planned ₹20.0 K
+50% odds ₹71.4 K
+75% odds ₹76.2 K
+Step-up (% a year)
+Raises the SIP once a year.
+Return today (%)
+Blank follows the glide path's blended return. Type to override.
+Your funds' 10.4%
+Volatility today (%)
+Not measured — blank uses the house view.
+RETURN NEEDED
+37.8% /yr
+This goal needs about 37.8% a year (XIRR) to turn today's value plus every future SIP instalment into the ₹1.20 Cr target — lower is more margin of safety. That is a stretch: few portfolios have averaged above 20% a year for long. A flat rate, unlike the glide path's stepped one: it is the average the whole remaining period must earn. Pre-tax.
+Include future SIPs — ₹12.8 K a month, rising 5% a year, until the target date
+Counting the money you'll keep adding, so the return needed is lower. Untick to see what today's value must earn on its own.
+● 36.5% → ₹1.13 Cr
+● 38.0% → ₹1.21 Cr
+● 39.5% → ₹1.30 Cr
+Chart
+Return scenarios
+Volatility range
+2027
+2027
+2028
+2029
+2029
+2030
+2030
+2031
+2032
+2032
+2033
+2033
+2034
+2034
+₹0
+₹40.00 L
+₹80.00 L
+₹1.20 Cr
+₹1.60 Cr
+36.5% → ₹1.13 Cr
+38.0% → ₹1.21 Cr
+39.5% → ₹1.30 Cr
+Target ₹1.20 Cr
+Likely (median)Paid inAt 36.5%At 38.0%At 39.5%
+LIKELY (MEDIAN)
+₹28.47 L
+WEAK MARKETS (1 IN 10)
+₹24.07 L
+STRONG MARKETS (1 IN 10)
+₹33.54 L
+CHANCE OF REACHING TARGET
+0%
+YOU'LL HAVE PAID IN
+₹18.32 L
+₹14.67 L more from SIPs
+Likely short by ₹91,08,740. The median outcome is ₹28,46,636 against ₹1,19,55,376, reached in only 0% of simulated markets. Even odds need about ₹71,400/mo, and a three-in-four chance about ₹76,200/mo at this step-up — click a chip above to try it.
+Return starts at 10.3% and glides to 7.4% in the final year; volatility from 12.0% to 4.1%. The odds and the weak/strong figures come from 1,000 simulated markets — switch the chart to "Volatility range" to see them drawn. SIPs land at each month's end. These are planning assumptions, not a forecast — and the realised XIRR above is the check on whether they have held so far.
+📈 Price history isn't loaded. It draws this goal's actual value since 28 Dec 2023 behind the projection, and measures the goal's own volatility instead of using the house view. Load price history
+REMAINING GLIDE PATH
+The recommended de-risking schedule — switch to Custom on the goal to draw your own.
+2026
+2027
+2028
+2029
+2030
+2031
+2032
+2033
+2034
+0%
+25%
+50%
+75%
+100%
+0%
+4%
+8%
+13%
+EquityAlternatesDebtExpected returnVolatility
+⚖️ Today this goal holds 100% equity; the path asks for 65%. The projection assumes you follow the path, so it is more cautious than what you actually hold — the Rebalance tab shows the trades that close the 35-point gap.
+HOLDS FROM → UNTIL	YEARS LEFT	EQUITY	DEBT	ALTERNATES	EXPECTED RETURN	VOLATILITY
+Today → 28 Dec 2027	8	65%	35%	0%	10.3%	12.0%
+28 Dec 2027 → 28 Dec 2028	7	57%	43%	0%	9.8%	10.7%
+28 Dec 2028 → 28 Dec 2029	6	49%	51%	0%	9.4%	9.3%
+28 Dec 2029 → 28 Dec 2030	5	41%	59%	0%	9.1%	8.1%
+28 Dec 2030 → 28 Dec 2031	4	33%	67%	0%	8.7%	6.9%
+28 Dec 2031 → 28 Dec 2032	3	24%	76%	0%	8.2%	5.6%
+28 Dec 2032 → 28 Dec 2033	2	16%	84%	0%	7.8%	4.7%
+28 Dec 2033 → 28 Dec 2034	1	8%	92%	0%	7.4%	4.1%
+28 Dec 2034 — the money is spent	Target date	0%	100%	0%	7.0%	4.0%
+STRESS IT IN THE GOAL PLANNER
+The Planner opens in a new tab, pre-filled with the figures below, for Monte Carlo, tax drag and rebalancing what-ifs.
+Starting corpus	₹4,38,678	Today's market value, not the ₹3,64,800 paid in — that is the money actually compounding from here.
+Monthly SIP	₹12,800	The SIP actually running, detected from this goal's transactions.
+Asset mix	100% / 0% / 0%	Equity / gold / debt, as the Planner's three assets.
+Blended return	12.2%	The Planner scales its own equity/gold/debt returns so that, at the mix above, they blend to this.
+Volatility	—	Not measured — needs daily price history. The Planner keeps its own house view.
+Glide path	9 stops	Your de-risking plan travels with it, so the Planner starts from your schedule rather than its own default.
+Sent: this goal's totals, its mix, its target and its glide path — not the what-ifs typed above. No holdings — no fund names, folio numbers or ISINs. It travels in the link's #fragment, which browsers never send to any server, and the Planner clears it from the address bar once read.
+Close
+Stress it in Goal Planner →
+INSIDE “CHILD'S EDUCATION”
+2 holdings · ₹4,38,678 mapped to this goal · ₹12,800/mo flowing in via SIP. Holdings shared with another goal count only their assigned share.
+ICICI Prudential Nifty 50 Index Fund - Direct Growth
+50.9%
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+49.1%
+🪣 Split this goal into buckets of its own — an equity sleeve and a debt sleeve, say — to track each group's return against what you expect of it. These belong to this goal only; the Buckets tab's are portfolio-wide and separate.
+HOLDING
+	CATEGORY
+	BUCKET
+	VALUE
+	MONTHLY SIP
+	SHARE
+ICICI Prudential Nifty 50 Index Fund - Direct Growth	Index/ETF	—	₹2,23,363	₹8,000/mo	50.9%
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+40% of this holding
+	Flexi Cap	—	₹2,15,315	₹4,800/mo	49.1%
+IF THE MARKET MOVES WHILE YOU'RE REBALANCING
+Redirecting your SIP costs no exit load and triggers no capital-gains tax. What it does cost is time: until the gap closes you are carrying ₹1,53,537 more equity than this goal's glide path asks for — about 12 months at your current SIP.
+IF EQUITY…	THIS GOAL CHANGES BY	…HAD YOU REBALANCED TODAY	DIFFERENCE
+Equity falls 5%	−₹21,934	−₹14,257	−₹7,677
+Equity falls 10%	−₹43,868	−₹28,514	−₹15,354
+Equity falls 20%	−₹87,736	−₹57,028	−₹30,707
+Equity rises 5%	+₹21,934	+₹14,257	+₹7,677
+Equity rises 10%	+₹43,868	+₹28,514	+₹15,354
+Equity rises 20%	+₹87,736	+₹57,028	+₹30,707
+You hold more equity than the path wants, so a fall hurts more than it would have and a rise helps more than it would have. The same ₹30,707 you'd lose in a 20% crash, you'd gain in a 20% rally. That symmetry is the whole trade: you are being paid for the risk you haven't finished shedding, and the decision is whether that payment is worth more than the exit load and the capital-gains tax that selling today would cost.
+None of these is a forecast. They are three sizes of move, priced. Nobody knows the odds of any of them, and this app does not pretend to. Equity here is effective — a balanced advantage fund counts 55% equity, not 100% — so the shock is applied to the risk you actually hold rather than to the label on the fund. Today the goal holds ₹4,38,678 of effective equity against a target of ₹2,85,140 (65% of its equity + debt).
+🧾 TAX ON REBALANCING NOW
+Moving ₹1,53,537 out of equity means selling, and a sale realises capital gains today. Here's the tax that would fall on it — so you can decide whether it's worth paying now, or better fixed by redirecting your SIP (below) with no sale at all.
+GAINS REALISED
+₹19,689
+on ₹1,53,537 sold, if you sell tax-efficiently
+ESTIMATED TAX
+₹0
+at the statutory rates
+EFFECTIVE COST
+0.00%
+tax as a share of what you'd sell
+TERM	GAIN REALISED	TAX
+Long-term
+held past the threshold — the lower rate
+	₹20,501	₹0
+· ₹20,501 exemption used
+
+Short-term
+the higher rate — worth waiting out where you can
+	₹-811	—
+You may not need to pay this. Redirecting your ₹12,800/mo SIP into debt closes the same gap in about 12 months with no sale and no tax — the panel below spells it out. Sell now only if the drift is urgent or the tax above is small enough not to matter.
+An estimate, and a floor. It assumes you sell tax-efficiently — long-term and lowest-gain units first — and spends any unused ₹1.25L equity-LTCG exemption. It ignores exit loads, STT, brokerage and your marginal (“slab”) rate, and it can't see holdings with no purchase dates. Not tax advice; the Capital Gains tab shows the full per-lot working.
+SIP ALLOCATION
+Planned against the ₹12,800/mo we can actually see flowing into this goal's holdings, read from the last three months of transactions — not the figure typed on the goal.
+⚠️
+The goal records ₹20,000/mo, but ₹12,800/mo of SIPs actually land in holdings mapped to it. Either some SIPs aren't mapped to this goal, or the recorded figure is stale. The table below plans against the ₹12,800 that is really debiting.
+ASSET CLASS	SIP NOW	SEND IT HERE	CHANGE	STEADY STATE
+Equity	100% · ₹12,800	0% · ₹0	−₹12,800/mo	65%
+Debt	0% · ₹0	100% · ₹12,800	+₹12,800/mo	35%
+Alternate	0% · ₹0	0% · ₹0	no change	0%
+Change your ongoing SIP like this
+Stop your equity SIP — currently ₹12,800/mo.
+Start a ₹12,800/mo SIP into a debt fund of your choosing.
+Totals still add to ₹12,800/mo — this moves money between asset classes, it doesn't ask for more of it. Which fund inside each class is your call: we name categories, never schemes.
+Why "send it here" isn't the glide path's mix. The glide path describes the portfolio; a SIP is a flow into it. While this goal is under-weight, feeding each instalment at the target mix would leave it under-weight forever — so the gap is filled first, and only what's left over is split at the steady-state mix in the last column.
+Rebalance without selling. Point your ₹12,800/mo entirely at debt and the ₹1,53,537 gap closes in about 12 months — no exit load, no capital-gains event.
+What this SIP buys today, by category
+Asset classes, not schemes. Every suggestion on this tab names a category — equity, debt, alternate — and never a fund to buy or sell. Recommending a specific security is investment advice, which requires a SEBI registration this app does not hold and does not want. Which fund inside a class you use is yours to choose. The basket above is the other thing: a report of what you already own, read back from your own statements.
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new
+13%

@@ -40,9 +40,18 @@ def networth():
 
 
 def networth_view() -> dict:
-    t = S().overview(g.scope, S().settings())["totals"]
+    s = S().settings()
+    t = S().overview(g.scope, s)["totals"]
     a = assets.listing(L(), g.scope, date.today())
-    return {**a, "investments": t["value"], "total": round(t["value"] + a["owned"] - a["owed"], 2)}
+    h = S().networth_history(g.scope, s)
+    return {**a, "investments": t["value"], "total": round(t["value"] + a["owned"] - a["owed"], 2),
+            "history": h["points"], "net_note": h["note"]}
+
+
+@bp.get("/networth/history")
+def networth_history():
+    """Net worth month by month (Phase 3 NetHistory; design/upgrade/analysis/phase3/contract.md F)."""
+    return jsonify(S().networth_history(g.scope, S().settings()))
 
 
 @bp.post("/assets")

@@ -1,0 +1,132 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Settings
+🔓 Sample data
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+🗄️ STORAGE
+Where your portfolio is kept, and who can read it.
+
+Your portfolio lives in this browser's IndexedDB as plain text — you aren't signed in, so there's no account key to derive one from. Sign in and it is encrypted. It is never uploaded. Clearing your browser data deletes it, so keep a backup (Import → Backup & export) if that would hurt.
+
+Sign in to encrypt your vault
+📁 VAULT FILE
+An encrypted copy of your portfolio, in a folder of your choosing — the way to carry it between computers.
+
+A vault file holds your real portfolio, so it is encrypted — and the key comes from your account. Sign in and you can keep it in any folder you like.
+
+🔄 MARKET VALUE
+Sign in and import a statement, and today's NAV and share prices can be fetched for every holding.
+📐 RETURN & RISK ASSUMPTIONS
+The figures every projection in the app starts from. Change any of them and your goals, Buckets and Goal analysis are worked out on your figures instead of ours.
+
+These are the figures in use. Sign in to change them.
+
+Fund categories
+
+Each fund is projected at its category's return. Used for a goal's blended return on its card, whether the goal is on track and the extra SIP it would take to close a gap, each bucket's expected return, the “Your funds” return in Goal analysis, and the return a goal hands to the Goal Planner.
+
+CATEGORY	DEFAULT	USED	
+Equity › Large Cap	11.5%	11.5%	
+Equity › Mid Cap	14%	14%	
+Equity › Small Cap	15%	15%	
+Equity › Flexi Cap	12.5%	12.5%	
+Equity › Index/ETF	12%	12%	
+Equity › ELSS	12.5%	12.5%	
+Equity › Sectoral/Thematic	12%	12%	
+Equity › Stocks	12%	12%	
+Equity › Any other Equity	12%	12%	
+Debt › Short Term	6.5%	6.5%	
+Debt › Medium Term	7%	7%	
+Debt › Long Term	7.5%	7.5%	
+Debt › Arbitrage	6.5%	6.5%	
+Debt › Bonds	8%	8%	
+Debt › Any other Debt	7%	7%	
+Hybrid › Balanced Advantage	10.5%	10.5%	
+Hybrid › Aggressive Hybrid	11.5%	11.5%	
+Hybrid › Conservative Hybrid	8%	8%	
+Hybrid › Equity Savings	8.5%	8.5%	
+Hybrid › Multi Asset	10%	10%	
+Hybrid › Fund of Funds	10.5%	10.5%	
+Hybrid › Any other Hybrid	9.5%	9.5%	
+Gold/Silver › Gold	10%	10%	
+Gold/Silver › Silver	9%	9%	
+Gold/Silver › Any other Gold/Silver	9.5%	9.5%	
+International › International	11%	11%	
+Real Estate › REIT	9%	9%	
+Real Estate › InvIT	9.5%	9.5%	
+Real Estate › Any other Real Estate	9%	9%	
+Other investments
+
+Used for the same places, for EPF, PPF, NPS and your other non-fund investments. FDs, bonds, RDs, crypto, real estate, REITs and international holdings use the rate typed on the holding when there is one; the figure here applies only when it is blank.
+
+TYPE	DEFAULT	USED	
+EPF — Employee Provident Fund	8.25%	8.25%	
+PPF — Public Provident Fund	7.1%	7.1%	
+NPS — National Pension System	10%	10%	
+Bond (corporate / govt) · when no rate is typed	8%	8%	
+Fixed deposit · when no rate is typed	7%	7%	
+Recurring deposit · when no rate is typed	6.5%	6.5%	
+NSC — National Savings Certificate	7.7%	7.7%	
+SSY — Sukanya Samriddhi Yojana	8.2%	8.2%	
+Unlisted / pre-IPO shares	12%	12%	
+International equity (direct / RSU) · when no rate is typed	11%	11%	
+Crypto · when no rate is typed	12%	12%	
+Real estate · when no rate is typed	8%	8%	
+REIT / InvIT · when no rate is typed	9%	9%	
+Physical gold / jewellery	10%	10%	
+SGB — Sovereign Gold Bond	10%	10%	
+Other	8%	8%	
+Goal planning — house view
+
+Used for the recommended SIP on every goal (worked out along its glide path), the return of a goal with no holdings mapped to it, every year of the glide path in Goal analysis, and the range Goal analysis draws. Volatility and correlations draw only that range; once your funds' own volatility has been measured, the range is scaled to it and these set only its shape.
+
+TYPE	DEFAULT	USED	
+Equity return	12%	12%	
+Alternate (gold, REITs) return	10%	10%	
+Debt return	7%	7%	
+Equity volatility (σ)	18%	18%	
+Alternate volatility (σ)	15%	15%	
+Debt volatility (σ)	4%	4%	
+Correlation, equity–alternate	0.05	0.05	
+Correlation, equity–debt	0.15	0.15	
+Correlation, alternate–debt	0	0	
+🗑 DANGER ZONE
+Deletes this browser's copy of your portfolio. Other devices, and anything you've exported, are untouched. There is no undo and we hold no copy to restore from.
+Clear everything
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new
+0%

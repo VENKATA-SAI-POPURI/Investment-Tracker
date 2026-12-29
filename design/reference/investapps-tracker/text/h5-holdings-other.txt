@@ -1,0 +1,183 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Holdings
+🔓 Sample data
+Returns
+Nominal
+Real
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+All investments
+Mutual funds
+Demat
+Other investments
+Prices as of today
+🔀 Corporate actions
+🧬 Duplicates
+🔐 Sign in to add
+Category
+All
+Real Estate (2)
+Debt (3)
+International (1)
+Hybrid (1)
+Crypto (1)
+Sub-category
+All
+Real estate (1)
+EPF (1)
+International equity (1)
+PPF (1)
+NPS (1)
+Fixed deposits (1)
+Crypto (1)
+REITs / InvITs (1)
+Held at
+All
+Not recorded (1)
+EPFO (1)
+Morgan Stanley (1)
+SBI (1)
+SBI Pension Funds (1)
+HDFC Bank (1)
+CoinDCX (1)
+Zerodha (1)
+Goal
+All
+Not mapped to any goal (2)
+Partly mapped (0)
+🌏 Retirement (4)
+🎓 Child's Education (0)
+🏠 House Down Payment (2)
+8 holdings · ₹1,08,40,166 current · ₹82,50,000 invested · +₹25,90,166 (+31.4%)
+NAME
+▾
+	
+CATEGORY
+▾
+	GOALS
+	
+UNITS
+▾
+	
+INVESTED
+▾
+	
+CURRENT
+▼
+	
+GAIN
+▾
+	
+XIRR
+▾
+	
+Rental apartment, Whitefield
+RealEstate
+	Real Estate	unassigned	—	₹42,00,000	₹56,00,000	+33.3%	—	
+🔒
+🎯
+🔒
+
+Employee Provident Fund
+EPF · EPFO
+	Debt	
+🌏 Retirement 100%
+🪣 Core
+	—	₹17,10,000	₹20,33,143	+18.9%	8.2%	
+🔒
+🔒
+🎯
+🔒
+
+Employer RSUs (NASDAQ)
+International · Morgan Stanley
+	International	
+🌏 Retirement 100%
+🪣 Growth
+	—	₹7,00,000	₹11,40,000	+62.9%	—	
+🔒
+🎯
+🔒
+
+Public Provident Fund
+PPF · SBI
+	Debt	
+🌏 Retirement 100%
+🪣 Core
+	—	₹6,30,000	₹7,79,989	+23.8%	7.1%	
+🔒
+🔒
+🎯
+🔒
+
+NPS Tier-I (Aggressive)
+NPS · SBI Pension Funds
+	Hybrid	
+🌏 Retirement 100%
+🪣 Core
+	—	₹3,60,000	₹4,72,534	+31.3%	10.8%	
+🔒
+🔒
+🎯
+🔒
+
+HDFC Bank 3-year FD
+FD · HDFC Bank
+	Debt	
+🏠 House Down Payment 100%
+	—	₹3,00,000	₹3,22,500	+7.5%	—	
+🔒
+🎯
+🔒
+
+Bitcoin + Ethereum
+Crypto · CoinDCX
+	Crypto	unassigned	—	₹1,50,000	₹2,68,000	+78.7%	—	
+🔒
+🎯
+🔒
+
+Embassy Office Parks REIT
+REIT · Zerodha
+	Real Estate	
+🏠 House Down Payment 100%
+	—	₹2,00,000	₹2,24,000	+12.0%	—	
+🔒
+🎯
+🔒
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new

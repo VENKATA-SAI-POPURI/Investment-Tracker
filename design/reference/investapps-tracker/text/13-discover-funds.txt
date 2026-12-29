@@ -1,0 +1,168 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Discover Funds
+🔓 Sample data
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+Research a fund
+Fund groups
+DISCOVER MUTUAL FUNDS
+Search 3,140 Direct Plan, Growth option funds, and see what one actually did — returns, rolling returns, volatility, worst fall, and how it compares with its index. Nothing here is a recommendation, and no fund is ranked or suggested. How these numbers are worked out
+Every fund house
+360 ONE Mutual Fund (12)
+Abakkus Mutual Fund (4)
+Aditya Birla Sun Life Mutual Fund (95)
+AlphaGrep Mutual Fund (3)
+Angel One Mutual Fund (11)
+ASK MUTUAL FUND (1)
+Axis Mutual Fund (81)
+Bajaj Finserv Mutual Fund (22)
+Bandhan Mutual Fund (78)
+Bank of India Mutual Fund (25)
+Baroda BNP Paribas Mutual Fund (45)
+Canara Robeco Mutual Fund (29)
+Capitalmind Mutual Fund (4)
+Carnelian Mutual Fund (2)
+Choice Mutual Fund (5)
+DSP Mutual Fund (69)
+Edelweiss Mutual Fund (63)
+Franklin Templeton Mutual Fund (43)
+Groww Mutual Fund (37)
+HDFC Mutual Fund (135)
+Helios Mutual Fund (8)
+HSBC Mutual Fund (57)
+ICICI Prudential Mutual Fund (551)
+IL&FS Mutual Fund (IDF) (4)
+Invesco Mutual Fund (53)
+ITI Mutual Fund (21)
+Jio BlackRock Mutual Fund (18)
+JM Financial Mutual Fund (21)
+Kotak Mahindra Mutual Fund (244)
+Lakshya Mutual Fund (1)
+LIC Mutual Fund (35)
+Mahindra Manulife Mutual Fund (27)
+Mirae Asset Mutual Fund (62)
+Monarch Mutual Fund (1)
+Motilal Oswal Mutual Fund (64)
+Navi Mutual Fund (20)
+Nippon India Mutual Fund (435)
+NJ Mutual Fund (7)
+Old Bridge Mutual Fund (3)
+PGIM India Mutual Fund (26)
+PPFAS Mutual Fund (7)
+quant Mutual Fund (37)
+Quantum Mutual Fund (13)
+Samco Mutual Fund (14)
+SBI Mutual Fund (104)
+Shriram Mutual Fund (13)
+Sundaram Mutual Fund (42)
+Tata Mutual Fund (69)
+Taurus Mutual Fund (8)
+The Wealth Company Mutual Fund (11)
+Trust Mutual Fund (13)
+Unifi Mutual Fund (3)
+Union Mutual Fund (32)
+UTI Mutual Fund (304)
+WhiteOak Capital Mutual Fund (23)
+Zerodha CASE Mutual Fund (25)
+Every category
+Equity · Contra Fund (7)
+Equity · ELSS (Tax Saver) (57)
+Equity · Flexi Cap Fund (46)
+Equity · Focused Fund (28)
+Equity · Growth (close-ended) (52)
+Equity · Large & Mid Cap Fund (37)
+Equity · Large Cap Fund (35)
+Equity · Mid Cap Fund (34)
+Equity · Multi Cap Fund (33)
+Equity · Sectoral / Thematic (258)
+Equity · Small Cap Fund (38)
+Equity · Value Fund (24)
+Hybrid · Aggressive Hybrid Fund (31)
+Hybrid · Arbitrage Fund (41)
+Hybrid · Balanced Advantage Fund (39)
+Hybrid · Balanced Hybrid Fund (6)
+Hybrid · Conservative Hybrid Fund (19)
+Hybrid · Equity Savings Fund (25)
+Hybrid · Multi Asset Allocation Fund (37)
+Debt · 10-year Constant Maturity Gilt Fund (5)
+Debt · Banking and PSU Fund (21)
+Debt · Corporate Bond Fund (21)
+Debt · Credit Risk Fund (13)
+Debt · Dynamic Bond (24)
+Debt · Fixed Term Plan (11)
+Debt · Floating Interest Rates Fund (12)
+Debt · Gilt Fund (28)
+Debt · Income (close-ended) (1160)
+Debt · Liquid Fund (51)
+Debt · Long Term Fund (11)
+Debt · Low Duration Fund (1)
+Debt · Medium Duration Fund (14)
+Debt · Medium to Long Duration Fund (1)
+Debt · Medium to Long Term Fund (13)
+Debt · Money Market Fund (28)
+Debt · Other Debt Scheme (1)
+Debt · Overnight Fund (40)
+Debt · Sectoral / Thematic (4)
+Debt · Short Duration Fund (26)
+Debt · Ultra Short Duration Fund (54)
+Solution · Children’s Fund (12)
+Solution · Life Cycle Fund with Maturity of 10 Years (2)
+Solution · Life Cycle Fund with Maturity of 15 Years (2)
+Solution · Life Cycle Fund with Maturity of 30 Years (1)
+Solution · Life Cycle Fund with Maturity of 5 Years (2)
+Solution · Retirement Fund (22)
+Other · Childrens' Fund (2)
+Other · Debt ETF (7)
+Other · Equity ETF (25)
+Other · Fund of Funds (Domestic) (168)
+Other · Fund of Funds (Overseas) (53)
+Other · Gold ETF (8)
+Other · Index Fund (414)
+Other · Other ETF (1)
+Other · Other ETFs (22)
+Other · Retirement Fund (7)
+Other · Silver ETF (6)
+Direct · Growth
+All Growth plans
+Every plan
+
+11,174 further rows AMFI lists are hidden: Regular plans, IDCW and other payout options of these same funds, plus defaulted-bond side-pockets and unclaimed-money plans, which are not open to invest in. Switch the plan filter to Every plan to search all 14,314.
+
+Educational research, not advice. InvestApps.in is not a SEBI-registered investment adviser and does not recommend any scheme. Past performance says nothing certain about the future. NAV data is AMFI's, republished by mfapi.in.
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new
+0%

@@ -1,0 +1,402 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Transactions
+🔓 Sample data
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+TRANSACTIONS
+104
+in this filter
+INVESTED
+₹17,22,000
+Buys, SIPs & switch-ins
+REDEEMED
+₹0
+Sells & switch-outs
+NET INVESTED
+₹17,22,000
+Invested − redeemed
+ALL TRANSACTIONS
+Every purchase and redemption from your imports and hand entries, newest first. Edit or delete a row and the holding's units, cost and XIRR are recomputed from what remains.
+FROM
+TO
+HOLDINGS
+All holdings
+Mutual Funds (SoA)
+DEMAT
+Other investments
+DIRECTION
+Buys & sells
+Buys only
+Sells only
+FY 2026-27
+FY 2025-26
+Clear
+DATE
+▼
+	
+HOLDING
+▾
+	
+TYPE
+▾
+	
+UNITS
+▾
+	
+PRICE
+▾
+	
+VALUE
+▾
+
+31 Mar 2026	Public Provident Fund
+Debt · Manual
+	Interest	—	—	₹45,578
+28 Mar 2026	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	31.44	₹477	₹15,000
+28 Mar 2026	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	193.86	₹41	₹8,000
+28 Mar 2026	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	87.60	₹46	₹4,000
+28 Mar 2026	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	174.00	₹34	₹6,000
+28 Mar 2026	Nippon India Liquid Fund - Direct Plan - Growth
+Short Term · CAS
+	Purchase	46.22	₹5,842	₹2,70,000
+28 Mar 2026	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 Mar 2026	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	155.39	₹77	₹12,000
+28 Mar 2026	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	34.12	₹176	₹6,000
+15 Mar 2026	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+28 Feb 2026	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	32.54	₹461	₹15,000
+28 Feb 2026	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	210.37	₹38	₹8,000
+28 Feb 2026	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	83.05	₹48	₹4,000
+28 Feb 2026	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	165.26	₹36	₹6,000
+28 Feb 2026	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 Feb 2026	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	161.87	₹74	₹12,000
+28 Feb 2026	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	32.33	₹186	₹6,000
+15 Feb 2026	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+28 Jan 2026	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	30.93	₹485	₹15,000
+28 Jan 2026	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	205.83	₹39	₹8,000
+28 Jan 2026	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	83.35	₹48	₹4,000
+28 Jan 2026	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	166.16	₹36	₹6,000
+28 Jan 2026	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 Jan 2026	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	172.24	₹70	₹12,000
+28 Jan 2026	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	32.42	₹185	₹6,000
+15 Jan 2026	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+28 Dec 2025	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	31.39	₹478	₹15,000
+28 Dec 2025	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	198.95	₹40	₹8,000
+28 Dec 2025	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	90.63	₹44	₹4,000
+28 Dec 2025	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	180.99	₹33	₹6,000
+28 Dec 2025	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 Dec 2025	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	164.86	₹73	₹12,000
+28 Dec 2025	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	35.22	₹170	₹6,000
+15 Dec 2025	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+28 Nov 2025	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	34.10	₹440	₹15,000
+28 Nov 2025	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	212.22	₹38	₹8,000
+28 Nov 2025	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	91.87	₹44	₹4,000
+28 Nov 2025	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	183.83	₹33	₹6,000
+28 Nov 2025	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 Nov 2025	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	158.81	₹76	₹12,000
+28 Nov 2025	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	35.67	₹168	₹6,000
+15 Nov 2025	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+28 Oct 2025	Axis Arbitrage Fund - Direct Plan - Growth
+Arbitrage · CAS
+	Purchase	8,686.21	₹18	₹1,60,000
+28 Oct 2025	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	33.92	₹442	₹15,000
+28 Oct 2025	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	222.67	₹36	₹8,000
+28 Oct 2025	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	87.97	₹45	₹4,000
+28 Oct 2025	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	176.37	₹34	₹6,000
+28 Oct 2025	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 Oct 2025	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	168.86	₹71	₹12,000
+28 Oct 2025	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	34.12	₹176	₹6,000
+15 Oct 2025	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+28 Sept 2025	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	32.12	₹467	₹15,000
+28 Sept 2025	HDFC Bank Ltd
+Stocks · Zerodha
+	Purchase	100.33	₹1,495	₹1,50,000
+28 Sept 2025	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	210.75	₹38	₹8,000
+28 Sept 2025	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	92.02	₹43	₹4,000
+28 Sept 2025	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	184.86	₹32	₹6,000
+28 Sept 2025	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 Sept 2025	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	174.84	₹69	₹12,000
+28 Sept 2025	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	35.66	₹168	₹6,000
+15 Sept 2025	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+28 Aug 2025	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	33.37	₹450	₹15,000
+28 Aug 2025	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	207.92	₹38	₹8,000
+28 Aug 2025	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	100.01	₹40	₹4,000
+28 Aug 2025	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	201.32	₹30	₹6,000
+28 Aug 2025	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 Aug 2025	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	165.59	₹72	₹12,000
+28 Aug 2025	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	38.72	₹155	₹6,000
+15 Aug 2025	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+28 Jul 2025	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	35.41	₹424	₹15,000
+28 Jul 2025	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	223.60	₹36	₹8,000
+28 Jul 2025	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	98.00	₹41	₹4,000
+28 Jul 2025	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	197.71	₹30	₹6,000
+28 Jul 2025	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 Jul 2025	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	166.00	₹72	₹12,000
+28 Jul 2025	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	37.91	₹158	₹6,000
+15 Jul 2025	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+28 Jun 2025	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	33.79	₹444	₹15,000
+28 Jun 2025	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	226.20	₹35	₹8,000
+28 Jun 2025	India Grid Trust
+InvIT · Zerodha
+	Purchase	1,200.00	₹150	₹1,80,000
+28 Jun 2025	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	94.87	₹42	₹4,000
+28 Jun 2025	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	191.82	₹31	₹6,000
+28 Jun 2025	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 Jun 2025	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	180.28	₹67	₹12,000
+28 Jun 2025	Reliance Industries Ltd
+Stocks · Zerodha
+	Purchase	118.64	₹1,180	₹1,40,000
+28 Jun 2025	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	36.66	₹164	₹6,000
+15 Jun 2025	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+28 May 2025	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	32.46	₹462	₹15,000
+28 May 2025	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	213.91	₹37	₹8,000
+28 May 2025	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	101.37	₹39	₹4,000
+28 May 2025	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	205.43	₹29	₹6,000
+28 May 2025	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 May 2025	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	182.54	₹66	₹12,000
+28 May 2025	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	39.13	₹153	₹6,000
+15 May 2025	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+28 Apr 2025	HDFC Balanced Advantage Fund - Direct Plan - Growth
+Balanced Advantage · CAS
+	SIP	34.41	₹436	₹15,000
+28 Apr 2025	ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Index/ETF · CAS
+	SIP	219.67	₹36	₹8,000
+28 Apr 2025	Kotak Gilt Fund - Direct Plan - Growth
+Long Term · CAS
+	Purchase	2,278.89	₹92	₹2,10,000
+28 Apr 2025	Mirae Asset ELSS Tax Saver Fund - Direct Growth
+ELSS · CAS
+	SIP	106.53	₹38	₹4,000
+28 Apr 2025	Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+International · CAS
+	SIP	216.41	₹28	₹6,000
+28 Apr 2025	NPS Tier-I (Aggressive)
+Hybrid · Manual
+	Contribution	—	—	₹6,000
+28 Apr 2025	Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Flexi Cap · CAS
+	SIP	174.57	₹69	₹12,000
+28 Apr 2025	SBI Small Cap Fund - Direct Plan - Growth
+Small Cap · CAS
+	SIP	41.08	₹146	₹6,000
+15 Apr 2025	Employee Provident Fund
+Debt · Manual
+	Contribution	—	—	₹18,000
+10 Apr 2025	Public Provident Fund
+Debt · Manual
+	Contribution	—	—	₹90,000
+104 shown				Net	₹17,22,000
+Value is units × price for each trade. “Net invested” is what you put in less what you took out over the shown period — it is not a gain; your return is on the Holdings tab and the tax on Capital Gains.
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new
+0%

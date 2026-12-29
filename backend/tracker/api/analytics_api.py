@@ -5,6 +5,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 
 from .. import domain as d
 from ..analytics import assumptions as A
+from ..analytics import tax as tax_mod
 from ..ledger import GLOBAL_OWNER, NotFound, ValidationError
 from ..security import write_required
 
@@ -49,7 +50,10 @@ def performance():
     segment = request.args.get("segment") or None
     if segment and segment not in d.SEGMENTS:
         raise ValidationError("Unknown segment")
-    return jsonify(S().performance(g.scope, rng, segment))
+    benchmark = (request.args.get("benchmark") or "").upper() or None
+    if benchmark and benchmark not in S().BENCHMARK_KEYS:
+        raise ValidationError("benchmark must be one of " + ", ".join(S().BENCHMARK_KEYS))
+    return jsonify(S().performance(g.scope, rng, segment, benchmark=benchmark))
 
 
 @bp.get("/tax")
@@ -73,6 +77,18 @@ def _arg_number(name: str, *, required: bool = False, positive: bool = True) -> 
     if not math.isfinite(v) or (positive and v <= 0):
         raise ValidationError(f"{name} must be a number above zero")
     return v
+
+
+@bp.get("/tax/after-tax")
+def tax_after_tax():
+    """Phase 4 (contract C): each holding's return a year after tax and the whole book's (AfterTax)."""
+    return jsonify(S().after_tax(g.scope, S().settings()))
+
+
+@bp.get("/tax/rates")
+def tax_rates():
+    """Phase 4 (contract C): today's capital-gains rules by tax class (RateCard)."""
+    return jsonify(tax_mod.rate_card(date.today()))
 
 
 @bp.get("/tax/what-if")
@@ -121,6 +137,34 @@ def _iso(value, name: str) -> date:
 @bp.get("/goals")
 def goals():
     return jsonify(S().goals(g.scope, S().settings()))
+
+
+@bp.get("/goals/funding")
+def goals_funding():
+    """Where the portfolio's money is spoken for (Phase 3 Funding; design/upgrade/analysis/phase3/contract.md F)."""
+    return jsonify(S().funding(g.scope, S().settings()))
+
+
+@bp.get("/goals/<int:gid>/project")
+def goal_project(gid):
+    """One goal's Projection with the what-if overrides sip, step_up, return_pct and vol_pct (floats; absent = the
+    goal's own; a non-number is a 400). Never memoised."""
+    overrides = {"sip": _arg_float("sip"), "step_up_pct": _arg_float("step_up"), "return_pct": _arg_float("return_pct"),
+                 "vol_pct": _arg_float("vol_pct")}
+    return jsonify(S().goal_project(g.scope, S().settings(), gid, overrides))
+
+
+def _arg_float(name: str) -> float | None:
+    raw = request.args.get(name)
+    if raw in (None, ""):
+        return None
+    try:
+        v = float(raw)
+    except ValueError:
+        raise ValidationError(f"{name} must be a number")
+    if not math.isfinite(v):
+        raise ValidationError(f"{name} must be a number")
+    return v
 
 
 @bp.post("/goals")

@@ -12,6 +12,7 @@ dividend yield is added back and labelled as an estimate.
 """
 from __future__ import annotations
 
+import math
 from bisect import bisect_right
 from collections import defaultdict
 from datetime import date, timedelta
@@ -330,13 +331,16 @@ NOT_BUYABLE = (d.GRP_EPF,)
 
 
 def rebalance(groups: list[dict], targets: dict[str, float], new_money: float = 0.0, allow_sell: bool = False, *,
-              plan_sales=None) -> dict:
+              plan_sales=None, sip_by_group: dict[str, float] | None = None) -> dict:
     """What to add (and optionally sell) per group to move toward `targets` (% of everything).
 
     Without selling, new money goes to the groups furthest under target, in proportion to how far under they
     are (EPF cannot be topped up and is skipped). With selling, groups over target that can be sold (stocks,
     funds, commodities) are trimmed, lowest tax first through `plan_sales(legs)`; FDs and P2P loans over target
-    are left to mature and EPF is locked. Buys never spend more than the new money plus what the sales free."""
+    are left to mature and EPF is locked. Buys never spend more than the new money plus what the sales free.
+    `sip_by_group` (Phase 3) = {group_key: Σ monthly SIP of the running plans in that group}; when given, each row
+    also carries `sip_now` (that figure) and `months_to_close` (the group's gap against today's total ÷ the whole
+    monthly SIP, whole months; None when there is no gap, no SIP, or the group is EPF, which cannot be topped up)."""
     tsum = sum(float(v or 0) for v in targets.values()) or 100.0
     tw = {g: float(targets.get(g) or 0) / tsum for g in d.GROUPS}
     cur = {g["key"]: float(g["value"] or 0) for g in groups}
@@ -383,6 +387,13 @@ def rebalance(groups: list[dict], targets: dict[str, float], new_money: float = 
     for g, r in rows.items():
         r["current_pct"] = round(r["current"] / total * 100, 2) if total else 0.0
         r["after_pct"] = round(after[g] / atot * 100, 2)
+    if sip_by_group is not None:
+        monthly = sum(float(v or 0) for v in sip_by_group.values())
+        for g, r in rows.items():
+            r["sip_now"] = round(float(sip_by_group.get(g) or 0), 2)
+            gap = total * tw[g] - r["current"]
+            r["months_to_close"] = (math.ceil(gap / monthly)
+                                    if gap > 0.5 and monthly > 0 and g not in NOT_BUYABLE else None)
     ordered = sorted(rows.values(), key=lambda r: ({"buy": 0, "sell": 1, "hold": 2}[r["action"]], -r["amount"]))
     return {"rows": ordered, "total": round(total, 2), "new_money": round(new_money, 2), "allow_sell": allow_sell,
             "sells_total": round(sells_total, 2), "tax_total": tax_total, "tax_note": note, "not_sold": round(not_sold, 2),

@@ -43,12 +43,12 @@ def _range_start(rng: str, first: date, today: date) -> date:
 def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[str, list], fx_hist: list,
                   bench_hist: dict[str, dict], today: date | None = None, rng: str = "ALL",
                   usd_inr: float | None = None, p2p_recovery: float | None = None, cash: list[dict] | None = None,
-                  every_day: bool = False) -> dict:
+                  every_day: bool = False, benchmark: str | None = None) -> dict:
     """Daily value history, returns, risk and benchmarks. `series` is thinned for drawing unless `every_day`. Today's value uses the same prices and USD/INR rate as
     compute_portfolio (`usd_inr`, each holding's last price), so the two engines agree on today."""
     today = today or date.today()
     if not txns:
-        return {"series": [], "metrics": {}, "benchmarks": [], "monthly": [], "contributors": []}
+        return {"series": [], "metrics": {}, "benchmarks": [], "rolling": [], "monthly": [], "contributors": []}
     inst_map = {i["id"]: i for i in instruments}
     by_inst = defaultdict(list)
     for t in txns:
@@ -313,6 +313,25 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
         cur_dd = dd
     ret_for_sharpe = ann if ann is not None else (twr * 365.0 / span if span > 0 else None)
     sharpe = (ret_for_sharpe - RISK_FREE) / vol if vol and ret_for_sharpe is not None else None
+    # Sortino: only the days that fell count as risk (downside deviation below 0, annualised like `vol`)
+    downside = math.sqrt(sum(min(r, 0.0) ** 2 for r in trading) / len(trading)) * math.sqrt(252) if len(trading) > 10 else None
+    sortino = (ret_for_sharpe - RISK_FREE) / downside if downside and ret_for_sharpe is not None else None
+
+    # The worst fall: from which peak, to which trough, and when (if ever) the index climbed back to that peak.
+    # `dd_by_day` feeds the series' drawdown points.
+    dd_by_day: list[tuple[str, float]] = []
+    peak_v, peak_d, fall = 0.0, days[i0], None
+    for day, v in index_series:
+        if v > peak_v:
+            peak_v, peak_d = v, day
+        dd = v / peak_v - 1 if peak_v > 0 else 0.0
+        dd_by_day.append((day, dd))
+        if fall is None or dd < fall["depth"]:
+            fall = {"depth": dd, "peak": peak_d, "peak_v": peak_v, "trough": day}
+    worst_fall = None
+    if fall and fall["depth"] < -EPS:
+        recovered = next((day for day, v in index_series if day > fall["trough"] and v >= fall["peak_v"]), None)
+        worst_fall = {"depth_pct": _p(fall["depth"]), "peak": fall["peak"], "trough": fall["trough"], "recovered": recovered}
 
     # Since the start (i0 = 0) the window begins empty and the first day's money counts as a flow; a later window
     # begins with the value at its first day's close.
@@ -333,7 +352,27 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
         "volatility": _p(vol), "max_drawdown": _p(mdd), "current_drawdown": _p(cur_dd), "sharpe": round(sharpe, 2) if sharpe is not None else None,
         "best_day": _p(max(trading)) if trading else None, "worst_day": _p(min(trading)) if trading else None,
         "positive_days_pct": round(sum(1 for r in trading if r > 0) / len(trading) * 100, 1) if trading else None,
+        # Phase 4 (contract E): risk and benchmark-relative figures; the benchmark ones are filled in below
+        "sortino": round(sortino, 2) if sortino is not None else None,
+        "risk_free": round(RISK_FREE * 100, 2), "worst_fall": worst_fall,
+        "beta": None, "alpha_pct": None, "r2_pct": None, "capture": None,
+        "coverage": {"priced": 0, "total": 0, "value": 0.0, "total_value": 0.0, "value_pct": 0.0, "left_out": []},
+        "benchmark_key": benchmark or next(iter(bench_hist), None),
     }
+    rolling: list[dict] = []
+
+    # ── the chosen benchmark's own price (in rupees), for beta, alpha, capture, rolling and the series ──
+    bsrc = bench_hist.get(metrics["benchmark_key"]) or {}
+    bser = Series(bsrc.get("points") or [])
+
+    def bprice(iso: str) -> float | None:
+        px = bser.at(iso) if bser else None
+        if not px:
+            return None
+        if bsrc.get("currency") == "USD":
+            f = fx_at(iso)
+            return px * f if f else None
+        return px
 
     # ── benchmarks: invest the same cash flows on the same days (PME) ──
     benchmarks = []
@@ -356,10 +395,15 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
         bflows.append((today, end_val))
         p0, p1 = s.at(days[i0]), s.at(days[-1])
         bx = xirr(bflows)
+        # yearly figure in rupees over the window (the S&P 500 includes the USD/INR move), same rule as ret_for_sharpe
+        r0, r1 = p0, p1
+        if b.get("currency") == "USD" and p0 and p1:
+            r0, r1 = p0 * fx_at(days[i0]), p1 * fx_at(days[-1])
         benchmarks.append({
             "key": key, "label": b["label"], "symbol": b["symbol"], "end_value": round(end_val, 2),
             "xirr": _p(bx), "index_return": _p(p1 / p0 - 1) if p0 and p1 else None,
             "excess_xirr": _p(port_xirr - bx) if port_xirr is not None and bx is not None else None,
+            "annualised": _p(_yearly(r1 / r0 - 1, span)) if r0 and r1 else None,
             "values": bvals,
         })
 
@@ -367,12 +411,23 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
     #    returned − money put in), so the list adds up to the window's gain apart from the USD wallet's cash ──
     d0, d1 = days[i0], days[-1]
     contributors = []
+    # coverage: which open positions the daily risk figures actually see (a holding with a daily price history, or
+    # cash); EPF, FD, P2P and anything priced by hand move in straight lines, so they are left out of the count
+    cov = {"priced": 0, "total": 0, "value": 0.0, "total_value": 0.0, "left_out": []}
     for iid, ts in by_inst.items():
         inst = inst_map[iid]
         if inst["asset_class"] == d.CASH:
             continue
         v0 = inst_value(iid, d0, to_date(d0))[0] if i0 > 0 else 0.0
         v1 = inst_value(iid, d1, today)[0]
+        if v1 > EPS:
+            cov["total"] += 1
+            cov["total_value"] += v1
+            if inst["asset_class"] in d.UNITISED and inst.get("symbol") and price_hist.get(inst["symbol"]):
+                cov["priced"] += 1
+                cov["value"] += v1
+            else:
+                cov["left_out"].append({"id": iid, "name": inst["name"]})
         net = 0.0
         for t in ts:
             day = str(t["date"])[:10]
@@ -394,7 +449,110 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
         m = day[:7]
         monthly[m] = (1 + monthly.get(m, 0.0)) * (1 + r) - 1
 
+    # ── coverage: the USD wallets are cash, valued every day ──
+    for inst, wsr in wallets:
+        bal = (wsr.at(d1) or 0.0) * fx_at(d1)
+        if bal > EPS:
+            cov["total"] += 1
+            cov["priced"] += 1
+            cov["total_value"] += bal
+            cov["value"] += bal
+    metrics["coverage"] = {"priced": cov["priced"], "total": cov["total"], "value": round(cov["value"], 2),
+                           "total_value": round(cov["total_value"], 2),
+                           "value_pct": round(cov["value"] / cov["total_value"] * 100, 2) if cov["total_value"] > EPS else 0.0,
+                           "left_out": cov["left_out"]}
+
+    # ── against the chosen benchmark: beta, alpha and r² on daily returns, up/down capture on monthly returns ──
+    ret_by_day = dict(rets)
+    day_pos = {day: i for i, day in enumerate(days)}
+    b0 = bprice(d0)
+    if b0:
+        # daily pairs: each gap between two benchmark closes against the portfolio's return chained over the same days,
+        # so a market holiday never pairs a 0% benchmark day with a real portfolio move
+        bdates = [x for x in bser.dates if d0 <= x <= d1]
+        pairs = []
+        for a, b in zip(bdates, bdates[1:]):
+            pa, pb = bprice(a), bprice(b)
+            if not pa or not pb:
+                continue
+            chain, seen = 1.0, False
+            for i in range(day_pos[a] + 1, day_pos[b] + 1):
+                r = ret_by_day.get(days[i])
+                if r is not None:
+                    chain *= 1 + r
+                    seen = True
+            if seen:
+                pairs.append((chain - 1, pb / pa - 1))
+        beta = r2 = None
+        if len(pairs) > 10:
+            mp = sum(p for p, _ in pairs) / len(pairs)
+            mb = sum(b for _, b in pairs) / len(pairs)
+            cov_pb = sum((p - mp) * (b - mb) for p, b in pairs)
+            var_b = sum((b - mb) ** 2 for _, b in pairs)
+            var_p = sum((p - mp) ** 2 for p, _ in pairs)
+            if var_b > 0:
+                beta = cov_pb / var_b
+                r2 = (cov_pb ** 2 / (var_b * var_p)) if var_p > 0 else None
+        b1 = bprice(d1)
+        bench_ann = _yearly(b1 / b0 - 1, span) if b1 else None
+        alpha = None
+        if beta is not None and ret_for_sharpe is not None and bench_ann is not None:
+            alpha = ret_for_sharpe - (RISK_FREE + beta * (bench_ann - RISK_FREE))
+        metrics["beta"] = round(beta, 2) if beta is not None else None
+        metrics["alpha_pct"] = _p(alpha)
+        metrics["r2_pct"] = _p(r2)
+
+        # monthly capture: the benchmark's month runs from the previous month's last close in the window (the
+        # window's first day for the first month) to the month's last close
+        up, down = {"p": 0.0, "b": 0.0, "months": 0}, {"p": 0.0, "b": 0.0, "months": 0}
+        month_end: dict[str, str] = {}
+        for day in days[i0:]:
+            month_end[day[:7]] = day
+        prev_ref = d0
+        for m in sorted(month_end):
+            end = month_end[m]
+            pr, bp = bprice(prev_ref), bprice(end)
+            prev_ref = end
+            rp = monthly.get(m)
+            if not pr or not bp or rp is None:
+                continue
+            rb = bp / pr - 1
+            if rb > EPS:
+                up["p"] += rp; up["b"] += rb; up["months"] += 1
+            elif rb < -EPS:
+                down["p"] += rp; down["b"] += rb; down["months"] += 1
+        metrics["capture"] = {
+            "up": {"pct": round(up["p"] / up["b"] * 100, 2) if up["months"] else None, "months": up["months"]},
+            "down": {"pct": round(down["p"] / down["b"] * 100, 2) if down["months"] else None, "months": down["months"]},
+        }
+
+    # ── rolling returns: every holding period of 1, 3 and 5 years that fits the window, from each trading day ──
+    idx_ser = Series(index_series)
+    for label, years, pdays in (("1 year", 1, 365), ("3 years", 3, 1095), ("5 years", 5, 1826)):
+        if span < pdays + 30:
+            continue
+        port_r, bench_r = [], []
+        for day in days[i0:]:
+            start = to_date(day)
+            if start.weekday() >= 5:
+                continue
+            end = (start + timedelta(days=pdays)).isoformat()
+            if end > d1:
+                break
+            i_a, i_b = idx_ser.at(day), idx_ser.at(end)
+            if i_a and i_b:
+                port_r.append(i_b / i_a - 1)
+            if b0:
+                p_a, p_b = bprice(day), bprice(end)
+                if p_a and p_b:
+                    bench_r.append(p_b / p_a - 1)
+        if not port_r:
+            continue
+        rolling.append({"period": label, "years": years, "portfolio": _rolling_side(port_r, years),
+                        "benchmark": _rolling_side(bench_r, years) if bench_r else None})
+
     # ── series, downsampled for transport ──
+    dd_ser = Series(dd_by_day)
     window = list(range(i0, len(days)))
     step = 1 if every_day else max(1, len(window) // 400)
     picks = window[::step]
@@ -409,6 +567,8 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
     for i in picks:
         row = {"date": days[i], "value": round(values[i], 2), "cost": round(costs[i], 2),
                "net_invested": round(cum_flow[i], 2), "index": round(idx_map.get(days[i], 1.0), 6),
+               "drawdown": _p(min(dd_ser.at(days[i]) or 0.0, 0.0)),
+               "bench_index": round(bprice(days[i]) / b0, 6) if b0 and bprice(days[i]) else None,
                "groups": {g: round(v, 2) for g, v in gvals[i].items()}}
         for b in benchmarks:
             v = b["values"][i - i0]
@@ -417,7 +577,7 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
     for b in benchmarks:
         b.pop("values")
 
-    return {"series": series, "metrics": metrics, "benchmarks": benchmarks, "contributors": contributors,
+    return {"series": series, "metrics": metrics, "benchmarks": benchmarks, "rolling": rolling, "contributors": contributors,
             "monthly": [{"month": m, "return": _p(v)} for m, v in sorted(monthly.items())]}
 
 
@@ -426,6 +586,26 @@ def _stdev(xs: list[float]) -> float:
         return 0.0
     m = sum(xs) / len(xs)
     return math.sqrt(sum((x - m) ** 2 for x in xs) / (len(xs) - 1))
+
+
+def _yearly(total: float, span_days: int) -> float | None:
+    """A whole-window return as a yearly rate: compounded over a year or more, scaled under one (the rule
+    ret_for_sharpe uses, so Sharpe, Sortino and alpha agree)."""
+    if span_days <= 0:
+        return None
+    if span_days >= 365:
+        return (1 + total) ** (365.0 / span_days) - 1 if 1 + total > 0 else None
+    return total * 365.0 / span_days
+
+
+def _rolling_side(rs: list[float], years: int) -> dict:
+    """Worst, average and best holding-period return (yearly when the period is over a year), how often money was
+    made and how often the risk-free rate was beaten, over `rs` holding-period returns."""
+    ann = [((1 + r) ** (1.0 / years) - 1 if 1 + r > 0 else -1.0) for r in rs] if years > 1 else rs
+    n = len(ann)
+    return {"worst": _p(min(ann)), "average": _p(sum(ann) / n), "best": _p(max(ann)),
+            "made_money_pct": round(sum(1 for r in rs if r > 0) / n * 100, 2),
+            "beat_risk_free_pct": round(sum(1 for r in ann if r > RISK_FREE) / n * 100, 2), "starts": n}
 
 
 def _p(v):

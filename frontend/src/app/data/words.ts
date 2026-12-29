@@ -1,17 +1,22 @@
+import { signal } from '@angular/core';
 import { GroupKey, Position } from './types';
+
+/** When on, every rupee amount is drawn as dots: for a screenshot, or a shoulder-surfer. Set by ThemeService. */
+export const hidden = signal(false);
+const DOTS = '₹ ••••';
 
 /** The seven groups; the colour is the group's everywhere. */
 export const GROUPS: Record<GroupKey, { name: string; color: string }> = {
-  epf: { name: 'EPF', color: '#8fb9d6' },
-  mutual_funds: { name: 'Mutual funds', color: '#7fc4bd' },
-  equity_india: { name: 'India stocks', color: '#e3b77f' },
-  others: { name: 'FDs & NPS', color: '#b3a8d4' },
-  equity_global: { name: 'Global stocks', color: '#a5c98f' },
-  commodities: { name: 'Gold & silver', color: '#e0d08d' },
-  p2p: { name: 'P2P', color: '#d99a9a' },
+  equity_india: { name: 'India stocks', color: 'var(--s1)' },
+  mutual_funds: { name: 'Mutual funds', color: 'var(--s2)' },
+  equity_global: { name: 'Global stocks', color: 'var(--s3)' },
+  commodities: { name: 'Gold & silver', color: 'var(--s4)' },
+  p2p: { name: 'P2P', color: 'var(--s5)' },
+  epf: { name: 'EPF', color: 'var(--s6)' },
+  others: { name: 'FDs & NPS', color: 'var(--s7)' },
 };
 /** One group's colour stepped darker, for the holdings inside it, largest first. */
-export const shade = (color: string, i: number, n: number) => n < 2 ? color : `color-mix(in oklab, ${color}, #1b1e22 ${Math.round((i / (n - 1)) * 52)}%)`;
+export const shade = (color: string, i: number, n: number) => n < 2 ? color : `color-mix(in oklab, ${color}, var(--bg-0) ${Math.round((i / (n - 1)) * 52)}%)`;
 export const group = (k: string | null | undefined) => GROUPS[k as GroupKey] ?? GROUPS.others;
 
 const n0 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }), n2 = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
@@ -21,12 +26,15 @@ const minus = (v: number) => v < 0 ? '−' : '';
 const two = (v: number) => v.toFixed(2).replace(/\.00$/, '');
 export function money(v: number | null | undefined): string {
   if (v === null || v === undefined || isNaN(v)) return '–';
+  if (hidden()) return DOTS;
   const a = Math.abs(v);       // the limits sit where rounding would otherwise show 100 L or 1,00,000
   return minus(Math.round(v)) + '₹' + (a >= 9999500 ? two(a / 1e7) + ' Cr' : a >= 99999.5 ? two(a / 1e5) + ' L' : n0.format(a));
 }
 /** Every rupee, in Indian grouping. */
-export const rupees = (v: number | null | undefined) => v === null || v === undefined || isNaN(v) ? '–' : minus(Math.round(v)) + '₹' + n0.format(Math.abs(v));
+export const rupees = (v: number | null | undefined) => v === null || v === undefined || isNaN(v) ? '–' : hidden() ? DOTS : minus(Math.round(v)) + '₹' + n0.format(Math.abs(v));
 export const pct = (v: number | null | undefined, d = 1) => v === null || v === undefined || isNaN(v) ? '–' : minus(+v.toFixed(d)) + Math.abs(v).toFixed(d) + '%';
+/** A yearly rate after 6% inflation: what the money really grew by. Used when the Nominal/Real toggle is on. */
+export const realOf = (pct: number | null): number | null => pct === null || isNaN(pct) ? null : ((1 + pct / 100) / 1.06 - 1) * 100;
 /** made 7.7% a year, or lost 0.5% a year. */
 export const made = (v: number) => `${v < 0 ? 'lost' : 'made'} ${pct(Math.abs(v))} a year`;
 export const num = (v: number | null | undefined, d = 2) => v === null || v === undefined ? '–' : new Intl.NumberFormat('en-IN', { maximumFractionDigits: d }).format(v);
@@ -47,8 +55,10 @@ export const clock = (iso: string | null | undefined) => {
 };
 export function today(): string { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
 /** Server sentences in the app's own style: dates as people say them, no dots between facts. */
-export const plain = (s: string | null | undefined) => (s ?? '').replace(/\b\d{4}-\d\d-\d\d\b/g, d => day(d)).replaceAll(' · ', ', ')
-  .replace(/₹([\d.]+)K\b/g, (_, n) => rupees(+n * 1000));
+export const plain = (s: string | null | undefined) => mask((s ?? '').replace(/\b\d{4}-\d\d-\d\d\b/g, d => day(d)).replaceAll(' · ', ', ')
+  .replace(/₹([\d.]+)K\b/g, (_, n) => rupees(+n * 1000)));
+/** Rupee amounts inside a sentence, dotted out when amounts are hidden. */
+export const mask = (s: string) => hidden() ? s.replace(/[−-]?₹\s?[\d,.]+(\s?(L|Cr))?/g, DOTS) : s;
 export const some = (n: number, one: string, many = one + 's') => `${num(n)} ${n === 1 ? one : many}`;
 
 const TYPE: Record<string, string> = { BUY: 'Bought', SELL: 'Sold', DIVIDEND: 'Dividend', INTEREST: 'Interest', REPAYMENT: 'Repayment', MATURITY: 'Matured', FX_IN: 'Sent to US account',
@@ -85,3 +95,14 @@ export function grew(p: Position): { text: string; bad: boolean } {
   if (!v) return { text: p.status === 'wallet' || p.asset_class === 'cash' ? '' : 'no gain yet', bad: false };
   return { text: `${money(Math.abs(v))} ${v < 0 ? 'loss' : 'gain'}`, bad: v < 0 };
 }
+
+/** Indian financial year of a date: 2026-05-14 is in FY2026-27. */
+export function fyOf(iso: string): string { const y = +iso.slice(0, 4), m = +iso.slice(5, 7), a = m >= 4 ? y : y - 1; return `FY${a}-${String(a + 1).slice(2)}`; }
+/** First and last day of a financial year written as FY2026-27. */
+export function fyBounds(fy: string): [string, string] { const a = +fy.slice(2, 6); return [`${a}-04-01`, `${a + 1}-03-31`]; }
+/** Where an entry came from, as a word: CAS, Zerodha, EPFO, LenDen, Template, Typed, Confirmed. */
+export const from = (source: string | null | undefined) => ({ 'import:cas': 'CAS', 'import:kite': 'Zerodha', 'import:epf': 'EPFO', 'import:lenden': 'LenDen', 'import:csv': 'Template', manual: 'Typed', expected: 'Confirmed', migration: 'Earlier app' } as Record<string, string>)[source ?? ''] ?? 'Typed';
+/** The folio a CAS import wrote into a holding's notes, if any. */
+export const folio = (notes: string | null | undefined) => notes?.match(/^Folio\s+(\S+)/i)?.[1] ?? null;
+/** Whole months between a date and today. */
+export const monthsSince = (iso: string | null | undefined) => { if (!iso) return null; const d = new Date(iso.length === 10 ? iso + 'T00:00:00' : iso), n = new Date(); return Math.max(0, (n.getFullYear() - d.getFullYear()) * 12 + n.getMonth() - d.getMonth() - (n.getDate() < d.getDate() ? 1 : 0)); };

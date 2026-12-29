@@ -1,0 +1,112 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+FAQ
+🔓 Sample data
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+❓ FREQUENTLY ASKED QUESTIONS
+How the imports work, what's free, and where your data lives. If the answer isn't here, the Feedback tab reaches a human.
+🧭 GENERAL
+9
+▾
+What is Investment Tracker?
+What is the Portfolio XIRR on the dashboard, exactly?
+Where is my data stored? Does it go to a server?
+Why do I need an account just to import my own statement?
+What's free and what's paid?
+Is this investment advice?
+Can I try it before signing up?
+How do I hide my amounts for a screenshot?
+Can I make more room for the tables?
+🛒 REAL RETURNS — AFTER INFLATION
+9
+▸
+📄 MUTUAL FUNDS — THE CAS STATEMENT
+7
+▸
+🏛️ SHARES AND ETFS — BROKER STATEMENTS
+7
+▸
+🏛️ NPS — THE NATIONAL PENSION SYSTEM
+5
+▸
+🏦 EPF — THE PROVIDENT FUND PASSBOOK
+3
+▸
+✍️ EPF, PPF, FDS AND EVERYTHING ELSE
+4
+▸
+🔄 PRICES AND SYNCING
+5
+▸
+🩺 PORTFOLIO HEALTH SCORE
+3
+▸
+🔁 ACTIVE SIPS
+5
+▸
+🪣 BUCKETS
+9
+▸
+📉 RISK
+17
+▸
+🔍 DISCOVER FUNDS
+13
+▸
+🎯 GOALS, GLIDE PATH AND REBALANCING
+5
+▸
+🧾 CAPITAL GAINS
+8
+▸
+👨‍👩‍👧 FAMILY
+4
+▸
+🛡️ INSURANCE AND NET-WORTH HISTORY
+2
+▸
+💾 BACKUP, EXPORT AND MOVING ON
+2
+▸
+STILL STUCK?
+Two things fix nearly everything.
+Go to Import
+Report a bug
+Nothing on this page is investment advice. InvestApps.in is not a SEBI-registered investment adviser or research analyst. Developed by InvestApps.in.
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new
+0%

@@ -26,11 +26,14 @@ class Forbidden(PermissionError):
 
 INSTRUMENT_FIELDS = ("name", "symbol", "price_source", "market", "currency", "sector", "market_cap", "category",
                      "sub_category", "tax_class", "platform", "status", "ref", "ref2", "rate", "tenure_months",
-                     "maturity_date", "notes", "last_price", "fmv_2018")
-TXN_FIELDS = ("date", "type", "quantity", "amount", "amount_fc", "principal", "fees", "notes", "kind", "acquired_on", "link")
+                     "maturity_date", "notes", "last_price", "fmv_2018", "equity_pct")
+TXN_FIELDS = ("date", "type", "quantity", "amount", "amount_fc", "principal", "fees", "notes", "kind", "acquired_on", "link", "tds")
 CASH_FIELDS = ("account", "date", "direction", "amount", "category", "kind", "notes")
 GOAL_FIELDS = ("name", "target_amount", "target_date", "monthly_contribution", "expected_return", "allocation",
-               "priority", "notes")
+               "priority", "notes", "kind", "status", "inflation_pct", "today_money", "step_up_pct")
+GOAL_KINDS = ("retirement", "home", "education", "car", "travel", "wedding", "emergency", "wealth", "other")
+GOAL_STATUSES = ("active", "paused", "achieved")
+BUCKET_NAME_MAX, BUCKET_DESCRIPTION_MAX, BUCKET_RETURN = 60, 200, (-5.0, 25.0)
 SIP_FIELDS = ("instrument_id", "name", "segment", "amount", "frequency", "day_of_month", "step_up_pct", "start_date",
               "end_date", "active", "notes", "goal_id")
 # What a bulk write may set on an instrument: the user fields plus the stamp of a hand-entered price (an NPS NAV)
@@ -44,7 +47,8 @@ PAGE_SIZE_MIN, PAGE_SIZE_MAX, QUERY_MAX = 10, 200, 100
 SIP_FREQUENCIES = ("monthly", "quarterly", "weekly", "yearly")
 GLOBAL_OWNER = "__global__"   # the settings owner shared by admins and guests (the family plan)
 NUMERIC = {"quantity", "amount", "amount_fc", "principal", "fees", "rate", "tenure_months", "last_price",
-           "fmv_2018", "target_amount", "monthly_contribution", "expected_return", "step_up_pct"}
+           "fmv_2018", "target_amount", "monthly_contribution", "expected_return", "step_up_pct", "inflation_pct",
+           "equity_pct", "tds"}
 
 
 def _num(v):
@@ -73,6 +77,30 @@ def _clean(data: dict, fields) -> dict:
             elif isinstance(v, str):
                 v = v.strip() or None
             out[k] = v
+    return out
+
+
+def _check_equity_pct(fields: dict):
+    """equity_pct (Phase 3): how much of a rupee in this holding is equity, 0..100, or null for the category default."""
+    v = fields.get("equity_pct")
+    if v is not None and not 0 <= v <= 100:
+        raise ValidationError("equity share must be between 0 and 100%")
+
+
+def _ids(value, what: str) -> list[int]:
+    """A list of whole-number ids from JSON (ints, or digit strings), in order and without repeats."""
+    if value in (None, ""):
+        return []
+    if not isinstance(value, list):
+        raise ValidationError(f"{what} must be a list of ids")
+    out: list[int] = []
+    for v in value:
+        if isinstance(v, bool) or not (isinstance(v, int) or (isinstance(v, float) and v.is_integer())
+                                       or (isinstance(v, str) and v.strip().isdigit())):
+            raise ValidationError(f"{what} must be a list of ids")
+        i = int(v)
+        if i not in out:
+            out.append(i)
     return out
 
 
@@ -123,13 +151,24 @@ class Ledger:
                 ("SELECT * FROM goals ORDER BY target_date", None),
                 ("SELECT * FROM assets ORDER BY kind, name", None),
                 ("SELECT owner, key, value FROM user_settings", None),
+                ("SELECT goal_id, instrument_id, pct FROM goal_holdings ORDER BY goal_id, instrument_id", None),
+                ("SELECT * FROM buckets ORDER BY position, id", None),
+                ("SELECT bucket_id, instrument_id FROM bucket_members ORDER BY bucket_id, instrument_id", None),
+                ("SELECT asset_id, date, value FROM asset_values ORDER BY asset_id, date", None),
             ], atomic=False)
-            out = {k: r.rows for k, r in zip(("instruments", "transactions", "cash_movements", "sips", "goals", "assets", "settings"), res)}
+            out = {k: r.rows for k, r in zip(("instruments", "transactions", "cash_movements", "sips", "goals", "assets", "settings",
+                                              "goal_holdings", "buckets", "bucket_members", "asset_values"), res)}
             self._book = (rev, time.time(), out)
             return out
 
     def _mine(self, table: str, scope: str | None) -> list[dict]:
         return [dict(r) for r in self.tables()[table] if not scope or r["owner"] == scope]
+
+    def asset_values(self, scope: str | None) -> list[dict]:
+        """Every saved figure of the scope's other assets and loans, [{asset_id, date, value}] by asset then date
+        (Phase 3, net worth over time). Read in the same trip as everything else."""
+        ids = {a["id"] for a in self.tables()["assets"] if not scope or a["owner"] == scope}
+        return [dict(v) for v in self.tables()["asset_values"] if v["asset_id"] in ids]
 
     def _peek(self, key):
         """The cached value for `key` without building it: None when missing, from an older version or expired."""
@@ -293,6 +332,7 @@ class Ledger:
             raise ValidationError("name is required")
         if fields.get("maturity_date"):
             fields["maturity_date"] = _date(fields["maturity_date"], "maturity_date")
+        _check_equity_pct(fields)
         if ac in d.TRADABLE or ac == d.CASH:
             dup = self.db.one("SELECT id FROM instruments WHERE owner = ? AND asset_class = ? AND LOWER(name) = LOWER(?)",
                               (owner, ac, fields["name"]))
@@ -322,6 +362,7 @@ class Ledger:
             raise ValidationError("name cannot be empty")
         if fields.get("maturity_date"):
             fields["maturity_date"] = _date(fields["maturity_date"], "maturity_date")
+        _check_equity_pct(fields)
         if "status" in fields and fields["status"]:
             fields["status"] = fields["status"].lower()
         if "symbol" in fields:
@@ -350,6 +391,8 @@ class Ledger:
         self.db.batch([
             ("DELETE FROM cash_movements WHERE transaction_id IN (SELECT id FROM transactions WHERE instrument_id = ?)", (iid,)),
             ("DELETE FROM transactions WHERE instrument_id = ?", (iid,)),
+            ("DELETE FROM goal_holdings WHERE instrument_id = ?", (iid,)),
+            ("DELETE FROM bucket_members WHERE instrument_id = ?", (iid,)),
             ("DELETE FROM instruments WHERE id = ?", (iid,)),
         ])
         self._bump()
@@ -365,9 +408,11 @@ class Ledger:
             raise ValidationError("date cannot be in the future")
         if t.get("amount") is None or t["amount"] < 0:
             raise ValidationError("amount must be zero or more")
-        for k in ("quantity", "amount_fc", "principal", "fees"):
+        for k in ("quantity", "amount_fc", "principal", "fees", "tds"):
             if t.get(k) is not None and t[k] < 0:
                 raise ValidationError(f"{k} cannot be negative")
+        if t.get("tds") and t["type"] not in (d.DIVIDEND, d.INTEREST, d.REPAYMENT, d.MATURITY):
+            raise ValidationError("tds (tax deducted at source) goes on a dividend, interest, repayment or maturity entry")
         if t.get("kind"):
             t["kind"] = t["kind"].lower()
             if t["kind"] not in d.KINDS or t["type"] not in (d.BUY, d.SELL):
@@ -537,6 +582,7 @@ class Ledger:
                 f = _clean(spec, BULK_INSTRUMENT_FIELDS)
                 if not f.get("name"):
                     raise ValidationError("name is required")
+                _check_equity_pct(f)
                 f.setdefault("currency", d.currency_for(ac, f.get("market")))
                 f.setdefault("tax_class", d.default_tax_class(ac, f.get("market"), f.get("category"), f.get("name")))
                 if f.get("symbol") and not f.get("price_source"):
@@ -572,6 +618,7 @@ class Ledger:
             stmts.append(("UPDATE instruments SET status = ?, updated_at = ? WHERE id = ?", (status.lower(), ts, iid)))
         for iid, fields in field_updates:
             f = _clean(fields, BULK_INSTRUMENT_FIELDS)
+            _check_equity_pct(f)
             if f:
                 stmts.append((f"UPDATE instruments SET {', '.join(f'{k} = ?' for k in f)}, updated_at = ? WHERE id = ?",
                               [*f.values(), ts, iid]))
@@ -718,9 +765,58 @@ class Ledger:
 
     # ── goals ──
     def goals(self, scope: str | None) -> list[dict]:
-        return self._mine("goals", scope)
+        """The goal rows in scope, each with "holdings": [{instrument_id, pct}] ordered by instrument_id (Phase 3)."""
+        by_goal: dict[int, list[dict]] = {}
+        for h in self.tables()["goal_holdings"]:
+            by_goal.setdefault(h["goal_id"], []).append({"instrument_id": h["instrument_id"], "pct": float(h["pct"])})
+        return [{**g, "holdings": by_goal.get(g["id"], [])} for g in self._mine("goals", scope)]
+
+    def goal_holdings(self, scope: str | None) -> dict[int, list[dict]]:
+        """{instrument_id: [{goal_id, name, pct}]}: which goals claim each holding, over the goals in scope."""
+        out: dict[int, list[dict]] = {}
+        for g in self.goals(scope):
+            for h in g["holdings"]:
+                out.setdefault(h["instrument_id"], []).append({"goal_id": g["id"], "name": g["name"], "pct": h["pct"]})
+        return out
+
+    def _goal_holdings_rows(self, raw, scope: str | None, owner: str, gid: int | None) -> list[tuple[int, float]]:
+        """Validate data["holdings"] (Phase 3): each instrument in scope, 0 < pct <= 100, and per instrument this pct
+        plus what the owner's OTHER goals already claim at most 100. Returns [(instrument_id, pct)] in the order given."""
+        if raw in (None, ""):
+            return []
+        if not isinstance(raw, list):
+            raise ValidationError("holdings must be a list of {instrument_id, pct}")
+        rows: list[tuple[int, float]] = []
+        for h in raw:
+            if not isinstance(h, dict):
+                raise ValidationError("holdings must be a list of {instrument_id, pct}")
+            iid = _ids([h.get("instrument_id")], "instrument_id")
+            if not iid:
+                raise ValidationError("holdings must be a list of {instrument_id, pct}")
+            pct = _num(h.get("pct"))
+            if pct is None or not 0 < pct <= 100:
+                raise ValidationError("a holding's share of a goal must be above 0 and at most 100%")
+            if any(i == iid[0] for i, _ in rows):
+                raise ValidationError("a holding is listed twice")
+            rows.append((iid[0], pct))
+        others: dict[int, list[tuple[str, float]]] = {}
+        for g in self.goals(None):
+            if g["owner"] == owner and g["id"] != gid:
+                for h in g["holdings"]:
+                    others.setdefault(h["instrument_id"], []).append((g["name"], h["pct"]))
+        for iid, pct in rows:
+            inst = self.instrument(iid, scope)
+            taken = others.get(iid, [])
+            promised = sum(p for _, p in taken)
+            if pct + promised > 100 + 1e-6:
+                names = ", ".join(n for n, _ in taken)
+                raise ValidationError(f"{inst['name']}: only {max(100 - promised, 0):g}% is still free; "
+                                      f"{promised:g}% is promised to {names}")
+        return rows
 
     def save_goal(self, owner: str, scope: str | None, data: dict, gid: int | None = None) -> dict:
+        """Create (gid None) or update a goal. Besides GOAL_FIELDS, `data["holdings"]` = [{instrument_id, pct}] replaces
+        the holdings the goal claims (Phase 3), written in the same batch as the goal; absent = left as it is."""
         g = _clean(data, GOAL_FIELDS)
         if isinstance(data.get("allocation"), dict):
             g["allocation"] = json.dumps({k: float(v) for k, v in data["allocation"].items() if v not in (None, "", 0)})
@@ -732,30 +828,144 @@ class Ledger:
             g["target_date"] = _date(g["target_date"], "target date")
         if g.get("target_amount") is not None and g["target_amount"] <= 0:
             raise ValidationError("target amount must be positive")
+        if "kind" in g:
+            g["kind"] = (g["kind"] or "").lower() or None
+            if g["kind"] is not None and g["kind"] not in GOAL_KINDS:
+                raise ValidationError("kind must be one of " + ", ".join(GOAL_KINDS))
+        if "status" in g:
+            g["status"] = (g["status"] or "active").lower()
+            if g["status"] not in GOAL_STATUSES:
+                raise ValidationError("status must be one of " + ", ".join(GOAL_STATUSES))
+        if g.get("inflation_pct") is not None and not 0 <= g["inflation_pct"] <= 30:
+            raise ValidationError("inflation must be between 0 and 30%")
+        if g.get("step_up_pct") is not None and not 0 <= g["step_up_pct"] <= 100:
+            raise ValidationError("step-up must be between 0 and 100%")
+        if "today_money" in g:
+            g["today_money"] = 1 if g["today_money"] in (1, True, "1", "true", "True", 1.0) else 0
+        stored = None
+        if gid is not None:
+            w, p = self._where(scope)
+            stored = self.db.one(f"SELECT id, owner FROM goals WHERE id = ? AND {w}", [gid] + p)
+            if not stored:
+                raise NotFound("Goal not found")
+        holdings = self._goal_holdings_rows(data["holdings"], scope, stored["owner"] if stored else owner, gid) \
+            if "holdings" in data else None
         ts = now_iso()
+        stmts = []
         if gid is None:
             cols = ["owner", *g.keys(), "created_at", "updated_at"]
-            res = self.db.execute(f"INSERT INTO goals ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})",
-                                  [owner, *g.values(), ts, ts])
-            gid = res.lastrowid
+            stmts.append((f"INSERT INTO goals ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", [owner, *g.values(), ts, ts]))
+            gid_sql, gid_params = "(SELECT MAX(id) FROM goals)", []
         else:
-            w, p = self._where(scope)
-            if not self.db.one(f"SELECT id FROM goals WHERE id = ? AND {w}", [gid] + p):
-                raise NotFound("Goal not found")
             if g:
-                self.db.execute(f"UPDATE goals SET {', '.join(f'{k} = ?' for k in g)}, updated_at = ? WHERE id = ?",
-                                [*g.values(), ts, gid])
+                stmts.append((f"UPDATE goals SET {', '.join(f'{k} = ?' for k in g)}, updated_at = ? WHERE id = ?", [*g.values(), ts, gid]))
+            gid_sql, gid_params = "?", [gid]
+        if holdings is not None:
+            stmts.append((f"DELETE FROM goal_holdings WHERE goal_id = {gid_sql}", gid_params))
+            stmts += [(f"INSERT INTO goal_holdings (goal_id, instrument_id, pct) VALUES ({gid_sql}, ?, ?)", [*gid_params, iid, pct])
+                      for iid, pct in holdings]
+        if stmts:
+            res = self.db.batch(stmts)
+            if gid is None:
+                gid = res[0].lastrowid or self.db.one("SELECT MAX(id) AS id FROM goals")["id"]
         self._bump()
-        return self.db.one("SELECT * FROM goals WHERE id = ?", (gid,))
+        return next(r for r in self.goals(None) if r["id"] == gid)
 
     def delete_goal(self, gid: int, scope: str | None):
-        """Delete a goal. SIP plans that funded it are kept and lose the link (goal_id NULL), in the same batch."""
+        """Delete a goal. SIP plans that funded it are kept and lose the link (goal_id NULL), in the same batch;
+        the holdings it claimed are freed."""
         w, p = self._where(scope)
         if not self.db.one(f"SELECT id FROM goals WHERE id = ? AND {w}", [gid] + p):
             raise NotFound("Goal not found")
         self.db.batch([("UPDATE sip_plans SET goal_id = NULL WHERE goal_id = ?", (gid,)),
+                       ("DELETE FROM goal_holdings WHERE goal_id = ?", (gid,)),
                        ("DELETE FROM goals WHERE id = ?", (gid,))])
         self._bump()
+
+    # ── buckets (Phase 3) ──
+    def buckets(self, scope: str | None) -> list[dict]:
+        """The bucket rows in scope ordered by position, id, each with "members": [instrument_id, ...]."""
+        members: dict[int, list[int]] = {}
+        for m in self.tables()["bucket_members"]:
+            members.setdefault(m["bucket_id"], []).append(m["instrument_id"])
+        rows = [{**b, "members": members.get(b["id"], [])} for b in self._mine("buckets", scope)]
+        rows.sort(key=lambda b: (b["position"], b["id"]))
+        return rows
+
+    def _bucket(self, bid: int, scope: str | None) -> dict:
+        row = next((b for b in self.buckets(scope) if b["id"] == bid), None)
+        if not row:
+            raise NotFound("Bucket not found")
+        return row
+
+    def save_bucket(self, owner: str, scope: str | None, data: dict, bid: int | None = None) -> dict:
+        """Create (bid None) or update a bucket: name (required, at most 60 characters), description (at most 200),
+        expected_return (-5..25 or null) and members (instrument ids in scope; replaced in the same batch).
+        A new bucket goes last (position = max + 1)."""
+        stored = self._bucket(bid, scope) if bid is not None else None
+        b: dict = {}
+        if "name" in data or stored is None:
+            name = str(data.get("name") or "").strip()
+            if not name:
+                raise ValidationError("name is required")
+            if len(name) > BUCKET_NAME_MAX:
+                raise ValidationError(f"name must be at most {BUCKET_NAME_MAX} characters")
+            b["name"] = name
+        if "description" in data:
+            desc = str(data.get("description") or "").strip() or None
+            if desc and len(desc) > BUCKET_DESCRIPTION_MAX:
+                raise ValidationError(f"description must be at most {BUCKET_DESCRIPTION_MAX} characters")
+            b["description"] = desc
+        if "expected_return" in data:
+            er = _num(data.get("expected_return"))
+            if er is not None and not BUCKET_RETURN[0] <= er <= BUCKET_RETURN[1]:
+                raise ValidationError(f"expected return must be between {BUCKET_RETURN[0]:g} and {BUCKET_RETURN[1]:g}%")
+            b["expected_return"] = er
+        members = None
+        if "members" in data:
+            members = _ids(data.get("members"), "members")
+            for iid in members:
+                self.instrument(iid, scope)
+        ts = now_iso()
+        stmts = []
+        if stored is None:
+            mine = [x for x in self.tables()["buckets"] if x["owner"] == owner]
+            b["position"] = (max(x["position"] for x in mine) + 1) if mine else 0
+            cols = ["owner", *b.keys(), "created_at", "updated_at"]
+            stmts.append((f"INSERT INTO buckets ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", [owner, *b.values(), ts, ts]))
+            bid_sql, bid_params = "(SELECT MAX(id) FROM buckets)", []
+        else:
+            if b:
+                stmts.append((f"UPDATE buckets SET {', '.join(f'{k} = ?' for k in b)}, updated_at = ? WHERE id = ?", [*b.values(), ts, bid]))
+            bid_sql, bid_params = "?", [bid]
+        if members is not None:
+            stmts.append((f"DELETE FROM bucket_members WHERE bucket_id = {bid_sql}", bid_params))
+            stmts += [(f"INSERT INTO bucket_members (bucket_id, instrument_id) VALUES ({bid_sql}, ?)", [*bid_params, iid]) for iid in members]
+        if stmts:
+            res = self.db.batch(stmts)
+            if stored is None:
+                bid = res[0].lastrowid or self.db.one("SELECT MAX(id) AS id FROM buckets")["id"]
+        self._bump()
+        return self._bucket(bid, None)
+
+    def delete_bucket(self, bid: int, scope: str | None):
+        self._bucket(bid, scope)
+        self.db.batch([("DELETE FROM bucket_members WHERE bucket_id = ?", (bid,)), ("DELETE FROM buckets WHERE id = ?", (bid,))])
+        self._bump()
+
+    def order_buckets(self, scope: str | None, ids) -> list[dict]:
+        """position = index in `ids` for the buckets in scope that are listed (the rest keep their position)."""
+        ids = _ids(ids, "ids")
+        mine = {b["id"] for b in self.buckets(scope)}
+        unknown = [i for i in ids if i not in mine]
+        if unknown:
+            raise NotFound("Bucket not found")
+        ts = now_iso()
+        stmts = [("UPDATE buckets SET position = ?, updated_at = ? WHERE id = ?", (i, ts, bid)) for i, bid in enumerate(ids)]
+        if stmts:
+            self.db.batch(stmts)
+        self._bump()
+        return self.buckets(scope)
 
     def _sip_goal_id(self, value, plan_owner: str) -> int | None:
         """A SIP plan's goal link (K3): None or '' clears it; otherwise it must be the id of a goal that belongs to

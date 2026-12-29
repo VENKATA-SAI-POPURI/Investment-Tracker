@@ -1,0 +1,395 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Holdings
+🔓 Sample data
+Returns
+Nominal
+Real
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+All investments
+Mutual funds
+Demat
+Other investments
+Prices as of today
+🔀 Corporate actions
+🧬 Duplicates
+🔐 Sign in to add
+Category
+All
+Real Estate (3)
+Debt (6)
+Equity (7)
+International (2)
+Hybrid (2)
+Gold/Silver (2)
+Crypto (1)
+Sub-category
+All
+Real estate (1)
+EPF (1)
+International equity (1)
+PPF (1)
+Balanced Advantage (1)
+Gold (2)
+Flexi Cap (1)
+Index/ETF (2)
+NPS (1)
+Stocks (2)
+Fixed deposits (1)
+Short Term (1)
+Crypto (1)
+Long Term (1)
+International (1)
+REITs / InvITs (1)
+Small Cap (1)
+InvIT (1)
+Arbitrage (1)
+ELSS (1)
+Fund house
+All
+Nippon India (3)
+HDFC (1)
+Parag Parikh (PPFAS) (1)
+Kotak Mahindra (1)
+Motilal Oswal (1)
+ICICI Prudential (1)
+SBI (1)
+Axis (1)
+Mirae Asset (1)
+Held at
+All
+Not recorded (1)
+CAS — mutual funds (9)
+EPFO (1)
+Zerodha (7)
+Morgan Stanley (1)
+SBI (1)
+SBI Pension Funds (1)
+HDFC Bank (1)
+CoinDCX (1)
+Goal
+All
+Not mapped to any goal (11)
+Partly mapped (2)
+🌏 Retirement (7)
+🎓 Child's Education (2)
+🏠 House Down Payment (4)
+23 holdings · ₹1,52,01,329 current · ₹1,17,94,000 invested · +₹34,07,329 (+28.9%) · 1D +₹13,311 (+0.34%)
+NAME
+▾
+	
+CATEGORY
+▾
+	GOALS
+	
+UNITS
+▾
+	
+INVESTED
+▾
+	
+CURRENT
+▼
+	
+GAIN
+▾
+	
+XIRR
+▾
+	
+Rental apartment, Whitefield
+RealEstate
+	Real Estate	unassigned	—	₹42,00,000	₹56,00,000	+33.3%	—	
+🔒
+🎯
+🔒
+
+Employee Provident Fund
+EPF · EPFO
+	Debt	
+🌏 Retirement 100%
+🪣 Core
+	—	₹17,10,000	₹20,33,143	+18.9%	8.2%	
+🔒
+🔒
+🎯
+🔒
+
+Employer RSUs (NASDAQ)
+International · Morgan Stanley
+	International	
+🌏 Retirement 100%
+🪣 Growth
+	—	₹7,00,000	₹11,40,000	+62.9%	—	
+🔒
+🎯
+🔒
+
+Public Provident Fund
+PPF · SBI
+	Debt	
+🌏 Retirement 100%
+🪣 Core
+	—	₹6,30,000	₹7,79,989	+23.8%	7.1%	
+🔒
+🔒
+🎯
+🔒
+
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Folio 55512345
+	Balanced Advantage	
+🏠 House Down Payment 70%
+30% free
+🪣 Core
+	1,480.36	₹6,30,000	₹7,59,276
+1D +₹3,025 (+0.40%)
+	+20.5%	10.7%	
+🔒
+🔒
+🎯
+🔒
+
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Folio 12345678/90
+	Flexi Cap	
+🌏 Retirement 60%
+🎓 Child's Education 40%
+🪣 Core
+	6,528.64	₹4,32,000	₹5,38,287
+1D −₹1,079 (−0.20%)
+	+24.6%	14.8%	
+🔒
+🔒
+🎯
+🔒
+
+NPS Tier-I (Aggressive)
+NPS · SBI Pension Funds
+	Hybrid	
+🌏 Retirement 100%
+🪣 Core
+	—	₹3,60,000	₹4,72,534	+31.3%	10.8%	
+🔒
+🔒
+🎯
+🔒
+
+Sovereign Gold Bond 2.5% Mar 2028
+Zerodha · SGBMAR28
+	Gold	unassigned	48.00	₹3,00,000	₹4,53,600	+51.2%	18.0%	
+🔒
+🔒
+🎯
+🔒
+
+HDFC Bank 3-year FD
+FD · HDFC Bank
+	Debt	
+🏠 House Down Payment 100%
+	—	₹3,00,000	₹3,22,500	+7.5%	—	
+🔒
+🎯
+🔒
+
+Nippon India ETF Gold BeES
+Zerodha · GOLDBEES
+	Gold	unassigned	3,616.64	₹2,00,000	₹2,97,107
+1D +₹2,065 (+0.70%)
+	+48.6%	24.2%	
+🔒
+🔒
+🎯
+🔒
+
+Nippon India Liquid Fund - Direct Plan - Growth
+Folio 40055667
+	Short Term	unassigned	46.22	₹2,70,000	₹2,82,867
+1D +₹1,127 (+0.40%)
+	+4.8%
+abs · 9 mo
+	6.4%	
+🔒
+🔒
+🎯
+🔒
+
+Bitcoin + Ethereum
+Crypto · CoinDCX
+	Crypto	unassigned	—	₹1,50,000	₹2,68,000	+78.7%	—	
+🔒
+🎯
+🔒
+
+Nippon India ETF Nifty 50 BeES
+Zerodha · NIFTYBEES
+	Index/ETF	
+🏠 House Down Payment 30%
+70% free
+🪣 Core
+	915.75	₹2,00,000	₹2,61,538
+1D −₹1,314 (−0.50%)
+	+30.8%	13.2%	
+🔒
+🔒
+🎯
+🔒
+
+Kotak Gilt Fund - Direct Plan - Growth
+Folio 80099001
+	Long Term	unassigned	2,278.89	₹2,10,000	₹2,40,195
+1D −₹2,426 (−1.00%)
+	+14.4%	8.4%	
+🔒
+🔒
+🎯
+🔒
+
+Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+Folio 66554433
+	International	unassigned
+🪣 Growth
+	5,775.10	₹1,80,000	₹2,28,694
+1D +₹3,158 (+1.40%)
+	+27.1%	19.6%	
+🔒
+🔒
+🎯
+🔒
+
+Embassy Office Parks REIT
+REIT · Zerodha
+	Real Estate	
+🏠 House Down Payment 100%
+	—	₹2,00,000	₹2,24,000	+12.0%	—	
+🔒
+🎯
+🔒
+
+ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Folio 77788899
+	Index/ETF	
+🎓 Child's Education 100%
+🪣 Core
+	4,950.42	₹1,92,000	₹2,23,363
+1D +₹1,992 (+0.90%)
+	+16.3%	15.3%	
+🔒
+🔒
+🎯
+🔒
+
+SBI Small Cap Fund - Direct Plan - Growth
+Folio 21456789
+	Small Cap	
+🌏 Retirement 100%
+🪣 Growth
+	1,104.59	₹1,80,000	₹2,19,039
+1D −₹2,885 (−1.30%)
+	+21.7%	15.9%	
+🔒
+🔒
+🎯
+🔒
+
+India Grid Trust
+Zerodha · INDIGRID
+	InvIT	unassigned	1,200.00	₹1,80,000	₹1,95,840
+1D +₹2,704 (+1.40%)
+	+8.8%	5.8%	
+🔒
+🔒
+🎯
+🔒
+
+Axis Arbitrage Fund - Direct Plan - Growth
+Folio 91002233
+	Arbitrage	unassigned	8,686.21	₹1,60,000	₹1,72,421
+1D +₹2,381 (+1.40%)
+	+7.8%	6.6%	
+🔒
+🔒
+🎯
+🔒
+
+HDFC Bank Ltd
+Zerodha · HDFCBANK
+	Stocks	unassigned
+🪣 Core
+	100.33	₹1,50,000	₹1,71,818
+1D +₹3,204 (+1.90%)
+	+14.5%	11.5%	
+🔒
+🔒
+🎯
+🔒
+
+Reliance Industries Ltd
+Zerodha · RELIANCE · 40.00 pledged
+	Stocks	unassigned
+🪣 Growth
+	118.64	₹1,40,000	₹1,69,103
+1D +₹1,508 (+0.90%)
+	+20.8%	13.4%	
+🔒
+🔒
+🎯
+🔒
+
+Mirae Asset ELSS Tax Saver Fund - Direct Growth
+Folio 33221100
+	ELSS	
+🌏 Retirement 100%
+🪣 Growth
+	2,857.42	₹1,20,000	₹1,48,014
+1D −₹148 (−0.10%)
+	+23.3%	17.1%	
+🔒
+🔒
+🎯
+🔒
+Duplicate check
+Nothing to review
+×
+Each pair below is the same security, for the same person, brought in by two different statements (for example your CAS and a broker's holdings file), where the units or the amount invested agree. Counted twice, it inflates your portfolio. A fund that is in both your CAS and a demat statement under the same ISIN is already kept once automatically — those never show here.
+✅
+
+No likely duplicates found.
+
+Close
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new

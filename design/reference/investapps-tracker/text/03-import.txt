@@ -1,0 +1,122 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Import
+🔓 Sample data
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+WHERE YOUR DATA LIVES
+Read this once.
+
+Statements are parsed inside this browser tab. No holding, folio number, PAN or transaction is ever uploaded — the only requests this app makes to a server are login and public market prices. Your portfolio is stored in this browser's IndexedDB as plain text, because you aren't signed in and there's no account key to derive one from. Sign in to encrypt it. Clearing your browser data deletes it. Export a backup if that would hurt.
+
+🔐
+Importing needs an account — and it's free. Not to charge you: to encrypt you. A CAS, a broker file, a backup or a hand-typed holding is your real portfolio, and it only goes into the vault once there's a key to lock it with. That key is derived from your account and never leaves this browser. Signed out, all you get is the sample data below.
+Sign in to import
+📄 CAS STATEMENT (CAMS / KFINTECH)
+Every mutual fund you own, from one PDF. Free, with an account.
+
+Request a detailed consolidated account statement from CAMS or KFintech, then drop the PDF here. Units, NAV, cost and the full transaction history are read out in this tab — nothing is uploaded — and per-folio XIRR is solved from the cashflows.
+
+Ask for the detailed statement, not the summary. The summary has no transactions, so it can give you a balance but never a return.
+
+Two more settings on the request form, and both change your XIRR. Set the period to Since inception — a CAS import replaces a fund's history rather than adding to it, so a one-year statement leaves you with one year of cashflows. And under Folio Listing, choose With zero balance folios: a fund you fully exited is otherwise left out of the PDF entirely, taking its redemption and the date it happened with it. Without that row nothing tells the app the fund was sold — it stays at its last known units, and both its own return and your portfolio return are solved as though you still held it.
+
+🔐 Sign in to import
+🏛️ NPS STATEMENT (NATIONAL PENSION SYSTEM)
+Your Tier I / II pension pot — value, contributions and XIRR. Free, with an account.
+
+Download the Transaction Statement from your CRA and drop it here. It lands in your other investments, next to EPF and PPF — with its contributions, its XIRR, and its equity/debt split across the E, C, G and A schemes folded into your allocation. The units it lists for each scheme are then valued at every day's published NAV on each price sync, so your NPS moves day to day like a fund, with a 1-day change. Read in this tab; nothing is uploaded.
+
+How to download your NPS transaction statement
+🔐 Sign in to import
+🏦 EPF PASSBOOK (PROVIDENT FUND)
+Your EPF corpus — balance, contributions and return. Free, with an account.
+
+Download your member passbook (PDF) from the EPFO member portal or the UMANG app, then drop it here. It lands in your other investments, next to PPF and NPS — with the balance and contributions the passbook reports, folded into your allocation as debt. Read in this tab; nothing is uploaded.
+
+Each passbook covers one financial year. Import more than one and the contributions accumulate; the value always reflects the most recent year. The pension (EPS) balance is shown separately — it's a defined-benefit pension, not a withdrawable lump sum, so it isn't counted in the value.
+
+🔐 Sign in to import
+🏛️ BROKER HOLDINGS
+Stocks, ETFs, bonds and SGBs from a .csv, .xlsx or .pdf export — Indian or US. Bond holding statements from Wint Wealth and GoldenPi are read too, with their real cost basis and the interest paid. Free, with an account.
+🇮🇳 Indian broker
+🇺🇸 US broker
+Zerodha · Groww · Upstox · Kotak · HDFC · Fyers · IIFL · Angel One · 5Paisa · Wint Wealth · GoldenPi
+
+Export the holdings report — not the tradebook. Pledged and free quantities are reconstructed, and holdings are keyed by BROKER:ISIN so re-importing updates rather than duplicates. Mutual funds and ETFs (any ISIN starting INF) are left for your CAS, which carries their transactions. You'll see exactly what changes before anything is written.
+
+A holdings export carries no cashflows, so demat XIRR reads “—”. That's honest: nobody can compute a return from a snapshot.
+
+Importing a family member's demat account? Add them from a CAS import first, or on the Holdings tab — a statement filed under the wrong person will offer to delete their holdings next time.
+🔐 Sign in to import
+⬇️ Excel template
+Broker not recognised, or the file won't read? Download the template, paste your holdings into its Holdings sheet, and import that. It uses the plainest header the importer knows, so it always reads.
+📒 TRADE BOOK (BUY/SELL HISTORY)
+Every trade from a broker's tradebook, turned into transactions — so XIRR is solved and capital gains are computed FIFO. Free, with an account.
+
+Export the tradebook (not the holdings report) from your broker. Zerodha, Kotak Neo and ICICI Direct import directly, and Vested & INDmoney US order books import in dollars — each trade converted at the exchange rate on its own date. For any other broker, use the template below.
+
+Angel One, HDFC Securities and Fyers are read too, but their tradebooks print the company name and no ISIN — and a name alone can't be matched to a security safely. Import the file anyway: the preview hands your trades back as a spreadsheet with only the ISIN column left to fill in.
+
+Bonds: Wint Wealth's Master Report imports here too — every purchase, sale, coupon and principal repayment. Most Wint bonds repay their face value in instalments rather than at maturity, so this is the file that closes out a bond that has fully repaid; the holdings export alone would leave it in your portfolio. Coupons land in the income ledger with their dates and TDS.
+
+A tradebook is a period export. If it doesn't reach back to your first purchase of a stock, its net quantity and XIRR for that stock will be partial — a holdings statement is the one that sets your true current quantity.
+
+🔐 Sign in to import
+➕ Add a single trade
+⬇️ Excel template
+Broker not recognised? Download the template, paste your trades into its Trades sheet, and import that.
+✍️ ADD IT YOURSELF
+EPF, PPF, a fixed deposit, the flat, physical gold, crypto, RSUs — and any fund or stock whose statement never arrived. Free, with an account.
+
+Add a holding by hand, then give it transactions and its XIRR is solved from the cashflows just like an imported one. No statement needed, and no subscription.
+
+Sign in to add a holding
+💾 BACKUP & EXPORT
+Restore from the desktop app, carry an encrypted vault file between devices, or take your portfolio elsewhere.
+
+A backup — and a vault file — holds an entire real portfolio, so it only loads into the encrypted vault, and the key for that comes from your account. A vault file can't even be read without it. Free, but not anonymous.
+
+Sign in to import or export
+🧪 TRY IT WITH SAMPLE DATA
+A made-up portfolio, so you can see every feature before importing anything real.
+
+Eighteen holdings across mutual funds, demat stocks, gold, a sovereign gold bond, EPF, PPF, NPS, an FD, RSUs, crypto and property — three goals, and real transaction histories, so the XIRR and SIP numbers you see are genuinely solved rather than made up. It lives in an unencrypted local store, because there's no key to encrypt it with and nothing here is yours to protect. Sign in and it is discarded, not carried over.
+
+Load sample portfolio
+Clear everything
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new

@@ -1,0 +1,223 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Holdings
+🔓 Sample data
+Returns
+Nominal
+Real
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+All investments
+Mutual funds
+Demat
+Other investments
+Prices as of today
+🔀 Corporate actions
+🧬 Duplicates
+🔐 Sign in to add
+Category
+All
+Equity (4)
+Hybrid (1)
+Debt (3)
+International (1)
+Sub-category
+All
+Balanced Advantage (1)
+Flexi Cap (1)
+Short Term (1)
+Long Term (1)
+International (1)
+Index/ETF (1)
+Small Cap (1)
+Arbitrage (1)
+ELSS (1)
+Fund house
+All
+HDFC (1)
+Parag Parikh (PPFAS) (1)
+Nippon India (1)
+Kotak Mahindra (1)
+Motilal Oswal (1)
+ICICI Prudential (1)
+SBI (1)
+Axis (1)
+Mirae Asset (1)
+Held at
+All
+CAS — mutual funds (9)
+Goal
+All
+Not mapped to any goal (4)
+Partly mapped (1)
+🌏 Retirement (3)
+🎓 Child's Education (2)
+🏠 House Down Payment (1)
+9 holdings · ₹28,12,157 current · ₹23,74,000 invested · +₹4,38,157 (+18.5%) · 1D +₹5,144 (+0.18%)
+NAME
+▾
+	
+CATEGORY
+▾
+	GOALS
+	
+UNITS
+▾
+	
+INVESTED
+▾
+	
+CURRENT
+▼
+	
+GAIN
+▾
+	
+XIRR
+▾
+	
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Folio 55512345
+	Balanced Advantage	
+🏠 House Down Payment 70%
+30% free
+🪣 Core
+	1,480.36	₹6,30,000	₹7,59,276
+1D +₹3,025 (+0.40%)
+	+20.5%	10.7%	
+🔒
+🔒
+🎯
+🔒
+
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Folio 12345678/90
+	Flexi Cap	
+🌏 Retirement 60%
+🎓 Child's Education 40%
+🪣 Core
+	6,528.64	₹4,32,000	₹5,38,287
+1D −₹1,079 (−0.20%)
+	+24.6%	14.8%	
+🔒
+🔒
+🎯
+🔒
+
+Nippon India Liquid Fund - Direct Plan - Growth
+Folio 40055667
+	Short Term	unassigned	46.22	₹2,70,000	₹2,82,867
+1D +₹1,127 (+0.40%)
+	+4.8%
+abs · 9 mo
+	6.4%	
+🔒
+🔒
+🎯
+🔒
+
+Kotak Gilt Fund - Direct Plan - Growth
+Folio 80099001
+	Long Term	unassigned	2,278.89	₹2,10,000	₹2,40,195
+1D −₹2,426 (−1.00%)
+	+14.4%	8.4%	
+🔒
+🔒
+🎯
+🔒
+
+Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+Folio 66554433
+	International	unassigned
+🪣 Growth
+	5,775.10	₹1,80,000	₹2,28,694
+1D +₹3,158 (+1.40%)
+	+27.1%	19.6%	
+🔒
+🔒
+🎯
+🔒
+
+ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Folio 77788899
+	Index/ETF	
+🎓 Child's Education 100%
+🪣 Core
+	4,950.42	₹1,92,000	₹2,23,363
+1D +₹1,992 (+0.90%)
+	+16.3%	15.3%	
+🔒
+🔒
+🎯
+🔒
+
+SBI Small Cap Fund - Direct Plan - Growth
+Folio 21456789
+	Small Cap	
+🌏 Retirement 100%
+🪣 Growth
+	1,104.59	₹1,80,000	₹2,19,039
+1D −₹2,885 (−1.30%)
+	+21.7%	15.9%	
+🔒
+🔒
+🎯
+🔒
+
+Axis Arbitrage Fund - Direct Plan - Growth
+Folio 91002233
+	Arbitrage	unassigned	8,686.21	₹1,60,000	₹1,72,421
+1D +₹2,381 (+1.40%)
+	+7.8%	6.6%	
+🔒
+🔒
+🎯
+🔒
+
+Mirae Asset ELSS Tax Saver Fund - Direct Growth
+Folio 33221100
+	ELSS	
+🌏 Retirement 100%
+🪣 Growth
+	2,857.42	₹1,20,000	₹1,48,014
+1D −₹148 (−0.10%)
+	+23.3%	17.1%	
+🔒
+🔒
+🎯
+🔒
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new

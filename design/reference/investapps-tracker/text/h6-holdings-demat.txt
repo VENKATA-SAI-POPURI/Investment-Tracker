@@ -1,0 +1,164 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Holdings
+🔓 Sample data
+Returns
+Nominal
+Real
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+All investments
+Mutual funds
+Demat
+Other investments
+Prices as of today
+🔀 Corporate actions
+🧬 Duplicates
+🔐 Sign in to add
+Category
+All
+Gold/Silver (2)
+Equity (3)
+Real Estate (1)
+Sub-category
+All
+Gold (2)
+Stocks (2)
+Index/ETF (1)
+InvIT (1)
+Fund house
+All
+Nippon India (2)
+Held at
+All
+Zerodha (6)
+Goal
+All
+Not mapped to any goal (5)
+Partly mapped (1)
+🌏 Retirement (0)
+🎓 Child's Education (0)
+🏠 House Down Payment (1)
+6 holdings · ₹15,49,006 current · ₹11,70,000 invested · +₹3,79,006 (+32.4%) · 1D +₹8,167 (+0.75%)
+NAME
+▾
+	
+CATEGORY
+▾
+	GOALS
+	
+UNITS
+▾
+	
+INVESTED
+▾
+	
+CURRENT
+▼
+	
+GAIN
+▾
+	
+XIRR
+▾
+	
+Sovereign Gold Bond 2.5% Mar 2028
+Zerodha · SGBMAR28
+	Gold	unassigned	48.00	₹3,00,000	₹4,53,600	+51.2%	18.0%	
+🔒
+🔒
+🎯
+🔒
+
+Nippon India ETF Gold BeES
+Zerodha · GOLDBEES
+	Gold	unassigned	3,616.64	₹2,00,000	₹2,97,107
+1D +₹2,065 (+0.70%)
+	+48.6%	24.2%	
+🔒
+🔒
+🎯
+🔒
+
+Nippon India ETF Nifty 50 BeES
+Zerodha · NIFTYBEES
+	Index/ETF	
+🏠 House Down Payment 30%
+70% free
+🪣 Core
+	915.75	₹2,00,000	₹2,61,538
+1D −₹1,314 (−0.50%)
+	+30.8%	13.2%	
+🔒
+🔒
+🎯
+🔒
+
+India Grid Trust
+Zerodha · INDIGRID
+	InvIT	unassigned	1,200.00	₹1,80,000	₹1,95,840
+1D +₹2,704 (+1.40%)
+	+8.8%	5.8%	
+🔒
+🔒
+🎯
+🔒
+
+HDFC Bank Ltd
+Zerodha · HDFCBANK
+	Stocks	unassigned
+🪣 Core
+	100.33	₹1,50,000	₹1,71,818
+1D +₹3,204 (+1.90%)
+	+14.5%	11.5%	
+🔒
+🔒
+🎯
+🔒
+
+Reliance Industries Ltd
+Zerodha · RELIANCE · 40.00 pledged
+	Stocks	unassigned
+🪣 Growth
+	118.64	₹1,40,000	₹1,69,103
+1D +₹1,508 (+0.90%)
+	+20.8%	13.4%	
+🔒
+🔒
+🎯
+🔒
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new

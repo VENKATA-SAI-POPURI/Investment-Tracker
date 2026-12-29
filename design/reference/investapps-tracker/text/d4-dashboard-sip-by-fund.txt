@@ -1,0 +1,174 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Active SIPs
+🔓 Sample data
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+MONTHLY SIP
+₹51,000
+6 active SIPs
+A YEAR
+₹6.12 L
+At today's instalment, no step-up
+BUYING EQUITY
+87%
+₹44,250/mo effective
+MANUAL BUYS
+—
+None in the last 3 months — every purchase was a SIP
+NOT EARMARKED
+₹10,500
+Per month, funding no goal
+WHERE THE MONTHLY INSTALMENT REALLY GOES
+Effective, not nominal: each fund's SIP is decomposed into the equity and debt it actually holds. A balanced-advantage SIP counts 55% equity, and an arbitrage SIP counts as debt.
+Equity 86.8%
+₹44,250
+Debt 13.2%
+₹6,750
+Alternate 0.0%
+₹0
+⚠️
+₹10,500/mo of your SIPs isn't mapped to any goal. That money is compounding, but nothing is counting on it — map those holdings on the Goals tab and the rebalance and glide-path screens will start including them.
+ACTIVE SIPS
+Detected from purchases in the last 100 days. Monthly is the instalment that repeats — the SIP you set up. A one-off buy you made because the market dipped is a decision, not a commitment, so it is counted separately rather than averaged into this column. Wrong amount or date, or a SIP that stopped? Use ✎ on its row — what you set is locked and the statement can't change it.
+🔒 Sign in to add a SIP
+FUND
+▾
+	
+CATEGORY
+▾
+	
+MONTHLY
+▼
+	
+LAST INSTALMENT
+▾
+	
+EQUITY
+▾
+	
+DEBT
+▾
+	FUNDS WHICH GOAL	
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Folio 55512345
+	Balanced Advantage
+Hybrid
+	₹15,000
+on the 28th
+	28 Nov 2026
+3 instalments
+next 28 Dec 2026
+	₹8,250	₹6,750	🏠 House Down Payment 70% · 30% unassigned	🔒
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Folio 12345678/90
+	Flexi Cap
+Equity
+	₹12,000
+on the 28th
+	28 Nov 2026
+3 instalments
+next 28 Dec 2026
+	₹12,000	—	🌏 Retirement 60%🎓 Child's Education 40%	🔒
+ICICI Prudential Nifty 50 Index Fund - Direct Growth
+Folio 77788899
+	Index/ETF
+Equity
+	₹8,000
+on the 28th
+	28 Nov 2026
+3 instalments
+next 28 Dec 2026
+	₹8,000	—	🎓 Child's Education	🔒
+SBI Small Cap Fund - Direct Plan - Growth
+Folio 21456789
+	Small Cap
+Equity
+	₹6,000
+on the 28th
+	28 Nov 2026
+3 instalments
+next 28 Dec 2026
+	₹6,000	—	🌏 Retirement	🔒
+Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+Folio 66554433
+	International
+International
+	₹6,000
+on the 28th
+	28 Nov 2026
+3 instalments
+next 28 Dec 2026
+	₹6,000	—	Nothing	🔒
+Mirae Asset ELSS Tax Saver Fund - Direct Growth
+Folio 33221100
+	ELSS
+Equity
+	₹4,000
+on the 28th
+	28 Nov 2026
+3 instalments
+next 28 Dec 2026
+	₹4,000	—	🌏 Retirement	🔒
+Total		₹51,000		₹44,250	₹6,750		
+These are the schemes your own statement shows are already running, and the ones you set yourself. Listing them is a record, not a recommendation — this app never suggests a fund to buy or sell.
+BY CATEGORY
+Nominal categories, before hybrids are decomposed.
+Balanced Advantage · 29%
+₹15,000/mo
+Flexi Cap · 24%
+₹12,000/mo
+Index/ETF · 16%
+₹8,000/mo
+Small Cap · 12%
+₹6,000/mo
+International · 12%
+₹6,000/mo
+ELSS · 8%
+₹4,000/mo
+BY GOAL
+A fund split across two goals contributes each goal its own percentage.
+🌏 Retirement · 34%
+₹17,200/mo
+🎓 Child's Education · 25%
+₹12,800/mo
+🏠 House Down Payment · 21%
+₹10,500/mo
+Not earmarked · 21%
+₹10,500/mo
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new
+₹0

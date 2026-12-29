@@ -3,19 +3,24 @@ them. The app keeps both on the device, so moving around it never waits for the 
 answer rather than a dozen."""
 from __future__ import annotations
 
+from datetime import date
+
 from flask import Blueprint, g, jsonify
 
+from .. import assets
 from .. import domain as d
+from ..analytics import tax as tax_mod
 from .analytics_api import settings_view
 from .auth_api import members_view
 from .family_api import networth_view
+from .household_api import assumptions_view, family_view
 from .ledger_api import L, S
 from .reports_api import catalog_view
 from .smart_api import expected_view
 
 bp = Blueprint("start", __name__)
 TXN = ("id", "instrument_id", "date", "type", "quantity", "amount", "amount_fc", "principal", "fees", "notes", "source", "kind",
-       "acquired_on", "link", "instrument_name", "asset_class", "currency")
+       "acquired_on", "link", "tds", "instrument_name", "asset_class", "currency")
 SOLD = ("instrument_id", "name", "buy_date", "sell_date", "qty", "cost", "proceeds", "gain", "term")
 YEARS = 4         # tax years Review offers
 POINTS = 200      # closes in a holding's line, which is drawn about as many pixels wide
@@ -42,11 +47,13 @@ def more():
         "txns": [{k: t[k] for k in TXN if t[k] is not None} for t in L().transaction_rows(g.scope)],
         "cash": sorted(data["cash_movements"], key=lambda r: (r["date"], r["id"]), reverse=True),
         "checks": S().checks(g.scope, s), "taxes": {y: year(now if y == now["fy"] else S().tax(g.scope, s, y)) for y in now["years"][:YEARS]},
-        "goals": [{"id": x["id"], "allocation": x["allocation"]} for x in S().goals(g.scope, s)],
-        "sips": L().sips(g.scope), "reports": catalog_view(),
+        "goals": S().goals(g.scope, s), "buckets": S().buckets_view(g.scope, s),
+        "sips": S().sips_view(g.scope)["plans"], "reports": catalog_view(),
         "groups": {k: S().group_explain(g.scope, s, k) for k in sorted({p["group"] for p in port["positions"]})},
         "lines": {p["id"]: line(p["id"]) for p in live if p.get("symbol")},
-        "sales": {p["id"]: sale(p, s) for p in live if p["asset_class"] in d.TRADABLE and p["has_price"]}})
+        "sales": {p["id"]: sale(p, s) for p in live if p["asset_class"] in d.TRADABLE and p["has_price"]},
+        "after_tax": S().after_tax(g.scope, s), "rates": tax_mod.rate_card(date.today()),
+        "insurance": assets.insurance_view(L(), g.scope, date.today()), "family": family_view(), "assumptions": assumptions_view(s)})
 
 
 def year(t: dict) -> dict:
@@ -61,9 +68,5 @@ def line(iid: int) -> list[float]:
 
 
 def sale(p: dict, settings: dict) -> dict | None:
-    """The tax if everything that can be sold were sold today."""
-    qty = p["elss"]["unlocked_qty"] if p.get("elss") else p["quantity"]
-    try:
-        return S().what_if(g.scope, settings, p["id"], qty) if qty and qty > 0 else None
-    except ValueError:      # nothing to say for this one, as when its own page asks
-        return None
+    """The tax if everything that can be sold were sold today (Services.sale: the same qty rule after-tax uses)."""
+    return S().sale(g.scope, settings, p)

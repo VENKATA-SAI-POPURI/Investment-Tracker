@@ -168,8 +168,10 @@ def plan(statements: list[dict]) -> dict:
     for s in stmts:
         latest[s["member_id"]] = s
     balance = sum((s["closing"] or {}).get("employee", 0) + (s["closing"] or {}).get("employer", 0) for s in latest.values())
+    # The pension (EPS) share of each contribution goes to a separate scheme: reported, never added to the balance
+    pension = sum(e["pension"] for s in stmts for e in s["entries"] if e["kind"] == "contribution")
     return {"uan": next(iter(uans), None), "name": stmts[0]["name"] if stmts else None, "transactions": txns, "notes": notes,
-            "closing_balance": round(balance, 2),
+            "closing_balance": round(balance, 2), "pension_total": round(pension, 2),
             "statements": [{"member_id": s["member_id"], "establishment": s["establishment"], "fy": s["fy"],
                             "entries": len(s["entries"]), "check": s["check"],
                             "closing": round((s["closing"] or {}).get("employee", 0) + (s["closing"] or {}).get("employer", 0), 2)}

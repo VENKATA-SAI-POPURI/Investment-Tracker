@@ -75,11 +75,15 @@ def goal_rows(goals: list[dict], retirement: dict | None) -> list[dict]:
     rows = []
     for g in goals:
         pr = g.get("projection") or {}
-        now = _f(pr.get("linked_monthly")) or _f(g.get("monthly_contribution"))
+        # Phase 3: the projection says which SIP it used (`monthly_now`) and what the target is on the date
+        # (`target`, inflated when the goal is in today's money); an older projection falls back to the goal row
+        now = _f(pr["monthly_now"]) if pr.get("monthly_now") is not None else \
+            (_f(pr.get("linked_monthly")) or _f(g.get("monthly_contribution")))
+        target = _f(pr["target"]) if pr.get("target") is not None else _f(g["target_amount"])
         need = pr.get("required_sip")
         status = pr.get("status")
         extra = round_up(_f(need) - now) if need is not None and status not in ON_TRACK else 0.0
-        rows.append({"id": g["id"], "kind": "goal", "name": g["name"], "target": _f(g["target_amount"]),
+        rows.append({"id": g["id"], "kind": "goal", "name": g["name"], "target": target,
                      "date": str(g["target_date"])[:10], "current": _f(pr.get("current")),
                      "projected": _f(pr.get("p50") if pr.get("p50") is not None else pr.get("projected")),
                      "status": status, "probability": pr.get("probability"), "monthly_now": now,

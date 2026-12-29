@@ -1,0 +1,80 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Buckets
+🔓 Sample data
+Returns
+Nominal
+Real
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+YOUR BUCKETS
+Group whatever you own — Core / Growth / Experimental, or Equity / Debt / Real estate — and read each group's own return against what you expected of it. A holding can sit in more than one bucket; they're lenses, not a filing cabinet.
+🪣 Manage buckets
+BUCKETS
+2
+GROUPED
+₹71.45 L
+NOT IN A BUCKET
+₹80.57 L
+BUCKET
+	VALUE
+	GAIN
+	RETURN
+	EXPECTED
+	VS EXPECTED
+	MIX
+	
+▸ 🪣 Core
+8 holdings · 34% of the portfolio · The part that must work. Boring on purpose.
+	₹52,39,948
+1D +₹5,828 (+0.30%)
+	+21.7%	9.3%	11.0%	-1.7%	
+	Edit holdings
+▸ 🪣 Growth
+5 holdings · 13% of the portfolio · Higher risk for a higher expected return.
+	₹19,04,851
+1D +₹1,633 (+0.21%)
+	+44.3%	16.9%	14.0%	+2.9%	
+	Edit holdings
+▸ Not in a bucket
+10 holdings · 53% of the portfolio
+	₹80,56,530
+1D +₹5,851 (+0.49%)
+	+30.6%	14.3%	—	—	
+	
+A bucket's return is its XIRR, solved from its holdings' own cashflows. Property, EPF and imported snapshots have no cashflow ledger, so they report an estimated return from cost and purchase date instead — always labelled est., never pooled into the XIRR. Where there is no purchase date, or it is less than a year ago, the figure is the total gain since purchase, not a yearly rate — labelled so, and not judged against the expected return.
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new

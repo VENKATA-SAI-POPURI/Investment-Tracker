@@ -1,0 +1,76 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Insurance
+🔓 Sample data
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+🛡️ INSURANCE
+Every policy in the household in one place — what it covers, what it costs a year, and which premiums are coming due. Policies are protection, not investments: none of this is counted in your net worth or your returns.
+＋ Add a policy
+LIFE COVER
+₹1.50 Cr
+HEALTH COVER
+₹10.00 L
+PREMIUMS A YEAR
+₹64.7 K
+ACTIVE POLICIES
+3 of 3
+PREMIUMS DUE IN THE NEXT 60 DAYS
+Sample Health Insurance · Family Floater
+Health — family floater · HF-778899
+	₹32,000	Due 21 Jan 2027 · 24 days	Mark paid
+ALL POLICIES
+POLICY	COVER	PREMIUM	A YEAR	NEXT DUE	STATUS	
+Sample Health Insurance · Family Floater
+Health — family floater · HF-778899 · covers You, spouse, 1 child
+	₹10.00 L	₹32,000
+Annual
+	₹32,000	21 Jan 2027	Active	Edit
+Sample General Insurance · Comprehensive car
+Vehicle · MV-445566 · covers KA-01-AB-1234
+	₹6.50 L	₹14,200
+Annual
+	₹14,200	13 Mar 2027	Active	Edit
+Sample Life Insurance · Term Plan
+Term life · TL-000123 · covers You · nominee Spouse
+	₹1.50 Cr	₹18,500
+Annual
+	₹18,500	17 May 2027	Active
+to 28 Dec 2052
+	Edit
+Totals count active policies only — a lapsed policy's cover is not cover you have. "Mark paid" moves a policy's next due date on by one premium period, from the due date rather than today, so paying a few days late doesn't move its anniversary.
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new

@@ -1,0 +1,266 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Dashboard
+🔓 Sample data
+Returns
+Nominal
+Real
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+CURRENT VALUE
+₹1.52 Cr
+Invested ₹1.18 Cr
+1-DAY CHANGE
++₹13.3 K
++0.34% · 14 of 23 holdings
+TOTAL GAIN / LOSS
+₹34.07 L
++28.9%
+PORTFOLIO XIRR
+10.6%
+Money-weighted · 18 of 23 holdings with cashflows
+HOLDINGS
+23
+9 funds · 6 demat · 8 other
+NET WORTH
+₹1.34 Cr
+After ₹18.50 L still owed
+🔐 Sign in to sync
+Last updated: 28 Dec 2026
+Next update: not scheduled
+🎯
+₹84.91 L funds no goal
+56% of the portfolio isn't earmarked.
+Map it
+YOUR PORTFOLIO VS NIFTY 50
+What your money became, against what the very same purchases and withdrawals would be worth today had each gone into a Nifty 50 index fund instead — with the amounts and the XIRR of each, over any period.
+Build the comparison
+NET WORTH OVER TIME
+15 monthly points recorded so far — everything you own, EPF, property and deposits included, minus loans.
+Show the trend
+EFFECTIVE ASSET ALLOCATION
+Hybrid funds are decomposed into the equity and debt they really hold — a balanced-advantage fund counts as 55% equity, not 100%, and an arbitrage fund counts as debt. Click a band to see what makes it up.
+Equity 25.5%
+₹38,82,207
+Debt 28.2%
+₹42,80,575
+Alternate 46.3%
+₹70,38,547
+WHERE YOUR MONEY SITS
+By fund category, including EPF, PPF and FDs. Click a slice or a row to open it: Equity into mutual funds and demat, then into large / mid / small cap.
+Portfolio
+₹1,52,01,329 · XIRR 10.6%
+FUND CATEGORY · CLICK A ROW TO OPEN IT
+Real EstateDebtEquityInternationalHybridGold/SilverCrypto
+FUND CATEGORY	INVESTED	VALUE	GAIN	XIRR	1-DAY CHANGE	SHARE OF PORTFOLIO
+Real Estate ›	₹45,80,000	₹60,19,840	+31.4%	5.8%
+1 of 3
+	+₹2,704
++1.40%
+	39.6%
+Debt ›	₹32,80,000	₹38,31,115	+16.8%	7.8%
+5 of 6
+	+₹1,081
++0.16%
+	25.2%
+Equity ›	₹14,14,000	₹17,31,163	+22.4%	14.5%	+₹1,278
++0.07%
+	11.4%
+International ›	₹8,80,000	₹13,68,694	+55.5%	19.6%
+1 of 2
+	+₹3,158
++1.40%
+	9.0%
+Hybrid ›	₹9,90,000	₹12,31,810	+24.4%	10.7%	+₹3,025
++0.40%
+	8.1%
+Gold/Silver ›	₹5,00,000	₹7,50,707	+50.1%	19.9%	+₹2,065
++0.70%
+	4.9%
+Crypto ›	₹1,50,000	₹2,68,000	+78.7%	—	—	1.8%
+Categories are what a fund is called; the bar above is what it holds. An arbitrage fund shows up under Hybrid here and under Debt there.
+PORTFOLIO HEALTH
+A 0–100 read on diversification, concentration and mix.
+43
+Needs work
+Diversification
+44/100 · 30%
+5.8 effective holdings
+Concentration risk
+0/100 · 20%
+Largest holding is 36.8% of the portfolio
+Asset mix
+66/100 · 20%
+25.5% effective equity
+Goal coverage
+44/100 · 15%
+44% of value is mapped to a goal
+Performance
+65/100 · 15%
+10.6% money-weighted XIRR
+Where the missing points are
+Concentration risk — up to 20 points available. Reads only the single largest position, currently 36.8%. Full marks at 5% or less, zero at 30% or more. It moves as that share falls, whether because the position shrinks or because everything else grows around it.
+Diversification — up to 17 points available. Counts holdings by weight, not by row: 23 holdings, but only 5.8 of them EFFECTIVELY, because value isn't spread evenly across them. It rises as that gap closes, and adding a position that stays tiny barely moves it.
+These describe what each measure reads, not what to buy or sell — this app doesn't recommend investments. How the score is calculated
+📈 MUTUAL FUNDS
+Imported from your CAS statement (CAMS / KFintech).
+VALUE
+₹28,12,157
+INVESTED
+₹23,74,000
+GAIN
++18.5%
+XIRR
+12.4%
+COUNT
+9
+1-day change +₹5,144 (+0.18%)
+Equity / debt, fund category, fund house ⌄
+🏛️ DEMAT HOLDINGS
+Stocks, ETFs, bonds, REITs and SGBs from your broker statement.
+VALUE
+₹15,49,006
+INVESTED
+₹11,70,000
+GAIN
++32.4%
+XIRR
+16.0%
+COUNT
+6
+1-day change +₹8,167 (+0.75%) · 5 of 6 with a daily price
+Equity / debt, category, broker ⌄
+🏦 OTHER INVESTMENTS
+EPF, PPF, NPS, FDs, property, gold — what you entered by hand.
+VALUE
+₹1,08,40,166
+INVESTED
+₹82,50,000
+GROWTH
++31.4%
+XIRR
+8.2%
+COUNT
+8
+1-day change: no daily price — only an NPS imported from its statement has one.
+Equity / debt, category, where it's held ⌄
+GOALS
+3 active goals, and what is mapped to each so far. A holding split across two goals gives each its own share, so these add up to what is earmarked — not to the whole portfolio.
+🎓
+Child's Education
+₹4.39 L of ₹1.20 Cr · 4% · 8 yrs to go
+🌏
+Retirement
+₹51.16 L of ₹5.00 Cr · 10% · 19 yrs to go
+🏠
+House Down Payment
+₹11.56 L of ₹98.01 L · 12% · 3 yrs to go
+UPCOMING SIPS
+₹51,000 a month across 6 SIPs — ₹6.12 L a year at today's instalment. Dates are expected, worked out from when past instalments actually debited — your statement doesn't carry the mandate itself. Wrong? Set the amount and date on the Active SIPs tab.
+28 Dec 2026
+today
+₹51,000
+BY CATEGORY
+Nominal categories, before hybrids are decomposed.
+Balanced Advantage · 29%
+₹15,000/mo
+Flexi Cap · 24%
+₹12,000/mo
+Index/ETF · 16%
+₹8,000/mo
+Small Cap · 12%
+₹6,000/mo
+International · 12%
+₹6,000/mo
+ELSS · 8%
+₹4,000/mo
+BY GOAL
+A fund split across two goals gives each its own share.
+🌏 Retirement · 34%
+₹17,200/mo
+🎓 Child's Education · 25%
+₹12,800/mo
+🏠 House Down Payment · 21%
+₹10,500/mo
+Not earmarked · 21%
+₹10,500/mo
+Every SIP, fund by fund
+INCOME RECEIVED
+Dividends and interest paid out to you in FY 2026-27 — cash that left the portfolio, so it appears in no holding's value or gain.
+GROSS
+₹15,500
+DIVIDENDS
+₹3,500
+INTEREST
+₹12,000
+TDS WITHHELD
+₹1,550
+YIELD ON PORTFOLIO
+0.10%
+TOP HOLDINGS
+Largest 8 positions by current value — funds, shares and other investments (EPF, PPF, NPS, FDs) together.
+HOLDING
+	CATEGORY
+	CURRENT
+	INVESTED
+	GAIN
+	XIRR
+Rental apartment, Whitefield
+RealEstate
+	Real Estate	₹56,00,000	₹42,00,000	+33.3%	—
+Employee Provident Fund
+EPF · EPFO
+	Debt	₹20,33,143	₹17,10,000	+18.9%	8.2%
+Employer RSUs (NASDAQ)
+International · Morgan Stanley
+	International	₹11,40,000	₹7,00,000	+62.9%	—
+Public Provident Fund
+PPF · SBI
+	Debt	₹7,79,989	₹6,30,000	+23.8%	7.1%
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Folio 55512345
+	Balanced Advantage	₹7,59,276	₹6,30,000	+20.5%	10.7%
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Folio 12345678/90
+	Flexi Cap	₹5,38,287	₹4,32,000	+24.6%	14.8%
+NPS Tier-I (Aggressive)
+NPS · SBI Pension Funds
+	Hybrid	₹4,72,534	₹3,60,000	+31.3%	10.8%
+Sovereign Gold Bond 2.5% Mar 2028
+Zerodha · SGBMAR28
+	Gold	₹4,53,600	₹3,00,000	+51.2%	18.0%
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new

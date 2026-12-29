@@ -632,6 +632,57 @@ def m011_price_events(db: Database) -> list:
         PRIMARY KEY (symbol, date, kind))""", None)]
 
 
+def m012_planning_v2(db: Database) -> list:
+    """Phase 3 planning: a goal's kind, status, inflation and step-up and whether its target is in today's money; the
+    holdings each goal claims (goal_holdings, per-holding %); user-defined buckets and their members; and a holding's
+    own equity share (equity_pct) over the category default."""
+    out = []
+    goal_cols = {"kind": "TEXT", "status": "TEXT NOT NULL DEFAULT 'active'", "inflation_pct": "REAL",
+                 "today_money": "INTEGER NOT NULL DEFAULT 0", "step_up_pct": "REAL"}
+    have = db.columns("goals")
+    out += [(f"ALTER TABLE goals ADD COLUMN {c} {typ}", None) for c, typ in goal_cols.items() if c not in have]
+    if "equity_pct" not in db.columns("instruments"):
+        out.append(("ALTER TABLE instruments ADD COLUMN equity_pct REAL", None))
+    return out + [
+        ("""CREATE TABLE IF NOT EXISTS goal_holdings (
+            goal_id INTEGER NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id) ON DELETE CASCADE,
+            pct REAL NOT NULL, PRIMARY KEY (goal_id, instrument_id))""", None),
+        ("""CREATE TABLE IF NOT EXISTS buckets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, name TEXT NOT NULL, description TEXT,
+            expected_return REAL, position INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""", None),
+        ("""CREATE TABLE IF NOT EXISTS bucket_members (
+            bucket_id INTEGER NOT NULL REFERENCES buckets(id) ON DELETE CASCADE,
+            instrument_id INTEGER NOT NULL REFERENCES instruments(id) ON DELETE CASCADE,
+            PRIMARY KEY (bucket_id, instrument_id))""", None),
+    ]
+
+
+def m013_tds(db: Database) -> list:
+    """Phase 4: tax deducted at source on a DIVIDEND or INTEREST entry (null = none). `amount` stays what was
+    received (net); gross = amount + tds; the tax estimate taxes the gross and credits the tds."""
+    return [] if "tds" in db.columns("transactions") else [("ALTER TABLE transactions ADD COLUMN tds REAL", None)]
+
+
+def m014_household(db: Database) -> list:
+    """Phase 5: an insurance asset becomes a policy record (type, insurer, policy number, what it covers, nominee,
+    premium and how often, cover-until date, status); a person on the allowlist can be a label only (login 0) with
+    a name and relation; and feedback from anyone who signs in, read by the admin in Settings."""
+    out = []
+    asset_cols = {"type": "TEXT", "insurer": "TEXT", "policy_no": "TEXT", "covers": "TEXT", "nominee": "TEXT",
+                  "premium": "REAL", "frequency": "TEXT", "ends": "TEXT", "status": "TEXT"}
+    have = db.columns("assets")
+    out += [(f"ALTER TABLE assets ADD COLUMN {c} {typ}", None) for c, typ in asset_cols.items() if c not in have]
+    people_cols = {"name": "TEXT", "relation": "TEXT", "login": "INTEGER NOT NULL DEFAULT 1"}
+    have = db.columns("allowlist")
+    out += [(f"ALTER TABLE allowlist ADD COLUMN {c} {typ}", None) for c, typ in people_cols.items() if c not in have]
+    return out + [
+        ("""CREATE TABLE IF NOT EXISTS feedback (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, owner TEXT NOT NULL, kind TEXT NOT NULL, message TEXT NOT NULL,
+            page TEXT, ua TEXT, created_at TEXT NOT NULL, read_at TEXT)""", None),
+    ]
+
+
 MIGRATIONS = [
     (1, "core_schema", m001_core_schema),
     (2, "legacy_import", m002_legacy_import),
@@ -644,6 +695,9 @@ MIGRATIONS = [
     (9, "moves_assets_backups", m009_moves_assets_backups),
     (10, "sign_out_everywhere", m010_sign_out_everywhere),
     (11, "price_events", m011_price_events),
+    (12, "planning_v2", m012_planning_v2),
+    (13, "tds", m013_tds),
+    (14, "household", m014_household),
 ]
 
 

@@ -75,10 +75,13 @@ class Directory:
         rev, kept = self.db.rev("people"), self._everyone
         if kept and kept[0] == rev and time.time() - kept[1] < self.ttl:
             return kept[2]
-        rows = self.db.query("SELECT a.id, a.email, a.added_date, a.role, u.name, u.picture, u.last_login, u.signed_out_at FROM allowlist a "
+        rows = self.db.query("SELECT a.id, a.email, a.added_date, a.role, a.name AS label, a.relation, a.login, "
+                             "u.name, u.picture, u.last_login, u.signed_out_at FROM allowlist a "
                              "LEFT JOIN users u ON LOWER(u.email) = LOWER(a.email) ORDER BY a.id")
         out: dict[str, dict] = {}
         for r in rows:
+            # the name the admin typed wins over the one Google sent; a person can sign in unless the row says not
+            r = {**r, "name": r.get("label") or r.get("name"), "login": r.get("login") in (None, 1, True)}
             out.setdefault(r["email"].lower(), r)
         self._everyone = (rev, time.time(), out)
         return out
@@ -99,18 +102,35 @@ class Directory:
         if not self.db.execute("UPDATE users SET signed_out_at = ? WHERE LOWER(email) = LOWER(?)", (at, email)).rowcount:
             self.db.execute("INSERT INTO users (email, created_at, signed_out_at) VALUES (?, ?, ?)", (email, datetime.now().isoformat(), at))
 
+    def can_login(self, email: str) -> bool:
+        """False for a person who is only a label on holdings (allowlist.login = 0) or who is not on the list at all."""
+        return bool((self._people().get(email.lower()) or {}).get("login"))
+
     def list(self) -> list[dict]:
-        rows = [{k: r[k] for k in ("email", "added_date", "role", "name", "picture", "last_login")} for r in self._people().values()]
+        rows = [{k: r[k] for k in ("email", "added_date", "role", "name", "relation", "login", "picture", "last_login")}
+                for r in self._people().values()]
         return sorted(rows, key=lambda r: r["added_date"] or "", reverse=True)
 
-    def add(self, email: str, role: str):
+    def add(self, email: str, role: str, name: str | None = None, relation: str | None = None, login: bool = True):
         if self.db.one("SELECT id FROM allowlist WHERE LOWER(email) = LOWER(?)", (email,)):
             raise ValueError(f"{email} is already on the allowlist")
-        self.db.execute("INSERT INTO allowlist (email, added_date, role) VALUES (?, ?, ?)",
-                        (email, datetime.now().isoformat(), role))
+        self.db.execute("INSERT INTO allowlist (email, added_date, role, name, relation, login) VALUES (?, ?, ?, ?, ?, ?)",
+                        (email, datetime.now().isoformat(), role, name or None, relation or None, 1 if login else 0))
 
     def set_role(self, email: str, role: str) -> bool:
         n = self.db.execute("UPDATE allowlist SET role = ? WHERE LOWER(email) = LOWER(?)", (role, email)).rowcount
+        return n > 0
+
+    def update(self, email: str, name: str | None = ..., relation: str | None = ...) -> bool:
+        """Change the name or relation the admin typed (only the arguments given); False when the email is unknown."""
+        sets, params = [], []
+        if name is not ...:
+            sets.append("name = ?"); params.append(name or None)
+        if relation is not ...:
+            sets.append("relation = ?"); params.append(relation or None)
+        if not sets:
+            return self.role(email) is not None
+        n = self.db.execute(f"UPDATE allowlist SET {', '.join(sets)} WHERE LOWER(email) = LOWER(?)", (*params, email)).rowcount
         return n > 0
 
     def remove(self, email: str) -> bool:

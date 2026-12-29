@@ -1,0 +1,238 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Goals
+🔓 Sample data
+Returns
+Nominal
+Real
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+YOUR GOALS
+Map any holding to one or more goals. A fund split 60/40 counts 60% toward one and 40% toward the other.
+＋ New goal
+💡
+₹84,90,505 of your portfolio isn't mapped to any goal yet — it's growing, but not earmarked for anything.
+Sort by return needed
+🌏
+Retirement
+⤢ Pop-out
+Map holdings
+🔬 Goal analysis
+📓
+✎
+⇢
+🗑
+₹5,00,00,000 · 19 yrs left
+₹51,15,691 of ₹5.00 Cr
+10%
+INVESTED
+₹39.59 L
+GAIN
++29.2%
+1-DAY CHANGE
+−₹3.7 K · −0.53%
+XIRR (REALISED)
+8.9%
+AFTER TAX i
+8.8%
+BLENDED RETURN
+9.5%
+RETURN NEEDED
+9.4%/yr
+HOLDINGS
+7
+MONTHLY SIP
+₹17.2 K/mo
+Of the whole goal: equity 43% · debt 57% · alt 0%
+▸ BUCKETS IN THIS GOAL
+2
+🪣 Equity sleeve 12.8%
+🪣 Debt sleeve 7.8%
+On track. Today's holdings plus your ₹45,000/mo SIP, stepping up 10% a year, project to ₹8,82,34,921 at a 9.5% blended return — a surplus of ₹3,82,34,921.
+⤢ Recommended SIP and glide-path notes — Pop-out
+🎓
+Child's Education
+⤢ Pop-out
+Map holdings
+🔬 Goal analysis
+📓
+✎
+⇢
+🗑
+₹1,19,55,376 · 8 yrs left
+₹60,00,000 in today's money, inflated at 9.0% a year
+₹4,38,678 of ₹1.20 Cr
+4%
+INVESTED
+₹3.65 L
+GAIN
++20.3%
+1-DAY CHANGE
++₹1.6 K · +0.36%
+XIRR (REALISED)
+15.0%
+AFTER TAX i
+13.4%
+BLENDED RETURN
+12.2%
+RETURN NEEDED
+37.8%/yr
+HOLDINGS
+2
+MONTHLY SIP
+₹12.8 K/mo
+Of the whole goal: equity 100% · debt 0% · alt 0%
+🪣 Split this goal into buckets of its own — an equity sleeve and a debt sleeve, say — to track each group's return against what you expect of it. These belong to this goal only; the Buckets tab's are portfolio-wide and separate. Group this goal →
+Shortfall of ₹71,06,889. At 12.2% you'd reach ₹48,48,487 against the ₹1,19,55,376 the goal will cost by then. Close it with ₹37,973/mo extra (₹57,973/mo total), or by giving it at least 13 more years — longer, in truth, since the cost keeps rising while you wait.
+⤢ Recommended SIP and glide-path notes — Pop-out
+🏠
+House Down Payment
+⤢ Pop-out
+Map holdings
+🔬 Goal analysis
+📓
+✎
+⇢
+🗑
+₹98,00,798 · 3 yrs left
+₹80,00,000 in today's money, inflated at 7.0% a year
+₹11,56,455 of ₹98.01 L
+12%
+INVESTED
+₹10.01 L
+GAIN
++15.5%
+1-DAY CHANGE
++₹1.7 K · +0.28%
+XIRR (REALISED)
+11.0%
+AFTER TAX i
+10.0%
+BLENDED RETURN
+8.9%
+RETURN NEEDED
+95.3%/yr
+HOLDINGS
+4
+MONTHLY SIP
+₹10.5 K/mo
+Of the whole goal: equity 32% · debt 49% · alt 19% (hybrid split applied)
+🪣 Split this goal into buckets of its own — an equity sleeve and a debt sleeve, say — to track each group's return against what you expect of it. These belong to this goal only; the Buckets tab's are portfolio-wide and separate. Group this goal →
+Shortfall of ₹70,75,229. At 8.9% you'd reach ₹27,25,569 against the ₹98,00,798 the goal will cost by then. Close it with ₹1,72,220/mo extra (₹2,02,220/mo total), or by giving it at least 20 more years — longer, in truth, since the cost keeps rising while you wait.
+⤢ Recommended SIP and glide-path notes — Pop-out
+New goal
+Targets, glide path and allocations here are planning inputs — nothing is invested for you.
+×
+Goal name
+Icon
+🎯
+▾
+Type
+Retirement
+Child's education
+Home purchase
+Travel
+Emergency fund
+Custom
+Status
+Active
+Paused
+Achieved
+Target amount (₹)
+Ten lakh rupees
+Target date
+That's the cost in today's money
+That's the amount I'll need on the date
+Goal inflation
+General / lifestyle — 6%
+Children's education — 9%
+Marriage — 7.5%
+International vacation — 7%
+House / real estate — 7%
+Vehicle — 5.5%
+Medical / healthcare — 11%
+Custom
+Rate (% a year)
+Roughly headline CPI. Inflating ₹10,00,000 at 6% for 10.0 years means you'll actually need ₹17,90,991 on 2036-12-28. Progress and the shortfall are measured against that.
+Monthly SIP already committed (₹)
+Zero rupees
+Counted toward the goal's projection.
+Annual SIP step-up (%)
+Raise the instalment every 12 months. 10% roughly tracks a salary increment.
+Rebalance when drift exceeds
+Percentage points of equity drift.
+STARTING ALLOCATION
+Where the goal begins, before the glide path starts de-risking it.
+Equity 70%
+Alternate (gold, property…) 0%
+Debt takes the remainder: 30%.
+GLIDE PATH
+How the mix de-risks as the target date approaches. Alternates hold flat — they're a diversifier, not a de-risking lever — while equity and debt trade places inside the rest.
+Recommended
+Custom
+Derived from the goal's 10-year horizon and its 70% starting equity. The path holds that mix until the goal is ten years away, then reduces equity a step each year to nothing on the target date — the money is meant to be spent, and a drawdown you can't wait out is the only risk left. This is a convention, not a standard — switch to Custom if you disagree with it.
+YEARS OUT	EQUITY %	ALTERNATE %	DEBT %
+10+			30
+9+			37
+8+			44
+7+			51
+6+			58
+5+			65
+4+			72
+3+			79
+2+			86
+1+			93
+At the goal			100
+At the goal date this path lands on 0% equity, 100% debt, 0% alternates (equity is 0% of the equity+debt sleeve).
+WHAT THIS GOAL NEEDS
+RECOMMENDED SIP
+₹9,650/mo
+
+A flat ₹9,650/mo for 10.0 years. Adding a 10% annual step-up would cut the opening instalment.
+
+Assumes the glide path you defined, so the expected return falls from 10.5% today to 7.0% at the target date — averaging 9.1%. House assumptions, not forecasts.
+Recomputed as you change the target, the date, the starting mix or the glide path — every one of them moves this number. For a full plan, with a range of outcomes rather than a single line, use the free Goal Planner.
+Cancel
+Create goal
+Planning a goal properly?
+The recommended SIP above is a single deterministic projection. The free Goal Planner runs the same goal through a Monte Carlo simulation, shows the range of outcomes rather than one line, switches between today's money and nominal, and lets you shape the glide path and the rebalancing corridor. Use it to decide the target; use this tab to track it.
+Open Goal Planner →
+Planning for retirement?
+The Retirement Planner turns the portfolio you track here into a retirement projection — corpus, a multi-bucket withdrawal strategy, a safe-withdrawal rate and a Monte Carlo sequence-of-returns stress test. One account and one subscription cover both apps.
+Open Retirement Planner →
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new
+4%

@@ -1,0 +1,296 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Goals
+🔓 Sample data
+Returns
+Nominal
+Real
+🙈
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+YOUR GOALS
+Map any holding to one or more goals. A fund split 60/40 counts 60% toward one and 40% toward the other.
+＋ New goal
+💡
+₹ •••• of your portfolio isn't mapped to any goal yet — it's growing, but not earmarked for anything.
+Sort by return needed
+🌏
+Retirement
+⤢ Pop-out
+Map holdings
+🔬 Goal analysis
+📓
+✎
+⇢
+🗑
+₹ •••• · 19 yrs left
+₹ •••• of ₹ ••••
+10%
+INVESTED
+₹ ••••
+GAIN
++29.2%
+1-DAY CHANGE
+−₹ •••• · −0.53%
+XIRR (REALISED)
+8.9%
+AFTER TAX i
+8.8%
+BLENDED RETURN
+9.5%
+RETURN NEEDED
+9.4%/yr
+HOLDINGS
+7
+MONTHLY SIP
+₹ ••••/mo
+Of the whole goal: equity 43% · debt 57% · alt 0%
+▸ BUCKETS IN THIS GOAL
+2
+🪣 Equity sleeve 12.8%
+🪣 Debt sleeve 7.8%
+On track. Today's holdings plus your ₹ ••••/mo SIP, stepping up 10% a year, project to ₹ •••• at a 9.5% blended return — a surplus of ₹ ••••.
+⤢ Recommended SIP and glide-path notes — Pop-out
+🎓
+Child's Education
+⤢ Pop-out
+Map holdings
+🔬 Goal analysis
+📓
+✎
+⇢
+🗑
+₹ •••• · 8 yrs left
+₹ •••• in today's money, inflated at 9.0% a year
+₹ •••• of ₹ ••••
+4%
+INVESTED
+₹ ••••
+GAIN
++20.3%
+1-DAY CHANGE
++₹ •••• · +0.36%
+XIRR (REALISED)
+15.0%
+AFTER TAX i
+13.4%
+BLENDED RETURN
+12.2%
+RETURN NEEDED
+37.8%/yr
+HOLDINGS
+2
+MONTHLY SIP
+₹ ••••/mo
+Of the whole goal: equity 100% · debt 0% · alt 0%
+🪣 Split this goal into buckets of its own — an equity sleeve and a debt sleeve, say — to track each group's return against what you expect of it. These belong to this goal only; the Buckets tab's are portfolio-wide and separate. Group this goal →
+Shortfall of ₹ ••••. At 12.2% you'd reach ₹ •••• against the ₹ •••• the goal will cost by then. Close it with ₹ ••••/mo extra (₹ ••••/mo total), or by giving it at least 13 more years — longer, in truth, since the cost keeps rising while you wait.
+⤢ Recommended SIP and glide-path notes — Pop-out
+🏠
+House Down Payment
+⤢ Pop-out
+Map holdings
+🔬 Goal analysis
+📓
+✎
+⇢
+🗑
+₹ •••• · 3 yrs left
+₹ •••• in today's money, inflated at 7.0% a year
+₹ •••• of ₹ ••••
+12%
+INVESTED
+₹ ••••
+GAIN
++15.5%
+1-DAY CHANGE
++₹ •••• · +0.28%
+XIRR (REALISED)
+11.0%
+AFTER TAX i
+10.0%
+BLENDED RETURN
+8.9%
+RETURN NEEDED
+95.3%/yr
+HOLDINGS
+4
+MONTHLY SIP
+₹ ••••/mo
+Of the whole goal: equity 32% · debt 49% · alt 19% (hybrid split applied)
+🪣 Split this goal into buckets of its own — an equity sleeve and a debt sleeve, say — to track each group's return against what you expect of it. These belong to this goal only; the Buckets tab's are portfolio-wide and separate. Group this goal →
+Shortfall of ₹ ••••. At 8.9% you'd reach ₹ •••• against the ₹ •••• the goal will cost by then. Close it with ₹ ••••/mo extra (₹ ••••/mo total), or by giving it at least 20 more years — longer, in truth, since the cost keeps rising while you wait.
+⤢ Recommended SIP and glide-path notes — Pop-out
+🌏 Map holdings to "Retirement"
+A holding can fund several goals. The cap on each row is whatever the other goals haven't already claimed.
+×
+Available
+All holdings
+3 holdings are fully committed to other goals and hidden. Show all
+Rental apartment, Whitefield
+RealEstate · ₹ ••••
+Real Estate
+%
+Rest
+—
+Employee Provident Fund
+EPF · EPFO · ₹ ••••
+Debt
+%
+Rest
+₹ ••••
+Employer RSUs (NASDAQ)
+International · Morgan Stanley · ₹ ••••
+International
+%
+Rest
+₹ ••••
+Public Provident Fund
+PPF · SBI · ₹ ••••
+Debt
+%
+Rest
+₹ ••••
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Folio 55512345 · ₹ ••••
+Balanced Advantage
+70% elsewhere
+%
+Rest
+—
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Folio 12345678/90 · ₹ ••••
+Flexi Cap
+40% elsewhere
+%
+Rest
+₹ ••••
+NPS Tier-I (Aggressive)
+NPS · SBI Pension Funds · ₹ ••••
+Hybrid
+%
+Rest
+₹ ••••
+Sovereign Gold Bond 2.5% Mar 2028
+Zerodha · SGBMAR28 · ₹ ••••
+Gold
+%
+Rest
+—
+Nippon India ETF Gold BeES
+Zerodha · GOLDBEES · ₹ ••••
+Gold
+%
+Rest
+—
+Nippon India Liquid Fund - Direct Plan - Growth
+Folio 40055667 · ₹ ••••
+Short Term
+%
+Rest
+—
+Bitcoin + Ethereum
+Crypto · CoinDCX · ₹ ••••
+Crypto
+%
+Rest
+—
+Nippon India ETF Nifty 50 BeES
+Zerodha · NIFTYBEES · ₹ ••••
+Index/ETF
+30% elsewhere
+%
+Rest
+—
+Kotak Gilt Fund - Direct Plan - Growth
+Folio 80099001 · ₹ ••••
+Long Term
+%
+Rest
+—
+Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+Folio 66554433 · ₹ ••••
+International
+%
+Rest
+—
+SBI Small Cap Fund - Direct Plan - Growth
+Folio 21456789 · ₹ ••••
+Small Cap
+%
+Rest
+₹ ••••
+India Grid Trust
+Zerodha · INDIGRID · ₹ ••••
+InvIT
+%
+Rest
+—
+Axis Arbitrage Fund - Direct Plan - Growth
+Folio 91002233 · ₹ ••••
+Arbitrage
+%
+Rest
+—
+HDFC Bank Ltd
+Zerodha · HDFCBANK · ₹ ••••
+Stocks
+%
+Rest
+—
+Reliance Industries Ltd
+Zerodha · RELIANCE · ₹ ••••
+Stocks
+%
+Rest
+—
+Mirae Asset ELSS Tax Saver Fund - Direct Growth
+Folio 33221100 · ₹ ••••
+ELSS
+%
+Rest
+₹ ••••
+Mapped to this goal: ₹ ••••
+Cancel
+Apply
+Planning a goal properly?
+The recommended SIP above is a single deterministic projection. The free Goal Planner runs the same goal through a Monte Carlo simulation, shows the range of outcomes rather than one line, switches between today's money and nominal, and lets you shape the glide path and the rebalancing corridor. Use it to decide the target; use this tab to track it.
+Open Goal Planner →
+Planning for retirement?
+The Retirement Planner turns the portfolio you track here into a retirement projection — corpus, a multi-bucket withdrawal strategy, a safe-withdrawal rate and a Monte Carlo sequence-of-returns stress test. One account and one subscription cover both apps.
+Open Retirement Planner →
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new
+₹0

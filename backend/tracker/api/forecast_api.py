@@ -33,8 +33,9 @@ COMPARE_MAX, COMPARE_MAX_GUEST = 4, 2
 
 @bp.get("/sips")
 def sips():
-    """The plans with their adherence (6 months, skips from the action log) and the money arriving to invest
-    (AMENDMENTS H9): `arriving_total` equals brief.deploy.suggested."""
+    """The SIP page: {plans, detected, manual_buys, totals, by_goal, by_category}. Each plan carries monthly,
+    category, folio, group, last_instalment, instalments, next_due, equity_share and goal_name on top of its stored
+    columns (analytics.sips.view)."""
     return jsonify(S().sips_view(g.scope))
 
 

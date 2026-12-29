@@ -1,0 +1,353 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Capital Gains
+🔓 Sample data
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+🧾 CAPITAL GAINS — FY 2026-27
+Computed per FIFO lot from the transactions in your statements, at rates published as of 10 July 2026. An estimate, not a tax return.
+A capital gain needs your full transaction history — not just your holdings.
+To compute a gain we need every purchase (its date and price) and every sale in the financial year. A CAS carries all of that, so mutual funds imported from one are complete here. A broker holdings statement does not: it lists what you own today and an average price, with no purchase dates and no record of anything you sold. For those holdings the gain is shown, but its term is unknowable and no tax is estimated — and any shares you sold this year are invisible to this screen entirely.
+UNREALISED GAIN
+₹8,17,163
+if you sold everything today
+LONG-TERM
+₹7,12,316
+115 lots
+SHORT-TERM
+₹1,04,846
+86 lots
+ESTIMATED TAX
+₹95,459
+plus slab rate on ₹72,750
+₹1,25,000 — THE LONG-TERM EQUITY EXEMPTION
+Section 112A exempts the first ₹1,25,000 of long-term equity gains you realise in a financial year. It does not carry forward. On 1 April it resets to ₹1,25,000 whether you used it or not.
+Used ₹0
+Headroom ₹1,25,000
+💡
+You are holding ₹4,42,603 of long-term equity gains. Realising up to ₹1,25,000 of them this financial year would attract no tax — the exemption covers it.
+Arithmetic, not a recommendation. Selling costs exit load, STT, brokerage and the bid-ask spread, resets your holding period, and takes the money out of the market for as long as it takes to buy back. None of that is in the number above.
+⏳ CROSSING INTO LONG-TERM WITHIN 90 DAYS
+The holding period is “more than” the term — a sale on the anniversary is still short-term. These lots change tax bracket on a known date.
+HOLDING
+	UNITS
+	GAIN
+	LONG-TERM IN
+	TAX NOW
+	TAX AFTER
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+bought 28 Dec 2025
+	164.86	₹1,592	1 day	₹318	₹199
+SBI Small Cap Fund - Direct Plan - Growth
+bought 28 Dec 2025
+	35.22	₹983	1 day	₹197	₹123
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+bought 28 Dec 2025
+	31.39	₹1,101	1 day	₹220	₹138
+ICICI Prudential Nifty 50 Index Fund - Direct Growth
+bought 28 Dec 2025
+	198.95	₹977	1 day	₹195	₹122
+Mirae Asset ELSS Tax Saver Fund - Direct Growth
+bought 28 Dec 2025
+	90.63	₹694	1 day	₹139	₹87
+Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+bought 28 Dec 2024
+	223.75	₹2,860	1 day	slab	₹358
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+bought 28 Jan 2026
+	172.24	₹2,201	32 days	₹440	₹275
+SBI Small Cap Fund - Direct Plan - Growth
+bought 28 Jan 2026
+	32.42	₹428	32 days	₹86	₹54
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+bought 28 Jan 2026
+	30.93	₹863	32 days	₹173	₹108
+ICICI Prudential Nifty 50 Index Fund - Direct Growth
+bought 28 Jan 2026
+	205.83	₹1,287	32 days	₹257	₹161
+Mirae Asset ELSS Tax Saver Fund - Direct Growth
+bought 28 Jan 2026
+	83.35	₹318	32 days	₹64	₹40
+Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth
+bought 28 Jan 2025
+	220.16	₹2,718	32 days	slab	₹340
+Looking for dividends? They aren't capital gains — since FY2020-21 a dividend is taxed as income at your slab rate, so counting it here would overstate or understate what you owe. Dividends received are summarised in the income panel below, and a share's Corporate actions tab can pull its payout history from the exchange record.
+💰 DIVIDEND & INTEREST INCOME — FY 2026-27
+What the portfolio pays you while you hold it — dividends on shares and funds, interest on bonds and NCDs. Both are “income from other sources”, taxed at your slab rate (which this app doesn't know), and any TDS already withheld is a credit when you file.
+DIVIDENDS RECEIVED
+₹3,150
+1 entry this year, net of TDS
+INTEREST RECEIVED
+₹10,800
+1 entry this year, net of TDS
+TDS WITHHELD
+₹1,550
+a credit — claim it back on filing
+1 Sovereign Gold Bond held — each pays 2.5% a year on its issue price, in cash, every six months.
+That coupon is paid into your bank account and never shows up in the bond's value, so it is missing from your return until it is recorded here. We can rebuild the whole payment history from the tranche calendar — it counts only coupons paid after you bought, at the units you held on each payment date.
+🔐 Sign in to record income
+🪙 Record SGB coupons
+The 2 entries dated in FY 2026-27.
+Show every year
+All goals
+Child's Education
+House Down Payment
+Retirement
+Unassigned
+All income
+Dividends
+Interest
+2 entries
+HOLDING / PAYER
+	GOALS
+	DIVIDENDS
+	INTEREST
+	GROSS
+	TDS
+	NET
+	
+
+▶
+HDFC Bank 3-year FD
+1 entry · Manual
+	Unassigned	—	₹10,800	₹12,000	₹1,200	₹10,800	
+
+▶
+Reliance Industries Ltd
+1 entry · Manual
+	Unassigned	₹3,150	—	₹3,500	₹350	₹3,150	
+Total
+2 entries from 2 payers
+		₹3,150	₹10,800	₹15,500	₹1,550	₹13,950	
+Not tax advice. Dividends and interest are added to your total income and taxed at your marginal (“slab”) rate. Tax-free bond interest, and the small exemptions on some savings interest, are not applied here — record what your statements and Form 26AS show, and verify against them before you file.
+EVERY LOT YOU HOLD — 201
+One row per purchase, because that is how tax works — deliberately NOT consolidated: a fund's units bought in 2019 and last month are two different tax positions and averaging them is the error this table exists to prevent. Largest gain first; click any heading to re-order. Lots with no purchase date have no term, so they stay at the bottom.
+All goals
+Child's Education
+House Down Payment
+Retirement
+Unassigned
+All terms
+Long-term
+Short-term
+Unclassified
+201 lots
+▦ Group into positions
+HOLDING
+▾
+	
+GOALS
+▾
+	
+BOUGHT
+▾
+	
+UNITS
+▾
+	
+COST
+▾
+	
+VALUE
+▾
+	
+GAIN
+▼
+	
+TERM
+▾
+	
+TAX
+▾
+
+Sovereign Gold Bond 2.5% Mar 2028
+Listed bonds, NCDs & sovereign gold bonds
+	Unassigned	28 Jun 2024	48.00	₹3,00,000	₹4,53,600	₹1,53,600	Long-term	₹19,200
+Nippon India ETF Gold BeES
+Gold & silver ETFs (listed)
+	Unassigned	28 Feb 2025	3,616.64	₹2,00,000	₹2,97,107	₹97,107	Long-term	₹12,138
+Nippon India ETF Nifty 50 BeES
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	House Down Payment 30%	28 Oct 2024	915.75	₹2,00,000	₹2,61,538	₹61,538	Long-term	₹7,692
+Kotak Gilt Fund - Direct Plan - Growth
+Debt mutual funds
+	Unassigned	28 Apr 2025	2,278.89	₹2,10,000	₹2,40,195	₹30,195	Short-term · deemed short (bought after 1 Apr 2023)	slab
+Reliance Industries Ltd
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	Unassigned	28 Jun 2025	118.64	₹1,40,000	₹1,69,103	₹29,103	Long-term	₹3,638
+HDFC Bank Ltd
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	Unassigned	28 Sept 2025	100.33	₹1,50,000	₹1,71,818	₹21,818	Long-term	₹2,727
+India Grid Trust
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	Unassigned	28 Jun 2025	1,200.00	₹1,80,000	₹1,95,840	₹15,840	Long-term	₹1,980
+Nippon India Liquid Fund - Direct Plan - Growth
+Debt mutual funds
+	Unassigned	28 Mar 2026	46.22	₹2,70,000	₹2,82,867	₹12,867	Short-term · deemed short (bought after 1 Apr 2023)	slab
+Axis Arbitrage Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	Unassigned	28 Oct 2025	8,686.21	₹1,60,000	₹1,72,421	₹12,421	Long-term	₹1,553
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	House Down Payment 70%	28 Jun 2023	43.08	₹15,000	₹22,095	₹7,095	Long-term	₹887
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	Retirement 60% Child's Education 40%	28 Dec 2023	230.33	₹12,000	₹18,990	₹6,990	Long-term	₹874
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	House Down Payment 70%	28 Sept 2023	42.62	₹15,000	₹21,859	₹6,859	Long-term	₹857
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	House Down Payment 70%	28 Aug 2023	41.99	₹15,000	₹21,535	₹6,535	Long-term	₹817
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	Retirement 60% Child's Education 40%	28 Mar 2024	224.54	₹12,000	₹18,513	₹6,513	Long-term	₹814
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	Retirement 60% Child's Education 40%	28 Feb 2024	222.27	₹12,000	₹18,326	₹6,326	Long-term	₹791
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	House Down Payment 70%	28 Dec 2023	41.03	₹15,000	₹21,043	₹6,043	Long-term	₹755
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	House Down Payment 70%	28 Apr 2024	41.02	₹15,000	₹21,038	₹6,038	Long-term	₹755
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	House Down Payment 70%	28 Jan 2024	40.72	₹15,000	₹20,885	₹5,885	Long-term	₹736
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	House Down Payment 70%	28 Jul 2023	40.47	₹15,000	₹20,755	₹5,755	Long-term	₹719
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	Retirement 60% Child's Education 40%	28 Jan 2024	215.27	₹12,000	₹17,749	₹5,749	Long-term	₹719
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	Retirement 60% Child's Education 40%	28 Jun 2024	213.25	₹12,000	₹17,582	₹5,582	Long-term	₹698
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	Retirement 60% Child's Education 40%	28 Jul 2024	210.74	₹12,000	₹17,376	₹5,376	Long-term	₹672
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	Retirement 60% Child's Education 40%	28 Oct 2024	209.71	₹12,000	₹17,290	₹5,290	Long-term	₹661
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	House Down Payment 70%	28 Oct 2023	39.51	₹15,000	₹20,265	₹5,265	Long-term	₹658
+HDFC Balanced Advantage Fund - Direct Plan - Growth
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+	House Down Payment 70%	28 Aug 2024	39.30	₹15,000	₹20,159	₹5,159	Long-term	₹645
+Show all 201 lots
+The Tax column prices each row on its own. A row's tax is charged on that position's net gain — losing purchases cancel winning ones inside it, because fund units redeem FIFO and you cannot sell the profitable instalment while keeping the rest. A position that is under water overall owes nothing, however many of its purchases are in profit. These rows will not sum to “Estimated tax” above, and should not: that tile nets across your whole book within each asset class and term, so a loss in one fund reduces the gain on another. Section 70 works at that level, not fund by fund.
+AFTER-TAX RETURNS
+Each holding's XIRR beside what it comes to after capital-gains tax — every sale taxed on the day it happened, and what you still hold priced as if sold today (a liquidation figure, not a bill you owe). For comparing holdings with each other and with a fixed deposit, never fed into your goal projections.
+Your income-tax slab
+0%
+5%
+10%
+15%
+20%
+30%
+Surcharge
+None — total income up to ₹50 lakh
+10% — above ₹50 lakh
+15% — above ₹1 crore
+25% — above ₹2 crore
+37% — above ₹5 crore (old regime only)
+Assumed — pick yours. It's saved, encrypted, with your portfolio. The slab applies to interest, dividends and slab-rated gains. Surcharge goes by your total income for the year; pick a band if yours is above ₹50 lakh. +4% cess on the lot.
+PORTFOLIO XIRR
+10.6%
+AFTER TAX
+9.9%
+TAX IF SOLD TODAY
+₹1,05,725
+HOLDING	VALUE	XIRR	AFTER TAX	TAX DRAG	TAX IF SOLD TODAY
+HDFC Balanced Advantage Fund - Direct Plan - Growth	₹7,59,276	10.7%	9.7%	−1.0 pts	₹12,857
+Parag Parikh Flexi Cap Fund - Direct Plan - Growth	₹5,38,287	14.8%	13.4%	−1.5 pts	₹11,050
+Sovereign Gold Bond 2.5% Mar 2028	₹4,53,600	18.0%	15.9%	−2.1 pts	₹19,968
+Nippon India ETF Gold BeES	₹2,97,107	24.2%	21.3%	−2.9 pts	₹12,624
+Nippon India Liquid Fund - Direct Plan - Growth	₹2,82,867	6.4%	4.4%	−2.0 pts	₹4,014
+Nippon India ETF Nifty 50 BeES	₹2,61,538	13.2%	12.0%	−1.2 pts	₹5,741
+Kotak Gilt Fund - Direct Plan - Growth	₹2,40,195	8.4%	5.8%	−2.6 pts	₹9,421
+Motilal Oswal Nasdaq 100 Fund of Fund - Direct Growth	₹2,28,694	19.6%	15.1%	−4.5 pts	₹11,733
+ICICI Prudential Nifty 50 Index Fund - Direct Growth	₹2,23,363	15.3%	13.5%	−1.7 pts	₹3,652
+SBI Small Cap Fund - Direct Plan - Growth	₹2,19,039	15.9%	14.3%	−1.7 pts	₹4,241
+India Grid Trust	₹1,95,840	5.8%	5.3%	−0.5 pts	₹1,478
+Axis Arbitrage Fund - Direct Plan - Growth	₹1,72,421	6.6%	6.0%	−0.6 pts	₹1,159
+HDFC Bank Ltd	₹1,71,818	11.5%	10.4%	−1.1 pts	₹2,035
+Reliance Industries Ltd	₹1,69,103	13.4%	12.2%	−1.2 pts	₹2,715
+Mirae Asset ELSS Tax Saver Fund - Direct Growth	₹1,48,014	17.1%	15.3%	−1.8 pts	₹3,037
+Employee Provident Fund
+Tax-exempt (EEE)
+	₹20,33,143	8.2%	8.2%	—	—
+Public Provident Fund
+Tax-exempt (EEE)
+	₹7,79,989	7.1%	7.1%	—	—
+HDFC Bank 3-year FD
+Interest taxed at your slab every year
+	₹3,22,500	7.2%	5.0%	−2.2 pts	—
+Today's rates throughout: equity long-term 12.5% above the ₹1,25,000 exemption — one allowance a year, shared across your equity holdings in proportion to their gains — short-term 20%; debt-fund units bought on or after 1 April 2023 at your slab however long they're held; deposits' interest at your slab every year. A holding's loss offsets its own gains in the same year; it is not set against your other holdings. Sales before 23 July 2024 were taxed at the older 10% / 15% rates, so treat older figures as approximate. Surcharge is your band applied to every year alike, without marginal relief at the band edges. Pre-tax XIRR stays the figure every projection uses.
+📑 ITR-READY CAPITAL GAINS
+Once a sale is in your transaction history, this lays the year's gains out the way the ITR asks for them — Schedule 112A with the 31-January-2018 grandfathering, Schedule CG and your carried-forward losses.
+THE RATES USED, AS OF 10 JULY 2026
+Tax reads a scheme's mandate, not its risk. An arbitrage fund carries no equity risk — this app buckets it with debt everywhere else — and is taxed as equity, because it is fully hedged equity. Balanced-advantage and equity-savings funds are equity for the same reason.
+ASSET
+	LONG-TERM AFTER
+	LTCG
+	STCG
+Equity — listed shares, equity funds, ETFs, arbitrage & business trusts
+Section 112A: the first ₹1,25,000 of long-term gains each financial year is exempt — ONE pool shared across listed shares, equity funds and REIT / InvIT units, not one each.
+	12 months	12.5%	20.0%
+Debt mutual funds
+Units bought on or after 1 Apr 2023 are taxed at your slab rate however long you hold them.
+	24 months	12.5%	your slab
+Non-equity funds — India-listed international, multi-asset, fund-of-funds
+Under 65% in Indian equity, so not equity-oriented — but not >65% debt either, so not slab-rated forever.
+	24 months	12.5%	your slab
+Listed bonds, NCDs & sovereign gold bonds
+An SGB redeemed with the RBI at maturity is exempt; sold on an exchange, it is not.
+	12 months	12.5%	your slab
+Gold & silver ETFs (listed)
+12-month long-term period since 1 Apr 2025, because an ETF unit is a LISTED security. Before that these were slab-rated throughout.
+	12 months	12.5%	your slab
+Gold & silver fund-of-funds (unlisted units)
+Unlisted units, so 24 months — not the 12 an exchange-traded gold ETF gets. Not a specified mutual fund: gold is not debt, so the 12.5% long-term rate survives.
+	24 months	12.5%	your slab
+International — foreign shares & ETFs (Vested, INDmoney)
+Unlisted in India, so 24 months, never 12. Dividends are slab-rated, with US withholding creditable under the DTAA.
+	24 months	12.5%	your slab
+Not tax advice, and not complete. The estimates at the top of this tab ignore exit loads, STT, stamp duty, brokerage, surcharge and cess; the set-off of capital losses carried forward; the grandfathering of equity gains accrued before 31 January 2018; and your marginal rate, which decides every “slab” cell above. The ITR-ready panel does apply the grandfathering and the carried-forward losses from your own history, and the after-tax panel applies cess and the slab you choose. Indexation is not applied — it was withdrawn for these assets on 23 July 2024. Rates change with every Budget. Verify against your own records and a qualified adviser before you act on any of it.
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new
+-12%

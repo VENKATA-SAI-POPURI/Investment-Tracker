@@ -11,7 +11,7 @@ from __future__ import annotations
 import calendar
 import re
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from . import domain as d
 from .analytics import plans
@@ -37,6 +37,9 @@ def detect(name: str, data: bytes, password: str | None) -> str:
         epf = "passbook" in text and ("epf" in text or "provident fund" in text or "uan" in text)
         return "epf" if epf and "consolidated account statement" not in text else "cas"
     if data[:2] == b"PK":
+        head = _first_row(data)
+        if "asset_class" in head and "amount" in head:
+            return "csv"      # the app's own template, saved as a workbook
         try:
             lenden.detect(lenden.read_sheets(data))
             return "lenden"
@@ -50,6 +53,53 @@ def detect(name: str, data: bytes, password: str | None) -> str:
     if "asset_class" in head and "amount" in head:
         return "csv"
     raise ValueError(f"{name}: this isn't a statement the app knows. It reads mutual fund CAS, Zerodha tradebooks, EPF passbooks and LenDen reports")
+
+
+def _first_row(data: bytes) -> set[str]:
+    """The header cells of a workbook's first sheet, lower-cased with spaces as underscores; empty when it won't open."""
+    import io
+    try:
+        import openpyxl
+        wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        try:
+            row = next(wb.worksheets[0].iter_rows(min_row=1, max_row=1, values_only=True), ())
+        finally:
+            wb.close()
+    except Exception:  # noqa: BLE001 — not a workbook openpyxl can read: let the other detectors say so
+        return set()
+    return {str(c).strip().lower().replace(" ", "_") for c in row if c not in (None, "")}
+
+
+def _cell(v) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, datetime):
+        return v.date().isoformat()
+    if isinstance(v, date):
+        return v.isoformat()
+    if isinstance(v, bool):
+        return str(v)
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return str(v).strip()
+
+
+def as_csv_text(data: bytes) -> str:
+    """The first sheet of a workbook in the app's template as CSV text: dates as YYYY-MM-DD, numbers plain, blank rows
+    left out."""
+    import csv
+    import io
+    import openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    try:
+        for row in wb.worksheets[0].iter_rows(values_only=True):
+            if any(c not in (None, "") for c in row):
+                writer.writerow([_cell(c) for c in row])
+    finally:
+        wb.close()
+    return out.getvalue()
 
 
 # ── 2 · what should have happened ──

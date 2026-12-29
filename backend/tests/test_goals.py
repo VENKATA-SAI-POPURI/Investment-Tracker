@@ -238,8 +238,10 @@ def test_funding_without_emergency_or_over_allocation():
     assert f["earmarked"] == [{"goal_id": 11, "name": "House", "amount": 250_000}]
     assert f["free"] == 750_000 and f["over_allocated"] == []
     empty = goals.funding_summary([], [], None, None)
-    assert empty == {"total": 0, "cushion": {"amount": 0, "cash_amount": 0, "instrument_ids": []},
-                     "earmarked": [], "free": 0, "over_allocated": []}
+    assert {k: empty[k] for k in ("total", "cushion", "earmarked", "free", "over_allocated")} == {
+        "total": 0, "cushion": {"amount": 0, "cash_amount": 0, "instrument_ids": []},
+        "earmarked": [], "free": 0, "over_allocated": []}
+    assert empty["unassigned_value"] == 0 and empty["claims"] == {} and empty["by_holding"] == []
 
 
 # ── linked SIPs (P2.7, K15) ──

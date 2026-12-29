@@ -4,7 +4,7 @@ import { Api, reason } from '../data/api';
 import { AuthService } from '../data/auth';
 import { Data } from '../data/data';
 import { AssetClass, Draft, Txn } from '../data/types';
-import { money, num, today } from '../data/words';
+import { hidden, money, num, today } from '../data/words';
 
 /** What a new holding can be, and how the server files it. */
 const NEW: { key: string; label: string; ac: AssetClass; market?: string; category?: string }[] = [
@@ -15,6 +15,10 @@ const NEW: { key: string; label: string; ac: AssetClass; market?: string; catego
   { key: 'sgb', label: 'Gold bond, bought at issue', ac: 'commodity', category: 'Gold bond' }, { key: 'sgx', label: 'Gold bond, from the exchange', ac: 'commodity', category: 'Gold bond (exchange)' },
   { key: 'epf', label: 'EPF', ac: 'epf' }, { key: 'ppf', label: 'PPF', ac: 'epf', category: 'PPF' }, { key: 'nps', label: 'NPS', ac: 'nps' },
 ];
+/** Entry types that can carry tax deducted at source (ledger.py accepts tds on these). */
+const TDS_TYPES = ['DIVIDEND', 'INTEREST', 'REPAYMENT', 'MATURITY'];
+/** Draft plus tds (tax withheld at source on a dividend or interest entry); add tds?: number | null to Draft in data/types.ts when that file is open. */
+type Entry = Draft & { tds?: number | null };
 /** Money that moves without buying anything. */
 const CASH = [{ key: 'p2p_escrow', label: 'P2P wallet: money in or out' }, { key: 'capital', label: 'Investment account: money in or out' }];
 const WHAT: Record<AssetClass, [string, string][]> = {
@@ -65,6 +69,7 @@ const WHAT: Record<AssetClass, [string, string][]> = {
         @if (d().type !== 'BONUS' && d().type !== 'SPLIT') {
           <label class="field"><span>{{ amountLabel() }}</span><input class="in" type="number" inputmode="decimal" step="any" min="0" name="amt" [ngModel]="d().amount" (ngModelChange)="set({ amount: $event })" required /></label>
         }
+        @if (tdsOn()) { <label class="field"><span>TDS withheld, rupees</span><input class="in" type="number" inputmode="decimal" step="any" min="0" name="tds" [(ngModel)]="d().tds" /></label> }
         @if (us()) { <label class="field"><span>In dollars</span><input class="in" type="number" inputmode="decimal" step="any" min="0" name="usd" [(ngModel)]="d().amount_fc" [required]="a === 'cash'" /></label> }
         @if (d().type === 'REPAYMENT') { <label class="field"><span>Of which principal</span><input class="in" type="number" inputmode="decimal" step="any" min="0" name="pr" [(ngModel)]="d().principal" /></label> }
         @if (fresh() && (a === 'fixed_deposit' || a === 'p2p')) {
@@ -74,6 +79,7 @@ const WHAT: Record<AssetClass, [string, string][]> = {
         @if (fresh() && a === 'p2p') { <label class="field"><span>Number of EMIs</span><input class="in" type="number" inputmode="numeric" min="1" name="ten" [(ngModel)]="d().tenure_months" required /></label> }
       </div>
       @if (each(); as e) { <p>{{ e }}</p> }
+      @if (tdsOn()) { <p>What you received is the amount; TDS is the tax already taken, a credit when you file.</p> }
       @if (d().type === 'SELL' && a === 'equity') { <label class="tick"><input type="checkbox" name="bb" [ngModel]="d().kind === 'buyback'" (ngModelChange)="set({ kind: $event ? 'buyback' : null })" /> The company bought them back</label> }
       @if (d().type === 'SELL' && bond()) { <label class="tick"><input type="checkbox" name="rd" [ngModel]="d().kind === 'redemption'" (ngModelChange)="set({ kind: $event ? 'redemption' : null })" /> Repaid at maturity</label> }
       <label class="field"><span>Note, if any</span><input class="in" name="note" [(ngModel)]="d().notes" /></label>
@@ -83,7 +89,7 @@ const WHAT: Record<AssetClass, [string, string][]> = {
   </form>`,
 })
 export class EntryFormComponent implements OnInit {
-  draft = input<Partial<Draft>>({});
+  draft = input<Partial<Entry>>({});
   /** True once something was saved. */
   closed = output<boolean>();
   private api = inject(Api);
@@ -95,7 +101,7 @@ export class EntryFormComponent implements OnInit {
   way = signal<'in' | 'out'>('in');
   wallet = computed(() => CASH.some(c => c.key === this.target()));
   max = today();
-  d = signal<Draft>({ asset_class: null, type: 'BUY', instrument_id: null, name: null, date: today(), quantity: null, amount: null, amount_fc: null });
+  d = signal<Entry>({ asset_class: null, type: 'BUY', instrument_id: null, name: null, date: today(), quantity: null, amount: null, amount_fc: null });
   target = signal('');
   hits = signal<{ symbol: string; name: string; exchange: string }[]>([]);
   busy = signal(false);
@@ -111,8 +117,10 @@ export class EntryFormComponent implements OnInit {
   bond = computed(() => (this.held()?.category ?? this.d().category ?? '').toLowerCase().startsWith('gold bond'));
   units = computed(() => ['equity', 'mutual_fund', 'commodity', 'nps'].includes(this.ac() ?? '') && ['BUY', 'SELL', 'BONUS', 'SPLIT'].includes(this.d().type));
   unitLabel = computed(() => this.d().type === 'SPLIT' ? 'New shares for each old one' : this.ac() === 'equity' ? 'Shares' : (this.held()?.category ?? this.d().category) === 'Physical' || this.bond() ? 'Grams' : this.ac() === 'mutual_fund' ? 'Units (blank: from the NAV)' : 'Units');
+  /** A dividend or interest entry: ask what tax was withheld at source. */
+  tdsOn = computed(() => this.d().type === 'DIVIDEND' || this.d().type === 'INTEREST');
   amountLabel = computed(() => this.d().type === 'BUY' || this.d().type === 'FX_IN' ? 'Rupees paid' : 'Rupees received');
-  each = computed(() => { const x = this.d(); return this.units() && x.quantity && x.amount && x.type !== 'SPLIT' ? `${money(x.amount)} for ${num(x.quantity, 3)} is ₹${num(x.amount / x.quantity)} each` : ''; });
+  each = computed(() => { const x = this.d(); return this.units() && x.quantity && x.amount && x.type !== 'SPLIT' ? `${money(x.amount)} for ${num(x.quantity, 3)} is ${hidden() ? money(x.amount / x.quantity) : '₹' + num(x.amount / x.quantity)} each` : ''; });
 
   ngOnInit() {
     const g = this.draft();
@@ -122,7 +130,7 @@ export class EntryFormComponent implements OnInit {
     if (g.suggestions?.length) this.hits.set(g.suggestions);
   }
 
-  set(p: Partial<Draft>) { this.d.update(d => ({ ...d, ...p })); }
+  set(p: Partial<Entry>) { this.d.update(d => ({ ...d, ...p })); }
 
   pick(v: string) {
     this.target.set(v);
@@ -146,7 +154,8 @@ export class EntryFormComponent implements OnInit {
     const x = this.d(), a = this.ac()!;
     this.busy.set(true);
     this.error.set('');
-    const entry = { type: x.type, date: x.date, quantity: x.quantity, amount: x.amount ?? 0, amount_fc: x.amount_fc, principal: x.principal ?? null, kind: x.kind ?? null, notes: x.notes ?? null };
+    const entry = { type: x.type, date: x.date, quantity: x.quantity, amount: x.amount ?? 0, amount_fc: x.amount_fc, principal: x.principal ?? null, kind: x.kind ?? null, notes: x.notes ?? null,
+      tds: TDS_TYPES.includes(x.type) && x.tds ? x.tds : null };
     try {
       if (this.wallet()) await this.api.post('/cash', { account: this.target(), direction: this.way(), date: x.date, amount: x.amount });
       else if (x.id) await this.api.put(`/transactions/${x.id}`, entry);

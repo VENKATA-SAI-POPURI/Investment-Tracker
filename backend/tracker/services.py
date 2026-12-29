@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import threading
 from datetime import date, datetime, timezone
 
@@ -13,13 +14,20 @@ from .analytics import forecast
 from .analytics import goals as goals_mod
 from .analytics.cushion import cushion_state
 from .analytics import answers as answers_mod
+from .analytics import buckets as buckets_mod
+from .analytics import drift as drift_mod
+from .analytics import family as family_mod
+from .analytics import health as health_mod
+from .analytics import networth as networth_mod
 from .analytics import overview as overview_mod
+from .analytics import sips as sips_mod
 from .analytics import trace as trace_mod
 from .analytics import tax as tax_mod
+from .analytics import after_tax as after_tax_mod
 from .analytics.history import build_history
 from .analytics.portfolio import compute_portfolio, to_date
 from .analytics.tax import compute_tax, family_tax
-from .ledger import Ledger
+from .ledger import Ledger, ValidationError
 
 PRICE_TTL_MIN = 15
 DEFAULT_SLAB = 0.30
@@ -189,7 +197,7 @@ class Services:
         tax = self._year_tax(scope, settings, fy)
         sips = self.ledger.sips(scope)
         return {"port": port, "data": data, "fy": fy, "tax": tax,
-                "goals": self._project_goals(scope, port, settings, sips), "sips": sips, "adherence": None}
+                "goals": self._project_goals(scope, port, settings, sips, txns=data["transactions"]), "sips": sips, "adherence": None}
 
     def _year_tax(self, scope: str | None, settings: dict, fy: str) -> dict:
         """One year's tax. The family's is each person's own tax added up: a tax-free limit, a slab and a loss belong to
@@ -198,7 +206,8 @@ class Services:
         owners = sorted({i["owner"] for i in data["instruments"]})
         if scope is None and len(owners) > 1:
             return family_tax([(o, self._year_tax(o, self.ledger.get_settings(o, "user"), fy)) for o in owners])
-        return compute_tax(port, data["transactions"], data["instruments"], fy, self._slab(settings), other_income=self._income(settings))
+        return compute_tax(port, data["transactions"], data["instruments"], fy, self._slab(settings), date.today(),
+                           other_income=self._income(settings))
 
     @staticmethod
     def _income(settings: dict) -> float | None:
@@ -237,17 +246,22 @@ class Services:
         Lets a fast endpoint use an expensive result (e.g. performance) only when it is already warm."""
         return self.ledger._peek(self._key(*key))
 
-    def performance(self, scope: str | None, rng: str = "ALL", segment: str | None = None, every_day: bool = False) -> dict:
+    def performance(self, scope: str | None, rng: str = "ALL", segment: str | None = None, every_day: bool = False,
+                    benchmark: str | None = None) -> dict:
+        """`benchmark` (Phase 4): one of BENCHMARK_KEYS, the series beta, alpha and capture are measured against;
+        None keeps the first of the window's benchmarks. The route rejects an unknown key before this is called."""
         rec = self._request_recovery()
-        key = ("performance", scope, rng, segment, rec, *(["daily"] if every_day else []))
-        return self._memo(*key, fn=lambda: self._performance(scope, rng, segment, rec, every_day))
+        key = ("performance", scope, rng, segment, rec, *(["daily"] if every_day else []), *([benchmark] if benchmark else []))
+        return self._memo(*key, fn=lambda: self._performance(scope, rng, segment, rec, every_day, benchmark))
 
     def peek_performance(self, scope: str | None, rng: str = "ALL") -> dict | None:
         """The whole-portfolio history for `rng` if it is already built (never builds it)."""
         return self._peek("performance", scope, rng, None, self._request_recovery())
 
+    BENCHMARK_KEYS = ("NIFTY50", "NIFTY500", "SP500", "GOLD")
+
     def _performance(self, scope: str | None, rng: str, segment: str | None, rec: float = P2P_DEFAULT_RECOVERY,
-                     every_day: bool = False) -> dict:
+                     every_day: bool = False, benchmark: str | None = None) -> dict:
         data = self.ledger.load(scope)
         insts, txns = data["instruments"], data["transactions"]
         if segment:
@@ -255,14 +269,16 @@ class Services:
             ids = {i["id"] for i in insts}
             txns = [t for t in txns if t["instrument_id"] in ids]
         if not txns:
-            return {"series": [], "metrics": {}, "benchmarks": [], "monthly": []}
+            return {"series": [], "metrics": {}, "benchmarks": [], "rolling": [], "monthly": [], "contributors": []}
         start = min(to_date(t["date"]) for t in txns)
         symbols = {i["symbol"] for i in insts if i.get("symbol") and i["asset_class"] in d.TRADABLE}
-        bench_keys = ["NIFTY50", "NIFTY500", "SP500", "GOLD"]
+        bench_keys = list(self.BENCHMARK_KEYS)
         if segment == d.SEG_EQ_US:
             bench_keys = ["SP500", "NIFTY50"]
         elif segment == d.SEG_COMMODITY:
             bench_keys = ["GOLD", "NIFTY50"]
+        if benchmark and benchmark not in bench_keys:
+            bench_keys.append(benchmark)
         bench_syms = {px.BENCHMARKS[k]["symbol"] for k in bench_keys}
         # USD/INR is always needed: US holdings and the S&P 500 benchmark are valued in rupees
         hist = px.history_fast(self.ledger.db, sorted(symbols | bench_syms | {px.USDINR}), start,
@@ -270,7 +286,8 @@ class Services:
         bench_hist = {k: {**px.BENCHMARKS[k], "points": hist.get(px.BENCHMARKS[k]["symbol"], [])} for k in bench_keys}
         result = build_history(insts, txns, {s: hist.get(s, []) for s in symbols}, hist.get(px.USDINR, []), bench_hist,
                                rng=rng, usd_inr=self.usd_inr(), p2p_recovery=rec,
-                               cash=data["cash_movements"] if segment in (None, d.SEG_P2P) else None, every_day=every_day)
+                               cash=data["cash_movements"] if segment in (None, d.SEG_P2P) else None, every_day=every_day,
+                               benchmark=benchmark)
         result["segment"] = segment
         return result
 
@@ -301,6 +318,14 @@ class Services:
             bench, fx = self.bench_history(data["transactions"])
             view = overview_mod.group_view(port, data["transactions"], settings, bench, fx)
             view["suggestions"] = overview_mod.suggestions(view, port, ctx["tax"], date.today(), self._slab(settings))
+            # Phase 3: the health score rides with the overview (contract D); the funding may fail on odd data, and
+            # the overview must still load, so the score then sees None
+            try:
+                funding = self.funding(scope, settings)
+            except Exception as e:  # noqa: BLE001
+                print(f"[overview] funding unavailable: {e!r}")
+                funding = None
+            view["health"] = health_mod.score(port, view, funding, ctx["goals"], date.today())
             return view
         return self._memo("overview", scope, settings, date.today(), fn=build)
 
@@ -353,7 +378,26 @@ class Services:
             return tax_mod.plan_sales(port, data["transactions"], data["instruments"], legs,
                                       slab_rate=self._slab(settings), today=date.today())
         res = overview_mod.rebalance(view["groups"], targets, new_money, allow_sell, plan_sales=plan)
-        res["target_set"] = "mine" if targets is t["mine"] else "suggested"
+        res["target_set"] = res["targets_source"] = "mine" if targets is t["mine"] else "suggested"
+        # Phase 3 (contract D, F): the SIP money by group, how long each gap takes to close, the SIP plan, market
+        # shocks and each goal's drift from its glide path
+        today = date.today()
+        sips = self.ledger.sips(scope)
+        inst = {i["id"]: i for i in data["instruments"]}
+        monthly = self.monthly_sip_total(sips)
+        by_group: dict[str, float] = {}
+        for s in sips:
+            m = forecast.monthly_sip_total([s], today)
+            key = sips_mod._group_of(s, inst.get(s.get("instrument_id"))) if m else None
+            if key:
+                by_group[key] = round(by_group.get(key, 0.0) + m, 2)
+        for r in res["rows"]:
+            r["sip_now"] = by_group.get(r["key"], 0.0)
+            deficit = res["total"] * r["target_pct"] / 100 - r["current"]
+            r["months_to_close"] = math.ceil(deficit / monthly) if deficit > 0.5 and monthly > 0 else None
+        res["sip"] = drift_mod.sip_plan(res["rows"], monthly, by_group)
+        res["shocks"] = drift_mod.shocks(res["rows"], port.get("positions"))
+        res["goals"] = drift_mod.goal_drift(self.goals(scope, settings), port.get("positions"), today)
         return res
 
     # ── Activity: how an entry flows, data checks, the cash rules ──
@@ -389,15 +433,17 @@ class Services:
         return {**base, "years": sorted(years, reverse=True)}  # a new dict: the memoised tax stays untouched
 
     def goals(self, scope: str | None, settings: dict, port: dict | None = None) -> list[dict]:
-        """Goals with their projections; read from the context unless a specific portfolio is passed."""
+        """Goals with their projections (GoalRow[]: the goal row with "holdings" and "projection"); read from the
+        context unless a specific portfolio is passed."""
         if port is not None:
-            return self._project_goals(scope, port, settings)
+            return self._project_goals(scope, port, settings, txns=self.ledger.load(scope)["transactions"])
         return self.context(scope, settings)["goals"]
 
     def _project_goals(self, scope: str | None, port: dict, settings: dict | None = None,
-                       sips: list[dict] | None = None) -> list[dict]:
+                       sips: list[dict] | None = None, txns: list[dict] | None = None) -> list[dict]:
         """Each goal projected (K15, R3, R4): with the positions (G2/H14: a debt fund inside a goal's Mutual Funds
-        share counts at MF_DEBT), the SIP plans linked to it (`goal_id`), and the base Book."""
+        share counts at MF_DEBT), the SIP plans linked to it (`goal_id`), the base Book and, for a goal mapped to
+        holdings (Phase 3), the portfolio's transactions so its XIRR can pool their flows."""
         sips = self.ledger.sips(scope) if sips is None else sips
         book = self.base_book(settings or {})
         out = []
@@ -406,9 +452,60 @@ class Services:
             g["allocation"] = goals_mod.parse_allocation(g.get("allocation"))
             linked = [s for s in sips if s.get("goal_id") is not None and s.get("goal_id") == g.get("id")]
             g["projection"] = goals_mod.project_goal(g, port["segments"], positions=port.get("positions"),
-                                                     linked_sips=linked, book=book)
+                                                     linked_sips=linked, book=book, txns=txns)
             out.append(g)
         return out
+
+    GOAL_OVERRIDES = ("sip", "step_up_pct", "return_pct", "vol_pct")
+
+    def goal_project(self, scope: str | None, settings: dict, gid: int, overrides: dict | None = None) -> dict:
+        """GET /goals/<id>/project (Phase 3, contract D): one goal's Projection with the what-if `overrides`
+        {sip, step_up_pct, return_pct, vol_pct} (floats or None; absent = the goal's own). Never memoised.
+        ValidationError when the goal is not one of the scope's goals."""
+        g = next((x for x in self.ledger.goals(scope) if x["id"] == gid), None)
+        if not g:
+            raise ValidationError("That goal isn't one of this portfolio's goals")
+        ctx = self.context(scope, settings)
+        port, data = ctx["port"], ctx["data"]
+        g = dict(g)
+        g["allocation"] = goals_mod.parse_allocation(g.get("allocation"))
+        linked = [s for s in ctx["sips"] if s.get("goal_id") is not None and s.get("goal_id") == gid]
+        ov = {k: (overrides or {}).get(k) for k in self.GOAL_OVERRIDES}
+        return goals_mod.project_goal(g, port["segments"], positions=port.get("positions"), linked_sips=linked,
+                                      book=self.base_book(settings), txns=data["transactions"], overrides=ov)
+
+    def buckets_view(self, scope: str | None, settings: dict) -> dict:
+        """GET /buckets and /start/more.buckets (Phase 3, contract D): `analytics.buckets.view` over the memoised
+        portfolio, its transactions and the ledger's bucket rows. Memoised on ('buckets', scope, settings, today).
+        RETURNED OBJECTS ARE SHARED AND READ-ONLY."""
+        today = date.today()
+
+        def build() -> dict:
+            ctx = self.context(scope, settings)
+            return buckets_mod.view(ctx["port"], ctx["data"]["transactions"], self.ledger.buckets(scope), today)
+        return self._memo("buckets", scope, settings, today, fn=build)
+
+    def family(self, scope: str | None, settings: dict, members: list[dict]) -> dict:
+        """GET /family and /start/more.family (Phase 5, contract C): `analytics.family.view` over the memoised
+        portfolio and its data for the people in `members` (members_view()['members'], passed in by the route so this
+        stays flask-free). Memoised on ('family', scope, settings, today). RETURNED OBJECTS ARE SHARED AND READ-ONLY."""
+        today = date.today()
+
+        def build() -> dict:
+            port, data = self.portfolio(scope, settings)
+            return family_mod.view(members, data, port, port.get("usd_inr"), self.p2p_recovery(settings), today)
+        return self._memo("family", scope, settings, [m.get("email") for m in members], today, fn=build)
+
+    def networth_history(self, scope: str | None, settings: dict) -> dict:
+        """GET /networth/history and /start.net.history (Phase 3, contract D): `analytics.networth.history` over the
+        ALL-range performance series, the scope's asset rows and every figure ever saved for them. Memoised on
+        ('networth', scope, settings, today). RETURNED OBJECTS ARE SHARED AND READ-ONLY."""
+        today = date.today()
+
+        def build() -> dict:
+            series = self.performance(scope)["series"]
+            return networth_mod.history(series, self.ledger._mine("assets", scope), self.ledger.asset_values(scope), today)
+        return self._memo("networth", scope, settings, today, fn=build)
 
     def book(self, scope: str | None, settings: dict) -> dict:
         """The Assumption Book these numbers come from (AMENDMENTS H5): {book: rated_book(positions,
@@ -440,16 +537,18 @@ class Services:
             return None
 
 
-    def _funding(self, scope: str | None, settings: dict) -> dict | None:
-        """`goals.funding_summary(goals, segments, positions, emergencyFund)`: the funding /plan shows (K21), so the
-        Plan funding stack and the retirement corpus agree. Memoised on ('funding', scope, settings, today), so
-        /plan and the retirement it shows compute it once. Raises what funding_summary raises.
+    def funding(self, scope: str | None, settings: dict) -> dict | None:
+        """GET /goals/funding: `goals.funding_summary(goals, segments, positions, emergencyFund)`, the funding /plan
+        shows (K21), so the Plan funding stack and the retirement corpus agree. Memoised on ('funding', scope,
+        settings, today), so /plan and the retirement it shows compute it once. Raises what funding_summary raises.
         RETURNED OBJECTS ARE SHARED AND READ-ONLY."""
         def build() -> dict:
             ctx = self.context(scope, settings)
             ef = settings.get("emergencyFund") if isinstance(settings.get("emergencyFund"), dict) else None
             return goals_mod.funding_summary(ctx["goals"], ctx["port"]["segments"], ctx["port"].get("positions"), ef)
         return self._memo("funding", scope, settings, date.today(), fn=build)
+
+    _funding = funding      # the name the retirement path used before Phase 3
 
     def retirement(self, scope: str | None, settings: dict, params: dict, *, build_history: bool = True) -> dict:
         """The retirement plan (K10, L5, R3): the saved retirementPlan overlaid with the planner's `params`.
@@ -518,9 +617,45 @@ class Services:
                                         shared=self._memo("whatif-base", scope, settings, slab, today, fn=dict))
         return self._memo("whatif", scope, slab, iid, qty, price, sell_date, today, fn=build)
 
+    def sale(self, scope: str | None, settings: dict, p: dict) -> dict | None:
+        """The tax if everything of holding `p` (a portfolio position) that can be sold were sold today: an ELSS sells
+        only its unlocked units. None when nothing can be sold or what_if has nothing to say (a WhatIfError)."""
+        qty = p["elss"]["unlocked_qty"] if p.get("elss") else p["quantity"]
+        try:
+            return self.what_if(scope, settings, p["id"], qty) if qty and qty > 0 else None
+        except ValueError:      # nothing to say for this one, as when its own page asks
+            return None
+
+    def sales_by_id(self, scope: str | None, settings: dict, port: dict) -> dict[int, dict | None]:
+        """/start/more's `sales` and after_tax's `sales_by_id`: {instrument_id: Sale | None} over every open tradable
+        holding with a price (the same rows start_api.more lists)."""
+        return {p["id"]: self.sale(scope, settings, p) for p in port["positions"]
+                if p["id"] > 0 and p["is_open"] and p["asset_class"] in d.TRADABLE and p["has_price"]}
+
+    def after_tax(self, scope: str | None, settings: dict) -> dict:
+        """GET /tax/after-tax (Phase 4, contract C): after_tax.view over the context's portfolio, with each open
+        holding's tax if sold today from what_if. Memoised on ('after_tax', scope, settings, today)."""
+        today = date.today()
+
+        def build() -> dict:
+            ctx = self.context(scope, settings)
+            port, data = ctx["port"], ctx["data"]
+            surcharge = float(ctx["tax"]["estimate"].get("surcharge_rate") or 0.0) / 100
+            return after_tax_mod.view(port, data["transactions"], data["instruments"], self._slab(settings), surcharge,
+                                      today, self.sales_by_id(scope, settings, port))
+        return self._memo("after_tax", scope, settings, today, fn=build)
+
     def sips_view(self, scope: str | None) -> dict:
-        """GET /sips: the regular investments set up in Settings."""
-        return {"plans": self.ledger.sips(scope)}
+        """GET /sips: every plan with its monthly cost, instalments paid, next due date and goal; the funds bought
+        every month without a plan; the lump sums of the last three months; totals by goal and by category
+        (analytics.sips.view). Memoised on ('sips', scope, today); /start/more carries the same plan rows."""
+        today = date.today()
+
+        def build() -> dict:
+            data = self.ledger.load(scope)
+            return sips_mod.view(self.ledger.sips(scope), data["instruments"], data["transactions"],
+                                 self.ledger.goals(scope), today)
+        return self._memo("sips", scope, today, fn=build)
 
 
     def emergency_suggest(self, scope: str | None, settings: dict) -> dict:

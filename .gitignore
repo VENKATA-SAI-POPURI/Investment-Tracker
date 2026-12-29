@@ -25,3 +25,4 @@ New Text Document.txt
 *.code-workspace
 Thumbs.db
 .DS_Store
+backend/dev-local.db

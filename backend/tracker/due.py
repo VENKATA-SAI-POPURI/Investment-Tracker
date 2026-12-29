@@ -81,12 +81,19 @@ def owned(ledger, scope: str | None, today: date) -> tuple[list[dict], list[dict
     """(premiums due within a month, bank balances not looked at for two)."""
     dues, stale = [], []
     for a in assets.listing(ledger, scope, today)["rows"]:
+        policy = a["kind"] == "insurance"
+        if policy and a["status"] != "active":
+            continue                                   # a lapsed or matured policy has no premium to pay
         if a["due_date"] and (to_date(a["due_date"]) - today).days <= PREMIUM_NOTICE:
             left, key = (to_date(a["due_date"]) - today).days, f"premium:{a['id']}:{a['due_date']}"
             when = "was due" if left < 0 else "is due"
+            if policy:
+                detail = "Paid? Mark it paid" if left < 0 else "Mark paid once it is"
+            else:
+                detail = "Paid? Set the next date" if left < 0 else a["kind_label"]
             dues.append({"id": key, "keys": [key] + ([f"{key}:last"] if left <= LAST_CALL else []),
                          "title": f"{a['name']} {when} {'today' if left == 0 else _day(a['due_date'], today)}",
-                         "detail": "Paid? Set the next date" if left < 0 else a["kind_label"], "link": "/own"})
+                         "detail": detail, "link": "/insurance" if policy else "/own"})
         elif a["kind"] == "bank" and a["stale_days"] > BALANCE_STALE:
             stale.append({"id": f"balance:{a['id']}", "title": f"{a['name']}: is the balance still right?",
                           "detail": f"Last updated {a['stale_days']} days ago", "link": "/own"})

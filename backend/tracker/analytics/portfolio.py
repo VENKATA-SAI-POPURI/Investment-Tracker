@@ -252,7 +252,7 @@ def _base(inst: dict) -> dict:
         "price_source": inst.get("price_source"), "platform": inst.get("platform"), "status": inst.get("status"),
         "ref": inst.get("ref"), "ref2": inst.get("ref2"), "rate": inst.get("rate"),
         "tenure_months": inst.get("tenure_months"), "maturity_date": inst.get("maturity_date"),
-        "notes": inst.get("notes"), "fmv_2018": inst.get("fmv_2018"),
+        "notes": inst.get("notes"), "fmv_2018": inst.get("fmv_2018"), "equity_pct": inst.get("equity_pct"),
     }
 
 

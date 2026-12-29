@@ -122,9 +122,10 @@ def create_app(db: Database | None = None) -> Flask:
         traceback.print_exc()
         return jsonify({"error": "Something went wrong on the server. Please try again."}), 500
 
-    from .api import activity_api, analytics_api, auth_api, family_api, forecast_api, ledger_api, markets_api, overview_api, reports_api, smart_api, start_api
+    from .api import (activity_api, analytics_api, auth_api, buckets_api, family_api, forecast_api, household_api, ledger_api,
+                      markets_api, overview_api, reports_api, smart_api, start_api)
     for bp in (auth_api.bp, ledger_api.bp, analytics_api.bp, reports_api.bp, markets_api.bp, forecast_api.bp,
-               overview_api.bp, activity_api.bp, family_api.bp, smart_api.bp, start_api.bp):
+               overview_api.bp, activity_api.bp, family_api.bp, smart_api.bp, start_api.bp, buckets_api.bp, household_api.bp):
         app.register_blueprint(bp, url_prefix="/api")
     if given is None:
         threading.Thread(target=app.extensions["services"].warm, name="warm", daemon=True).start()

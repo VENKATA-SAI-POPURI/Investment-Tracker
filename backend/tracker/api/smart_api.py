@@ -2,11 +2,12 @@
 import base64
 from datetime import date, timedelta
 
-from flask import Blueprint, g, jsonify
+from flask import Blueprint, Response, g, jsonify
 
 from .. import domain as d
 from .. import prices as px
 from .. import due, smart
+from ..importers import csv_import
 from ..ledger import ValidationError
 from ..security import write_required
 from . import ledger_api as led
@@ -54,6 +55,11 @@ def _preview(kind: str, files: list[dict], password: str) -> dict:
         off = [h for h in raw["demat"] if h["status"] != "match"]
         notes = list(raw["warnings"]) + ([_plural(len(off), "share") + " in your demat account differ from the app: "
                                           + ", ".join(h["name"] for h in off[:4])] if off else [])
+        absent = _funds_not_in(raw["funds"])
+        if absent:
+            notes.append(f"{_plural(len(absent), 'fund')} in the app {'is' if len(absent) == 1 else 'are'} not in this statement: "
+                         + _names(absent) + ". If you have exited them, ask for a CAS that includes zero-balance folios; "
+                         "otherwise they stay at their last known units.")
     elif kind == "epf":
         raw = _call(led.epf_preview, {"files": files})
         new = raw["new_count"]
@@ -63,6 +69,9 @@ def _preview(kind: str, files: list[dict], password: str) -> dict:
             if rows:
                 lines.append({"text": label, "value": f"{len(rows)} · ₹{sum(t['amount'] for t in rows):,.0f}", "fresh": False})
         notes = [f"Balance in the passbook: ₹{raw['closing_balance']:,.0f}", *raw.get("notes", [])]
+        if raw.get("pension_total"):
+            notes.append(f"Pension (EPS) contributions in these passbooks: {d.inr(raw['pension_total'])}. "
+                         "They sit in a separate scheme and are not part of the EPF balance.")
         notes += [f"{s['establishment']} {s['fy']}: the rows don't add up to the closing balance" for s in raw["statements"] if not s["check"]["ok"]]
     elif kind == "kite":
         raw = _call(led.tradebook_preview, {"files": files})
@@ -86,12 +95,31 @@ def _preview(kind: str, files: list[dict], password: str) -> dict:
                 lines.append({"text": label, "value": str(len(rows)) + (f" · ₹{total:,.0f}" if total else ""), "fresh": False})
         notes = [f"{r.get('ref') or r['loan_id']}: {r['message']}" for r in raw["review"]]
     else:
-        text = base64.b64decode(files[0]["file_data"].split(",")[-1]).decode("utf-8-sig", "replace")
+        data = base64.b64decode(files[0]["file_data"].split(",")[-1])
+        text = smart.as_csv_text(data) if data[:2] == b"PK" else data.decode("utf-8-sig", "replace")
         raw = _call(led.import_preview, {"csv": text})
         new = sum(1 for r in raw["rows"] if r["selected"])
         lines = [{"text": r["name"], "value": f"{r['type'].title()} · ₹{r['amount'] or 0:,.0f}", "fresh": r["new_instrument"]} for r in raw["rows"] if r["selected"]]
         notes = [f"Line {e['line']}: {e['error']}" for e in raw["errors"]]
     return {"raw": raw, "new": new, "lines": lines, "questions": questions, "notes": notes}
+
+
+def _funds_not_in(funds: list[dict]) -> list[str]:
+    """Names of the open mutual funds in the portfolio that the statement's funds don't match."""
+    matched = {f.get("matched_id") for f in funds if f.get("matched_id")}
+    port, _ = S().portfolio(g.scope, S().settings())
+    return sorted(p["name"] for p in port["positions"] if p["asset_class"] == d.MUTUAL_FUND and p.get("is_open") and p["id"] not in matched)
+
+
+def _names(names: list[str], cap: int = 4) -> str:
+    return ", ".join(names[:cap]) + (" and more" if len(names) > cap else "")
+
+
+@bp.get("/import/template.xlsx")
+def import_template():
+    """The app's own spreadsheet template: fill the Entries sheet and drop it on the Add screen."""
+    return Response(csv_import.template_xlsx(), mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": 'attachment; filename="investments-template.xlsx"'})
 
 
 def _files() -> tuple[list[dict], str, str]:
@@ -266,7 +294,7 @@ def save_entry():
     """One entry for a holding you have (`instrument_id`) or a new one (`instrument`: name, asset_class, …). A new
     holding and its first entry are saved together or not at all; a fund's units come from the day's NAV when left out."""
     data = body()
-    txn = {k: data.get(k) for k in ("type", "date", "quantity", "amount", "amount_fc", "principal", "fees", "notes", "kind")}
+    txn = {k: data.get(k) for k in ("type", "date", "quantity", "amount", "amount_fc", "principal", "fees", "notes", "kind", "tds")}
     txn["type"] = str(txn["type"] or d.BUY).upper()
     inst, new = None, None
     if data.get("instrument_id"):

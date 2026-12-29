@@ -87,7 +87,7 @@ def test_a_member_cannot_touch_someone_elses_money(client):
 def test_guests_only_look_and_only_admins_manage(app, client):
     guest, user = auth(GUEST, "guest"), auth(USER, "user")
     free = {"/api/prices/refresh", "/api/push/subscribe", "/api/push/unsubscribe", "/api/push/test", "/api/auth/sign-out-everywhere",
-            "/api/auth/google-login", "/api/jobs/market-scan", "/api/jobs/daily-digest"}      # their own phone, or no change to the money
+            "/api/auth/google-login", "/api/jobs/market-scan", "/api/jobs/daily-digest", "/api/feedback"}      # their own phone, or no change to the money
     for rule in app.url_map.iter_rules():
         path = "/".join("1" if x.startswith("<") else x for x in str(rule).split("/"))
         for method in (rule.methods & {"POST", "PUT", "PATCH", "DELETE"}) if path.startswith("/api/") and path not in free else ():

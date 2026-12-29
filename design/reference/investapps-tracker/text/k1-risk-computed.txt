@@ -1,0 +1,162 @@
+InvestApps
+Investment Tracker
+«
+PORTFOLIO
+Dashboard
+Holdings
+Import
+Active SIPs
+Transactions
+Insurance
+PLANNING
+Buckets
+Goals
+Rebalance
+Risk
+Capital Gains
+Family
+Discover Funds
+SUPPORT
+Settings
+FAQ
+Feedback
+Your data stays in this browser
+Risk
+🔓 Sample data
+Returns
+Nominal
+Real
+👁
+☀️
+⊞
+All apps▾
+Log in
+🧪
+This is sample data — every tab is open to try. Nothing here is yours. Goals, rebalancing, capital gains, risk, insurance and the rest work on this sample exactly as they would on your money. It's read-only: nothing you change here is saved. To import your own CAS or broker statement, add holdings, or create goals and buckets, sign in — that's free, and it keeps your portfolio encrypted in this browser. The planning tabs need a subscription once it's your own data.
+Sign in
+RISK
+Your XIRR says what you earned. This says what that return cost you in risk — and because it is measured on your actual daily portfolio value, it captures something no per-fund factsheet can: two funds that fall on different days partly cancel, so a real portfolio is calmer than the average of its parts.
+Measure
+My whole portfolio
+Each holding, side by side
+Every bucket
+Retirement
+Child's Education
+House Down Payment
+Over
+1 year
+3 years
+5 years
+7 years
+10 years
+15 years
+20 years
+Against
+No benchmark
+Nifty 50
+Nifty Next 50
+Nifty Midcap 150
+Nifty Smallcap 250
+Nifty 500
+↻ Refresh history
+Clear cache
+Prices through 28 Dec 2026.
+VOLATILITY
+9.6%
+A YEAR, ANNUALISED
+RETURN
+10.3%
+A YEAR, OVER THE WHOLE 3 YEARS
+SHARPE
+0.50
+PER UNIT OF RISK, OVER 5.5%
+SORTINO
+0.68
+COUNTING ONLY THE FALLS
+WORST FALL
+-9.5%
+16 DEC 2024 → 03 MAR 2025, BACK BY 05 JUN 2025
+BETA
+0.67
+VS NIFTY 50
+ALPHA
++4.4%
+A YEAR, VS 0.67× NIFTY 50
+Measured across 14 of 23 holdings — 26% of the value (₹39.08 L of ₹1.52 Cr). The rest have no daily price to measure, so they are left out entirely rather than counted as flat — counting them as flat would make your portfolio look calmer than it is.
+▸ What's left out (9)
+🧮 How Sharpe, Sortino, Beta and volatility are calculated — worked through on sample data
+A beta of 0.67 means that when Nifty 50 moves 1%, your portfolio has tended to move 0.67%. It explains 82% of your movement; the rest is your own selection. Beyond what that market exposure alone would have delivered, your own selection added +4.4% a year.
+The yardstick is an index fund's NAV, not the index itself — so it is already net of that fund's expenses and tracking error. Close enough for a beta, which measures day-to-day co-movement; worth knowing before reading too much into the alpha.
+HOW YOUR PORTFOLIO COMPARED WITH NIFTY 50
+Your portfolio returned +10.3% a year over this period, 4.2 percentage points ahead of Nifty 50's +6.1%.
+Its value moved around 9.6% a year against Nifty 50's 13.6%, so it was steadier than the index.
+It moved 0.67% for each 1% Nifty 50 moved. Nifty 50 accounts for 82% of its day-to-day movement.
++4.4% a year of its return is not accounted for by that exposure to Nifty 50.
+Its worst fall over the period was -9.5%; Nifty 50's was -15.5%.
+Over the months Nifty 50 rose, this captured 69% of the rise; over the months it fell, it took 48% of the fall. It kept a larger share of the rises than of the falls over this period.
+Capture is measured on monthly returns, the industry convention. Daily up-and-down days are mostly noise, and the same portfolio measured daily gives a materially different answer under a label everybody reads as the monthly one.
+When Nifty 50 rose · 20 months
+69% — 31% less of the rise
+When Nifty 50 fell · 16 months
+48% — 52% less of the fall
+The line marks 100 — the index itself. Above it on the top row means it gained more than the index; above it on the bottom row means it lost more.
+The yardstick is an index fund's NAV, not the index itself — already net of that fund's expenses and tracking error. Worth knowing before reading much into a gap of a few tenths of a point. And a book holding debt, gold or property is not failing by trailing an equity index: it is not trying to track one.
+IF YOU HAD STARTED ON ANY OTHER DAY
+The Return above is a single run: your 3 years, start to finish, and the day it started was an accident. Each row below slides that holding period across every trading day in the 3 years and reports all of the answers at once — so a 1-year row is hundreds of different one-year runs, not the one you happened to get. Under each row sits Nifty 50's own runs over the same dates, because a worst 3-year run only means something next to what the market's worst was.
+HOLDING PERIOD	WORST	AVERAGE ROLLING RETURN	BEST	MADE MONEY	BEAT RISK-FREE (5.5%)	START DATES TESTED
+1 year	-4.4%	8.0%	21.5%	95%	73%	554
+↳ Nifty 50	-11.9%	3.0%	14.1%	65%	41%	491
+
+Worst and Best are the two ends of that range — not a bad day and a good day. Worst is the whole holding period that began on the unluckiest date tested, run to its end; Best is the same for the luckiest. Read Worst first: it is what this portfolio asked you to sit through with the worst possible timing, and it is the column that changes decisions. Best is mostly reassurance.
+
+Start dates tested counts the days the window was slid to — every trading day in the 3 years that had a full holding period ahead of it. It has nothing to do with when you actually bought anything, and the windows overlap almost completely, so treat it as "how many angles this history was looked at from", not as that many independent pieces of evidence.
+
+Beat risk-free uses the same 5.5% the Sharpe and Sortino above measure against, so the whole tab is on one bar. Clearing it is not the same as growing what the money can buy — CPI inflation ran 4.4% a year over this period; switch Returns to Real to measure against that instead. Periods longer than a year are shown per year, so every row compares directly — and with the 10.3% Return above. How to read these →
+
+WHAT ₹100 IN THIS PORTFOLIO WOULD HAVE DONE
+Rebased to 100 on 28 Dec 2023, with your contributions divided out — so the line is the performance of the holdings themselves, not the size of the pot.₹100 → ₹134, against ₹119 for Nifty 50 over the same days. Both start together, because a yardstick that began earlier would show its head start as your shortfall.
+04 Mar 2024
+25 Jun 2024
+07 Oct 2024
+17 Jan 2025
+08 May 2025
+22 Aug 2025
+09 Dec 2025
+23 Mar 2026
+17 Jun 2026
+11 Sept 2026
+28 Dec 2026
+₹96
+₹108
+₹120
+₹132
+₹144
+The dashed line is Nifty 50 — an index fund's NAV, so already net of that fund's expenses and tracking error rather than the index itself. Your line is time-weighted, with contributions divided out, which is what makes the two comparable at all. A book holding debt, gold or property is not failing by trailing an equity index.
+HOW FAR BELOW ITS PEAK YOU WERE
+This line never rises above zero, by design — it is not saying the portfolio never gained. Zero means “at a new all-time high”, so the flat stretches along the top are the good days. Everything below shows how far under its own best-ever value the portfolio was sitting before it recovered, and the deepest trough is the worst fall above.
+04 Mar 2024
+25 Jun 2024
+07 Oct 2024
+17 Jan 2025
+08 May 2025
+22 Aug 2025
+09 Dec 2025
+23 Mar 2026
+17 Jun 2026
+11 Sept 2026
+28 Dec 2026
+-12%
+-9%
+-6%
+-3%
+0%
+These are time-weighted figures: money you paid in is divided out, so the number describes how your holdings behaved, not when you happened to buy. That is what makes it comparable with a fund factsheet — and why it will not match the XIRR on your Goals tab, which is money-weighted on purpose.
+
+Educational aid, not investment advice. InvestApps.in is not registered with SEBI as an investment adviser or research analyst, and nothing here is a recommendation to buy, sell or hold any security.
+Read the disclaimer, assumptions and privacy notes
+
+Contact. Questions, bug reports and feature requests: the Feedback tab, or support@investapps.in if you need to attach a file. Redact your PAN, client ID and folio numbers before sending a statement.
+
+Your financial data never leaves this browser. · Goal Planner · Retirement Planner · All apps
+Terms · Privacy · Refund · What's new
+-12%
