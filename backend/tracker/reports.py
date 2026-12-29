@@ -352,7 +352,8 @@ def r_income(ctx: ReportContext) -> dict:
             kind, value = "P2P interest", amt - float(t["principal"] if t["principal"] is not None else amt)
         elif t["type"] == d.CREDIT:
             kind, value = "EPF interest credited", amt
-        if kind and value > 0.005:
+        # a repayment whose fee was more than its interest is a small minus, so P2P interest adds up as on the holding
+        if kind and (value > 0.005 or (t["type"] == d.REPAYMENT and value < -0.005)):
             rows.append({"id": i["id"], "date": day, "name": i["name"], "member": ctx.member(i["owner"]), "kind": kind,
                          "amount": _r(value), "taxable": "No" if (i.get("tax_class") == d.TAX_EXEMPT) else "Yes"})
     rows.sort(key=lambda r: r["date"], reverse=True)

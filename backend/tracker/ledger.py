@@ -429,8 +429,10 @@ class Ledger:
                 raise ValidationError("bonus shares received are required" if t["type"] == d.BONUS
                                       else "split ratio is required (new shares for each old share)")
             t["amount"] = 0.0
-        if t["type"] == d.REPAYMENT and t.get("principal") is not None and t["principal"] > t["amount"] + 0.005:
-            raise ValidationError("principal cannot exceed the amount credited")
+        # a platform fee larger than the interest leaves the cash below the principal, by no more than that fee
+        if t["type"] == d.REPAYMENT and t.get("principal") is not None \
+                and t["principal"] > t["amount"] + max(t.get("fees") or 0.0, 0.0) + 0.011:
+            raise ValidationError("principal cannot exceed the amount credited plus the platform fee")
         if t["type"] in (d.FX_IN, d.FX_OUT) and not t.get("amount_fc"):
             raise ValidationError("USD amount is required")
         if check_holdings and ac in d.UNITISED and t["type"] == d.SELL:

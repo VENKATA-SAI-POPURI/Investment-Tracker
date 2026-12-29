@@ -2,7 +2,8 @@
 (loan-level summary of everything received so far, one file per lending type: Manual or Lumpsum).
 
 Repayments in the ledger record the cash sent to the bank: amount = principal + interest − fees, so
-`interest` (amount − principal) is already after fees and `fees` is kept for reference only."""
+`interest` (amount − principal) is already after fees and `fees` is kept for reference only. When a repayment
+carries less interest than the fee, the cash is below the principal and that interest is a small loss."""
 from __future__ import annotations
 
 import io
@@ -213,6 +214,9 @@ def reconcile(reports: list[dict], loans: dict[str, dict], posted: dict[int, dic
             "details": details, "review": review, "overdue": overdue}
 
 
+FEE_ROUNDING = 0.011   # the report rounds each figure to the paisa
+
+
 def _repayment(r: dict, done: dict, floor: str | None, today: date) -> dict | None:
     """The part of a loan's receipts not yet in the ledger, dated on closure, else on the latest EMI due
     (else the report date), and never before what is already recorded."""
@@ -225,8 +229,10 @@ def _repayment(r: dict, done: dict, floor: str | None, today: date) -> dict | No
         return {"problem": f"The report shows less received (principal ₹{r['principal']:,.2f}, net ₹{r['net']:,.2f}) "
                            f"than the app has recorded (₹{done.get('principal', 0):,.2f}, ₹{done.get('amount', 0):,.2f})"}
     dp, df = max(dp, 0.0), max(df, 0.0)
-    if dp > da + 0.005:
-        return {"problem": f"₹{dp:,.2f} of new principal but only ₹{da:,.2f} more cash received — check this loan's repayments"}
+    # Cash below the principal is genuine when the new fees cover the gap (the interest was less than the fee)
+    if dp > da + 0.005 and (da < 0.01 or dp > da + df + FEE_ROUNDING):
+        return {"problem": f"₹{dp:,.2f} of new principal but only ₹{da:,.2f} more cash received, and the ₹{df:,.2f} of new "
+                           f"fees on the report doesn't explain the gap. Check this loan's repayments"}
     as_of = r.get("as_of") or today.isoformat()
     when = r.get("closed_on") or last_emi_due(r.get("first_emi"), r.get("tenure") or 1, as_of) or as_of
     when = max(when, floor or when)

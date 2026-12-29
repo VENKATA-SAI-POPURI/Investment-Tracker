@@ -8,11 +8,11 @@ import { GROUPS, day, folio, grew, group, hidden, holds, money, monthsSince, num
 import { IconComponent } from '../parts/icon.component';
 
 type SortKey = 'value' | 'name' | 'invested' | 'gain' | 'xirr' | 'day';
-type Tab = 'all' | 'mf' | 'demat' | 'other';
-const TABS: { key: Tab; name: string }[] = [{ key: 'all', name: 'All' }, { key: 'mf', name: 'Mutual funds' }, { key: 'demat', name: 'Demat' }, { key: 'other', name: 'Other' }];
+/** One group's part of the table: its heading's figures and the rows under it. */
+interface Section { key: GroupKey; name: string; color: string; rows: Position[]; share: number | null; put: number | null; /** put in is after money that came back, so it is less than the rows add up to */ net: boolean; value: number; gain: number; day: number; xirr: number | null; open: boolean; }
+/** A group with more rows than this starts folded, so forty small loans don't bury the rest. */
+const LONG = 10;
 
-/** Which sub-tab a holding sits in: funds from a CAS, anything with a ticker in a demat account, the rest. */
-const tabOf = (p: Position): Tab => p.asset_class === 'mutual_fund' ? 'mf' : (p.asset_class === 'equity' || p.asset_class === 'commodity') && p.symbol ? 'demat' : 'other';
 /** RELIANCE.NS → RELIANCE; EMBASSY-RR → EMBASSY. */
 const ticker = (sym: string) => sym.split('.')[0].replace(/-(RR|IV|BE|BZ|SM|ST)$/, '');
 /** "HDFC Bank FD" → "HDFC Bank"; a name with no such suffix tells us nothing about the bank. */
@@ -20,7 +20,7 @@ const bankOf = (name: string) => { const b = name.replace(/\s*(fixed deposit|fd)
 const tier = (c: string) => /^tier/i.test(c) ? c : `Tier ${c}`;
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Everything held, as one table: filter by kind and group, search, sort by any column, open a row for its story. */
+/** Everything held, split by group with a total for each: pick one group, search, sort by any column, open a row for its story. */
 @Component({
   selector: 'page-holdings',
   standalone: true,
@@ -50,17 +50,22 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
         </div>
       </div>
       <div class="filters">
-        <div class="seg tabs" role="group" aria-label="Kind of holding">
-          @for (t of tabs(); track t.key) { <button [class.on]="tab() === t.key" [attr.aria-pressed]="tab() === t.key" (click)="setTab(t.key)">{{ t.name }}</button> }
+        <div class="seg tabs" role="group" aria-label="Group to show">
+          <button [class.on]="!only()" [attr.aria-pressed]="!only()" (click)="pick(null)">All</button>
+          @for (g of groupsHeld(); track g.key) { <button [class.on]="only() === g.key" [attr.aria-pressed]="only() === g.key" (click)="pick(g.key)"><i class="dot" [style.background]="g.color"></i>{{ g.name }} <small>{{ g.count }}</small></button> }
         </div>
-        <select class="in by" aria-label="Show one group or goal" (change)="choosePart($any($event.target).value)">
-          <option value="" [selected]="!only() && !goal()">Every group</option>
-          <optgroup label="Groups">@for (g of groupsHeld(); track g.key) { <option [value]="'g:' + g.key" [selected]="only() === g.key">{{ g.name }}</option> }</optgroup>
-          @if (goalNames().length) { <optgroup label="Goals">@for (n of goalNames(); track n) { <option [value]="'n:' + n" [selected]="goal() === n">{{ n }}</option> }</optgroup> }
-        </select>
+        <div class="more">
+          @if (!only()) { <button class="txt" (click)="flat.set(!flat())">{{ flat() ? 'Split by group' : 'Show as one list' }}</button> }
+          @if (goalNames().length) {
+            <select class="in by" aria-label="Show the holdings for one goal" (change)="goal.set($any($event.target).value || null)">
+              <option value="" [selected]="!goal()">Every goal</option>
+              @for (n of goalNames(); track n) { <option [value]="n" [selected]="goal() === n">{{ n }}</option> }
+            </select>
+          }
+        </div>
       </div>
       <div class="table-wrap">
-        <table class="grid">
+        <table class="grid" [class.split]="split()">
           <thead><tr>
             <th class="nm"><button (click)="sortBy('name')">Holding @if (sort() === 'name') { <app-icon [name]="desc() ? 'chevronDown' : 'chevronUp'" [size]="12" /> }</button></th>
             <th class="r hide-sm">Units</th>
@@ -70,8 +75,20 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
             <th class="r hide-sm"><button (click)="sortBy('day')">Today @if (sort() === 'day') { <app-icon [name]="desc() ? 'chevronDown' : 'chevronUp'" [size]="12" /> }</button></th>
             <th class="r"><button (click)="sortBy('xirr')">A year @if (sort() === 'xirr') { <app-icon [name]="desc() ? 'chevronDown' : 'chevronUp'" [size]="12" /> }</button></th>
           </tr></thead>
+          @for (s of sections(); track s.key) {
           <tbody>
-            @for (p of shown(); track p.id) {
+            @if (split()) {
+              <tr class="grp">
+                <th scope="rowgroup" class="nm"><button (click)="toggle(s)" [attr.aria-expanded]="s.open"><app-icon [name]="s.open ? 'chevronDown' : 'chevronRight'" [size]="16" /><i class="dot" [style.background]="s.color"></i><span><b>{{ s.name }}</b><small>{{ tally(s.rows) }}@if (s.share !== null) { <span class="hide-sm"> · {{ num(s.share, s.share < 1 ? 1 : 0) }}% of all</span> }</small></span></button></th>
+                <td class="r hide-sm"></td>
+                <td class="r hide-sm">{{ s.put === null ? '–' : money(s.put) }}@if (s.net) { <small title="What you put in, less what has already come back to you. The rows below show the full amount put in.">less money back</small> }</td>
+                <td class="r"><b>{{ money(s.value) }}</b><small class="only-sm" [class.bad]="s.gain < -0.5">{{ signed(s.gain) }}</small></td>
+                <td class="r hide-sm" [class.bad]="s.gain < -0.5">{{ money(s.gain) }}@if (s.put) { <small>{{ pct(s.gain / s.put * 100) }}</small> }</td>
+                <td class="r hide-sm" [class.bad]="s.day < 0" [class.good]="s.day > 0">{{ s.day ? money(s.day) : '–' }}</td>
+                <td class="r" [class.bad]="(s.xirr ?? 0) < 0">{{ pct(s.xirr) }}</td>
+              </tr>
+            }
+            @if (s.open) { @for (p of s.rows; track p.id) {
               <tr>
                 <td class="nm"><a class="name" [routerLink]="p.id > 0 ? ['/h', p.id] : null"><i class="dot" [style.background]="group(p.group).color"></i>
                   <span><b>{{ p.name }}</b><small>{{ line(p) }}@if (goals(p).length) { <span class="for" [title]="goalTitle(p)"> · for {{ goalText(p) }}</span> }</small>
@@ -86,8 +103,9 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
                 <td class="r hide-sm" [class.bad]="p.day_change < 0" [class.good]="p.day_change > 0">{{ p.day_change ? money(p.day_change) : '–' }}@if (p.has_price && p.day_change) { <small>{{ plus(p.day_change) }}{{ pct(dayPct(p), 2) }}</small> }</td>
                 <td class="r" [class.bad]="(p.xirr ?? 0) < 0">{{ pct(p.xirr) }}</td>
               </tr>
-            } @empty { <tr><td colspan="7"><p class="empty">{{ filtered() ? 'Nothing matches that.' : 'Nothing held here yet.' }}</p></td></tr> }
+            } }
           </tbody>
+          } @empty { <tbody><tr><td colspan="7"><p class="empty">{{ filtered() ? 'Nothing matches that.' : 'Nothing held here yet.' }}</p></td></tr></tbody> }
           @if (shown().length > 1) {
             <tfoot><tr><td>{{ tally(shown()) }}</td><td class="hide-sm"></td><td class="r hide-sm">{{ filtered() && !shown().some(isCash) ? money(sum().invested) : '' }}</td><td class="r">{{ money(sum().value) }}</td><td class="r hide-sm" [class.bad]="sum().gain < 0">{{ money(sum().gain) }}</td><td class="r hide-sm">{{ money(sum().day) }}</td><td></td></tr></tfoot>
           }
@@ -143,7 +161,11 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
     .find app-icon { position: absolute; left: 12px; } .find .in { padding-left: 36px; min-height: 42px; font-size: 15px; }
     .tools .btn.sm { min-height: 42px; white-space: nowrap; }
     .filters { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
-    .by { width: auto; min-width: 180px; min-height: 42px; font-size: 15px; }
+    .by { width: auto; min-width: 150px; min-height: 42px; font-size: 15px; } .more { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+    .seg.tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; } .seg.tabs button { display: inline-flex; align-items: center; gap: 7px; flex: none; } .seg.tabs .on { background: color-mix(in oklab, var(--accent) 22%, var(--glass)); } .seg.tabs small { color: var(--muted); font-size: inherit; font-weight: 500; }
+    table.grid tr.grp > * { background: color-mix(in oklab, var(--accent) 8%, transparent); border-bottom: 1px solid var(--line); font-weight: 600; } table.grid tr.grp th { padding: 4px 10px; letter-spacing: 0; text-transform: none; white-space: normal; font-size: 15px; color: var(--text); }
+    table.split tbody tr:not(.grp) .name { padding-left: 26px; }
+    tr.grp button { width: 100%; min-height: 48px; gap: 10px; text-align: left; } tr.grp button > span { display: grid; min-width: 0; } tr.grp button b { font-weight: 700; } tr.grp button small { font-size: 14px; font-weight: 500; color: var(--muted); } tr.grp td small { font-weight: 500; }
     table.grid td.nm, table.grid th.nm { width: 100%; max-width: 0; }
     .name { display: flex; align-items: center; gap: 10px; min-height: 44px; } .name > span { display: grid; min-width: 0; } .name b { font-weight: 600; } .name small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .for { color: var(--accent); } .name .lock { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); } .only-sm { display: none; }
@@ -152,8 +174,8 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
     .decide > div { flex-wrap: wrap; } .decide .l { flex: 1 1 200px; } .decide .kind { width: auto; min-width: 150px; } .acts { display: inline-flex; gap: 8px; flex: none; }
     .ok { display: flex; align-items: center; gap: 8px; color: var(--good); font-weight: 600; margin: 8px 0; }
     .notice.bad { margin-top: 12px; }
-    @media (max-width: 640px) { .hide-sm { display: none; } table.grid td small.only-sm { display: block; } td:first-child { min-width: 150px; } table.grid th, table.grid td { padding-left: 6px; padding-right: 6px; } td small.good, td small.bad { font-size: 14px; } .panel-head { flex-direction: column; align-items: stretch; } .tools { justify-content: flex-start; gap: 6px; } .tools .btn.sm { flex: 1 1 auto; padding: 0 10px; } .find { width: 100%; }
-      .tools .btn.sm, .find .in, .by { min-height: 44px; } .by { width: 100%; } .seg.tabs { width: 100%; } .seg.tabs button { flex: 1 1 auto; min-height: 44px; padding: 0 8px; } .acts .btn.sm { min-height: 44px; } }
+    @media (max-width: 640px) { .hide-sm { display: none; } table.split tbody tr:not(.grp) .name { padding-left: 0; } table.grid tr.grp th { padding: 4px 6px; } tr.grp button { gap: 8px; } table.grid td small.only-sm { display: block; } td:first-child { min-width: 150px; } table.grid th, table.grid td { padding-left: 6px; padding-right: 6px; } td small.good, td small.bad { font-size: 14px; } .panel-head { flex-direction: column; align-items: stretch; } .tools { justify-content: flex-start; gap: 6px; } .tools .btn.sm { flex: 1 1 auto; padding: 0 10px; } .find { width: 100%; }
+      .tools .btn.sm, .find .in, .by { min-height: 44px; } .more { width: 100%; justify-content: space-between; } .more .txt { min-height: 44px; } .more .by { flex: 1; min-width: 0; max-width: 200px; } .seg.tabs { width: 100%; } .seg.tabs button { min-height: 44px; padding: 0 12px; } .acts .btn.sm { min-height: 44px; } }
   `],
 })
 export class HoldingsComponent {
@@ -162,9 +184,10 @@ export class HoldingsComponent {
   auth = inject(AuthService);
   money = money; pct = pct; num = num; some = some; holds = holds; grew = grew; group = group; plain = plain;
   q = signal('');
-  tab = signal<Tab>('all');
   only = signal<GroupKey | null>(null);
   goal = signal<string | null>(null);
+  flat = signal(false);
+  private flips = signal<Partial<Record<GroupKey, boolean>>>({});
   sort = signal<SortKey>('value');
   desc = signal(true);
   old = signal(false);
@@ -179,17 +202,18 @@ export class HoldingsComponent {
   /** "13 holdings and 1 wallet": money waiting is counted apart from what is held. */
   tally = (ps: Position[]) => { const c = ps.filter(this.isCash).length, h = ps.length - c; return [(h || !c) && some(h, 'holding'), c && some(c, 'wallet')].filter(Boolean).join(' and '); };
   past = computed(() => this.data.positions().filter(p => !p.is_open && p.id > 0).sort((a, b) => b.value - a.value));
-  tabs = computed(() => TABS.filter(t => t.key === 'all' || this.open().some(p => tabOf(p) === t.key)));
-  inTab = computed(() => { const t = this.tab(); return t === 'all' ? this.open() : this.open().filter(p => tabOf(p) === t); });
-  private groupsOf = (ps: Position[]) => (Object.keys(GROUPS) as GroupKey[]).map(k => ({ key: k, ...GROUPS[k], count: ps.filter(p => p.group === k).length })).filter(g => g.count);
-  groupsHeld = computed(() => this.groupsOf(this.inTab()));
-  filtered = computed(() => !!(this.q().trim() || this.only() || this.goal() || this.tab() !== 'all'));
-  heading = computed(() => this.goal() ? 'For ' + this.goal() : this.only() ? GROUPS[this.only()!].name : this.tab() === 'all' ? 'All holdings' : TABS.find(t => t.key === this.tab())!.name);
+  /** The rows of the group picked, or of every group. */
+  inGroup = computed(() => { const k = this.only(); return k ? this.open().filter(p => p.group === k) : this.open(); });
+  /** The groups with anything in them, largest first; each counts its holdings, not its wallet. */
+  groupsHeld = computed(() => (Object.keys(GROUPS) as GroupKey[]).map(k => { const ps = this.open().filter(p => p.group === k); return { key: k, ...GROUPS[k], count: ps.filter(p => !this.isCash(p)).length || ps.length, value: this.add(ps).value }; }).filter(g => g.count).sort((a, b) => b.value - a.value));
+  private narrowed = computed(() => !!(this.q().trim() || this.goal()));
+  filtered = computed(() => this.narrowed() || !!this.only());
+  heading = computed(() => [this.only() ? GROUPS[this.only()!].name : this.goal() ? '' : 'All holdings', this.goal() && 'for ' + this.goal()].filter(Boolean).join(' ').replace(/^f/, 'F'));
   shown = computed(() => {
-    const q = this.q().trim().toLowerCase(), k = this.only(), s = this.sort(), d = this.desc() ? -1 : 1, n = this.goal();
+    const q = this.q().trim().toLowerCase(), s = this.sort(), d = this.desc() ? -1 : 1, n = this.goal();
     const key = (p: Position): number | string => s === 'name' ? p.name.toLowerCase() : s === 'invested' ? p.invested : s === 'gain' ? p.total_return : s === 'xirr' ? (p.xirr ?? -Infinity) : s === 'day' ? p.day_change : p.value;
     const hit = (p: Position) => { const names = this.goals(p).map(g => g.name); return [p.name, p.symbol, folio(p.notes), p.platform, p.category, ...names].some(x => (x ?? '').toLowerCase().includes(q)); };
-    return this.inTab().filter(p => (!k || p.group === k) && (!n || this.goals(p).some(g => g.name === n)) && (!q || hit(p)))
+    return this.inGroup().filter(p => (!n || this.goals(p).some(g => g.name === n)) && (!q || hit(p)))
       .sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * d; });
   });
   private add = (ps: Position[]) => ps.reduce((t, p) => ({ value: t.value + p.value, invested: t.invested + p.invested, gain: t.gain + p.total_return, day: t.day + p.day_change }), { value: 0, invested: 0, gain: 0, day: 0 });
@@ -197,15 +221,29 @@ export class HoldingsComponent {
   total = computed(() => { const t = this.data.overview()?.totals; return t ? { value: t.value, invested: t.put_in, gain: t.gain, day: t.day_change ?? 0 } : this.add(this.open()); });
   sum = computed(() => this.add(this.shown()));
 
+  /** Headings are drawn when several groups are on the page and the owner hasn't asked for one plain list. */
+  split = computed(() => !this.only() && !this.flat());
+  /** The rows under their groups. A whole group shows the Dashboard's figures for it; a searched one adds up what is left. */
+  sections = computed((): Section[] => {
+    const rows = this.shown();
+    if (!rows.length) return [];
+    if (!this.split()) return [{ key: 'others', name: '', color: '', rows, share: null, put: null, net: false, value: 0, gain: 0, day: 0, xirr: null, open: true }];
+    const whole = !this.narrowed(), book = this.data.overview()?.groups ?? [], flips = this.flips();
+    return this.groupsHeld().map(g => {
+      const mine = rows.filter(p => p.group === g.key), t = this.add(mine), b = whole ? book.find(x => x.key === g.key) : undefined;
+      return { key: g.key, name: g.name, color: g.color, rows: mine, share: b?.pct ?? null, put: b ? b.put_in : mine.some(this.isCash) ? null : t.invested, net: !!b && !mine.some(this.isCash) && t.invested - b.put_in > 1, value: b?.value ?? t.value, gain: b?.gain ?? t.gain, day: b?.day_change ?? t.day,
+        xirr: b?.xirr ?? null, open: !whole || (flips[g.key] ?? mine.length <= LONG) };
+    }).filter(s => s.rows.length);
+  });
+  toggle(s: Section) { this.flips.update(f => ({ ...f, [s.key]: !s.open })); }
+
   /** Splits, bonuses and dividends still waiting for a yes or no. */
   corp = computed(() => { const e = this.data.expected(); return [...e.due, ...e.coming].filter(x => x.kind === 'split' || x.kind === 'dividend'); });
   dups = computed(() => this.data.more()?.checks.find(c => c.id === 'duplicates') ?? null);
 
   sortBy(k: SortKey) { if (this.sort() === k) this.desc.set(!this.desc()); else { this.sort.set(k); this.desc.set(k !== 'name'); } }
-  setTab(t: Tab) { this.tab.set(t); if (this.only() && !this.groupsHeld().some(g => g.key === this.only())) this.only.set(null); if (this.goal() && !this.goalNames().includes(this.goal()!)) this.goal.set(null); }
-  /** One picker for a group or a goal: "g:" and a group's key, "n:" and a goal's name, or nothing for all. */
-  choosePart(v: string) { this.only.set(v.startsWith('g:') ? v.slice(2) as GroupKey : null); this.goal.set(v.startsWith('n:') ? v.slice(2) : null); }
-  goalNames = computed(() => [...new Set(this.inTab().flatMap(p => this.goals(p).map(g => g.name)))].sort());
+  pick(k: GroupKey | null) { this.only.set(k); if (this.goal() && !this.goalNames().includes(this.goal()!)) this.goal.set(null); }
+  goalNames = computed(() => [...new Set(this.inGroup().flatMap(p => this.goals(p).map(g => g.name)))].sort());
   /** The owner, named only when it is somebody else. */
   who(owner: string) { return owner.toLowerCase() !== this.auth.user()?.email.toLowerCase() && this.auth.canSwitch() && !this.auth.member() && this.auth.members().length > 1 ? `, ${this.auth.nameOf(owner)}` : ''; }
 

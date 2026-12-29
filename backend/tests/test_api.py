@@ -279,6 +279,61 @@ def test_lenden_reports_reconcile_on_net_cash(client):
     assert again["overdue"] == [{"loan_id": "LOA-B", "ref": "P2P-002", "dpd": "1-30"}]
 
 
+def _manual_loan(principal, interest, fee, net, status="ACTIVE", closed="—"):
+    return ("Manual", "Personal Loan", "11", "LOA-A", "Monthly", "02/01/2026", "01/02/2026", 1000, 40, 3, 750, status, "0",
+            principal + interest, principal, interest, 0, fee, 0, 0, net, "—", "—", 1000 - principal, 0, closed)
+
+
+def test_lenden_records_a_repayment_whose_fee_is_more_than_its_interest(client):
+    h = auth(USER, "user")
+    loan = client.post("/api/p2p/loans", headers=h, json={"ref2": "LOA-A", "date": "2026-01-02", "amount": 1000, "tenure_months": 3}).json
+    client.post("/api/transactions", headers=h, json={"instrument_id": loan["id"], "type": "REPAYMENT", "date": "2026-02-01",
+                                                       "amount": 360, "principal": 333.33, "fees": 3})
+    # since then: ₹30.48 principal, no interest, ₹0.26 more fee, so ₹30.22 of cash
+    files = [{"name": "r.xlsx", "file_data": _xlsx(_investment_report([_manual_loan(363.81, 29.67, 3.26, 390.22)]))}]
+    p = client.post("/api/p2p/import/preview", headers=h, json={"files": files}).json
+    assert p["review"] == []
+    (rp,) = p["repayments"]
+    assert (rp["amount"], rp["principal"], rp["fees"], rp["interest"]) == (30.22, 30.48, 0.26, -0.26)
+    done = client.post("/api/p2p/import/commit", headers=h, json=p).json
+    assert done["repayments"] == 1 and done["errors"] == []
+    pos = next(x for x in client.get("/api/portfolio", headers=h).json["positions"] if x["id"] == loan["id"])
+    assert pos["principal_repaid"] == 363.81 and pos["outstanding"] == 636.19 and pos["interest"] == 26.41 and pos["fees"] == 3.26
+    # nothing left on a second import, and the entry can still be corrected without retyping the fee
+    again = client.post("/api/p2p/import/preview", headers=h, json={"files": files}).json
+    assert again["repayments"] == [] and again["review"] == []
+    t = next(t for t in client.get("/api/transactions", headers=h).json if t["type"] == "REPAYMENT" and t["amount"] == 30.22)
+    assert client.put(f"/api/transactions/{t['id']}", headers=h, json={"notes": "checked"}).status_code == 200
+    steps = client.get(f"/api/trace/txn/{t['id']}", headers=h).json["steps"]
+    assert "fee was more than the interest" in next(s for s in steps if s["key"] == "split")["text"]
+    # dated 1 April, so it is alone in the new tax year: the loss counts for nothing there, and last year keeps its own
+    assert t["date"] == "2026-04-01"
+    taxes = client.get("/api/start/more", headers=h).json["taxes"]
+    assert taxes["FY2025-26"]["income"]["p2p_interest"] == 26.67 and taxes["FY2026-27"]["income"]["p2p_interest"] == 0
+
+
+def test_lenden_still_asks_when_the_fee_does_not_explain_the_gap(client):
+    h = auth(USER, "user")
+    loan = client.post("/api/p2p/loans", headers=h, json={"ref2": "LOA-A", "date": "2026-01-02", "amount": 1000, "tenure_months": 3}).json
+    client.post("/api/transactions", headers=h, json={"instrument_id": loan["id"], "type": "REPAYMENT", "date": "2026-02-01",
+                                                       "amount": 360, "principal": 333.33, "fees": 3})
+    files = [{"name": "r.xlsx", "file_data": _xlsx(_investment_report([_manual_loan(363.81, 25.0, 3.26, 385.55)]))}]
+    p = client.post("/api/p2p/import/preview", headers=h, json={"files": files}).json
+    assert p["repayments"] == [] and "doesn't explain the gap" in p["review"][0]["message"]
+    bad = client.post("/api/transactions", headers=h, json={"instrument_id": loan["id"], "type": "REPAYMENT", "date": "2026-03-01",
+                                                             "amount": 90, "principal": 100, "fees": 2})
+    assert bad.status_code == 400 and "platform fee" in bad.json["error"]
+
+
+def test_a_p2p_fee_loss_does_not_reduce_tax_on_other_income(client):
+    h = auth(USER, "user")
+    loan = client.post("/api/p2p/loans", headers=h, json={"ref2": "LOA-A", "date": "2026-04-02", "amount": 1000, "tenure_months": 3}).json
+    client.post("/api/transactions", headers=h, json={"instrument_id": loan["id"], "type": "REPAYMENT", "date": "2026-05-01",
+                                                       "amount": 99, "principal": 100, "fees": 1})
+    tax = client.get("/api/start/more", headers=h).json["taxes"]["FY2026-27"]
+    assert tax["income"]["p2p_interest"] == 0 and tax["income_total"] == 0 and tax["estimate"]["income_tax"] == 0
+
+
 def test_lenden_flags_reports_showing_less_than_recorded(client):
     h = auth(USER, "user")
     loan = client.post("/api/p2p/loans", headers=h, json={"ref2": "LOA-A", "date": "2026-01-02", "amount": 1000,

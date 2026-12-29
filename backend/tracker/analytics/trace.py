@@ -149,6 +149,11 @@ def trace_txn(t: dict, inst: dict, inst_txns: list[dict], port: dict, linked_cas
         if principal is None:
             steps.append(_step("split", "Principal and interest", "No split saved: the app assumes an equal share of the loan "
                                "as principal", tone="warn", icon="pieChart", code="analytics/portfolio.py · _p2p_position"))
+        elif _f(principal) > amt + 0.005:
+            lost = _f(principal) - amt
+            steps.append(_step("split", "Principal and fee", f"{_inr(_f(principal))} principal back · {_inr(lost)} lost, because the "
+                               "platform fee was more than the interest", formula=f"{_inr(amt)} − {_inr(_f(principal))} = −{_inr(lost)}",
+                               icon="pieChart", code="analytics/portfolio.py · _p2p_position"))
         else:
             steps.append(_step("split", "Principal and interest", f"{_inr(_f(principal))} principal back · {_inr(amt - _f(principal))} interest",
                                formula=f"{_inr(amt)} − {_inr(_f(principal))} = {_inr(amt - _f(principal))} interest",

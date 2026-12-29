@@ -53,7 +53,7 @@ export const FAQ: FaqSection[] = [
     ] },
     { q: 'How are EPF, PPF, fixed deposits and P2P loans valued?', a: [
       "EPF and PPF: contributions plus the interest credited, plus the interest earned since the last credit, worked out month by month the way EPFO and the PPF rules do it (a contribution earns from the next month; a PPF deposit by the 5th earns that month), at each year's declared rate.",
-      "A fixed deposit compounds quarterly from each deposit up to its maturity date, and a payout clears the interest earned so far. A P2P loan is worth the principal still outstanding; a defaulted loan is written down to the share you expect back, set in Settings.",
+      "A fixed deposit compounds quarterly from each deposit up to its maturity date, and a payout clears the interest earned so far. A P2P loan is worth the principal still outstanding; a defaulted loan is written down to the share you expect back, set in Settings. When a repayment's platform fee is more than its interest, the cash you get is a little below the principal, and the app records that as a small loss.",
     ] },
   ] },
 

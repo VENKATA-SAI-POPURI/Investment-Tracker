@@ -642,10 +642,10 @@ def p2p_import_preview():
 
 def _repayment_txn(r: dict, note: str) -> dict:
     amount, principal = round(float(r.get("amount") or 0), 2), round(float(r.get("principal") or 0), 2)
-    if amount <= 0 or principal < 0 or principal > amount + 0.005:
+    fees = round(max(float(r.get("fees") or 0), 0), 2)
+    if amount <= 0 or principal < 0 or principal > amount + fees + 0.011:
         raise ValidationError("amounts don't add up")
-    return {"type": d.REPAYMENT, "date": r.get("date"), "amount": amount, "principal": principal,
-            "fees": round(max(float(r.get("fees") or 0), 0), 2), "notes": note}
+    return {"type": d.REPAYMENT, "date": r.get("date"), "amount": amount, "principal": principal, "fees": fees, "notes": note}
 
 
 @bp.post("/p2p/import/commit")

@@ -258,6 +258,8 @@ def compute_tax(portfolio: dict, txns: list[dict], instruments: list[dict], fy: 
         income[INCOME_KEY[e["kind"]]] += e["gross"]
     cut_abroad = sum(e["cut_abroad"] for e in income_entries)   # US tax already taken from dividends: the whole dividend is income here, and that tax is set off
     tds_credit = sum(e["tds"] for e in income_entries)
+    if income.get("p2p_interest", 0.0) < 0:
+        income["p2p_interest"] = 0.0        # P2P fees above the year's interest don't cut the tax on other income
     income_total = sum(income.values())
     income_tax = income_total * slab_rate
     cg_tax = tax
