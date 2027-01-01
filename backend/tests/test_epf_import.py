@@ -72,7 +72,7 @@ def test_epf_import_api_creates_one_holding_and_skips_repeats(client, monkeypatc
     assert pv.status_code == 200, pv.json
     assert pv.json["new_count"] == 6 and pv.json["account"] is None and all(s["check"]["ok"] for s in pv.json["statements"])
     res = client.post("/api/import/epf/commit", headers=h, json={"files": files}).json
-    assert res == {"imported": 6, "skipped": 0, "balance": 45700}
+    assert res == {"imported": 6, "skipped": 0, "replaced": 0, "balance": 45700}
     (epf,) = [p for p in client.get("/api/portfolio", headers=h).json["positions"] if p["asset_class"] == "epf"]
     assert epf["interest_credited"] == 1500 and epf["value"] >= 45700
     again = client.post("/api/import/epf/preview", headers=h, json={"files": files}).json

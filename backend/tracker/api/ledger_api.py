@@ -7,6 +7,7 @@ from flask import Blueprint, current_app, g, jsonify, request
 
 from .. import domain as d
 from .. import prices as px
+from .. import smart
 from ..analytics.portfolio import EPF_DEFAULT_RATE, run_fifo
 from ..importers import cas_import, csv_import, epf_passbook, lenden, tradebook
 from ..ledger import TXN_FIELDS, ValidationError, _clean, _num
@@ -297,17 +298,13 @@ def tradebook_commit():
 
 # ── EPF passbook import ──
 
-def _epf_key(t: dict) -> tuple:
-    return (str(t["date"])[:10], t["type"], round(float(t["amount"] or 0)))
-
-
 def _epf_account(insts: list[dict], uan: str | None) -> dict | None:
-    """The EPF holding for this UAN, or the only EPF holding when it has no UAN yet."""
-    epf = [i for i in insts if i["asset_class"] == d.EPF]
+    """The EPF holding for this UAN, or the only EPF holding when it has no UAN yet. A PPF account is never it."""
+    epf = [i for i in insts if i["asset_class"] == d.EPF and (i.get("category") or "").lower() != d.CAT_PPF]
     return next((i for i in epf if uan and i.get("ref2") == uan), None) or (epf[0] if len(epf) == 1 and not epf[0].get("ref2") else None)
 
 
-def _epf_plan() -> tuple[dict, dict | None, set]:
+def _epf_plan() -> tuple[dict, dict | None]:
     files = body().get("files") or []
     if not files:
         raise ValidationError("No file uploaded")
@@ -322,22 +319,27 @@ def _epf_plan() -> tuple[dict, dict | None, set]:
             raise ValidationError(f"{name}: {e}")
         except Exception as e:  # noqa: BLE001
             raise ValidationError(f"{name}: could not read the PDF ({e})")
+    data = L().load(g.scope)
+    uan = next((s["uan"] for s in statements if s["uan"]), None)
+    inst = _epf_account(data["instruments"], uan)
+    held = [t for t in data["transactions"] if inst and t["instrument_id"] == inst["id"]]
+    # months confirmed from the reminders give way to the real entry
+    guesses = smart.covered_guesses([dict(t, asset_class=d.EPF) for t in held],
+                                    [dict(e, type=d.BUY) for s in statements for e in s["entries"] if e["kind"] == "contribution"])
     try:
-        plan = epf_passbook.plan(statements)
+        plan = epf_passbook.plan(statements, [t for t in held if t["id"] not in guesses])
     except ValueError as e:
         raise ValidationError(str(e))
-    data = L().load(g.scope)
-    inst = _epf_account(data["instruments"], plan["uan"])
-    have = {_epf_key(t) for t in data["transactions"] if inst and t["instrument_id"] == inst["id"]}
-    return plan, inst, have
+    gone = {t["id"]: t for t in held}
+    plan["remove"] = sorted({*plan["remove"], *guesses})
+    plan["removed"] = [{k: gone[i].get(k) for k in ("id", "date", "type", "amount", "notes", "source")} for i in plan["remove"]]
+    return plan, inst
 
 
 @bp.post("/import/epf/preview")
 @write_required
 def epf_preview():
-    plan, inst, have = _epf_plan()
-    for t in plan["transactions"]:
-        t["duplicate"] = _epf_key(t) in have
+    plan, inst = _epf_plan()
     plan["account"] = {"id": inst["id"], "name": inst["name"]} if inst else None
     plan["new_count"] = sum(1 for t in plan["transactions"] if not t["duplicate"])
     return jsonify(plan)
@@ -346,10 +348,10 @@ def epf_preview():
 @bp.post("/import/epf/commit")
 @write_required
 def epf_commit():
-    plan, inst, have = _epf_plan()  # re-read the files rather than trust amounts sent back
-    fresh = [t for t in plan["transactions"] if _epf_key(t) not in have]
+    plan, inst = _epf_plan()  # re-read the files rather than trust amounts sent back
+    fresh = [t for t in plan["transactions"] if not t["duplicate"]]
     txns = [{"type": t["type"], "date": t["date"], "amount": t["amount"], "notes": t["notes"]} for t in fresh]
-    if txns:
+    if txns or plan["remove"]:
         if inst:
             entry = {"instrument": inst, "txns": txns, "source": "import:epf"}
         else:
@@ -357,8 +359,9 @@ def epf_commit():
                                         "ref": f"epf:{plan['uan'] or 'account'}", "ref2": plan["uan"],
                                         "notes": f"UAN {plan['uan']}" if plan["uan"] else None},
                      "txns": txns, "source": "import:epf"}
-        L().bulk_add(g.owner, [entry], check_holdings=False)
-    return jsonify({"imported": len(txns), "skipped": len(plan["transactions"]) - len(txns), "balance": plan["closing_balance"]})
+        L().bulk_add(g.owner, [entry] if txns else [], check_holdings=False, remove_txns=plan["remove"])
+    return jsonify({"imported": len(txns), "skipped": len(plan["transactions"]) - len(txns), "replaced": len(plan["remove"]),
+                    "balance": plan["closing_balance"]})
 
 
 # ── CAS (consolidated account statement) import ──

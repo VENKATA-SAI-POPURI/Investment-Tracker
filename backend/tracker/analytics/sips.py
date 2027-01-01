@@ -89,7 +89,7 @@ def _in_month(y: int, m: int, dom: int) -> date:
 
 
 def _plain_buy(t: dict) -> bool:
-    return t.get("type") == d.BUY and not t.get("kind")
+    return t.get("type") == d.BUY and not t.get("kind") and not d.carried_money(t)
 
 
 def _gap(plan: dict) -> tuple[int, int]:

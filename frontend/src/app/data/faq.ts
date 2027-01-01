@@ -72,7 +72,7 @@ export const FAQ: FaqSection[] = [
       "The app matches the tradebook against what it already holds, splits a combined row when the totals agree exactly, and leaves anything it cannot explain for you to decide. It cannot see what the tradebook does not list: dividends, bonuses and splits are asked about separately.",
     ] },
     { q: 'How does the EPF passbook import work?', a: [
-      "Upload one passbook PDF per member ID and financial year. Contributions become contributions, withdrawals withdrawals, and the 31 March interest a credit; employee and employer shares are kept, the pension share is a separate scheme and left out. The app keeps one EPF holding per UAN.",
+      "Upload one passbook PDF per member ID and financial year. Contributions become contributions, withdrawals withdrawals, and the 31 March interest a credit; employee and employer shares are kept, the pension share is a separate scheme and left out. The app keeps one EPF holding per UAN. You can upload the years together or one at a time, in any order: each passbook's opening balance is checked against what the app already has, so it is not added twice, and interest posted late is filled in.",
       "Transfers between member IDs you uploaded cancel out. A year you did not upload shows up as its opening balance counted as one contribution on the first day of the statement, and the import says so.",
     ] },
     { q: 'How does NPS come in?', a: [

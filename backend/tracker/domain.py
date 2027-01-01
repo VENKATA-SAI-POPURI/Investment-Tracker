@@ -118,6 +118,14 @@ TAX_PHYSICAL = "physical"              # gold and silver held as metal
 TAX_INCOME = "income"                  # P2P / FD — interest taxed at slab
 TAX_EXEMPT = "exempt"                  # EPF / NPS — outside capital gains and slab income
 
+_CARRIED = re.compile(r"^(?:Opening balance|Carried into FY)\b|\bTRANSFER\b|\bPARA 57\b", re.I)
+
+
+def carried_money(t: dict) -> bool:
+    """An EPF entry for a balance brought in (an opening balance or a transfer between accounts), not a month's contribution."""
+    return bool(_CARRIED.search(str(t.get("notes") or "")))
+
+
 _FOREIGN_FUND = re.compile(r"\b(us|u\.s\.|global|international|overseas|nasdaq|world|fof)\b", re.I)
 
 

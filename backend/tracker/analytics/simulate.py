@@ -158,14 +158,14 @@ def _pctl(sorted_xs: list[float], p: float) -> float:
 def epf_monthly_average(txns: list[dict], today: date) -> float | None:
     """The EPF monthly contribution (AMENDMENTS H16): the BUYs dated in the last 120 days up to today, summed per
     calendar month, averaged over the last (up to) three months that have one, so the employee and employer
-    rows of one month count once. None when there is no such BUY. `forecast.cash_flow_forecast` and
+    rows of one month count once. Opening balances and transfers are not contributions. None when there is no such BUY. `forecast.cash_flow_forecast` and
     `build_state` both use this one helper, so the cash-flow page and the plan engine never differ."""
     since = (today - timedelta(days=EPF_WINDOW_DAYS)).isoformat()
     today_s = today.isoformat()
     by_month: dict[str, float] = {}
     for t in txns or []:
         ds = str(t.get("date") or "")[:10]
-        if t.get("type") == d.BUY and since <= ds <= today_s:
+        if t.get("type") == d.BUY and since <= ds <= today_s and not d.carried_money(t):
             by_month[ds[:7]] = by_month.get(ds[:7], 0.0) + _f(t.get("amount"))
     if not by_month:
         return None

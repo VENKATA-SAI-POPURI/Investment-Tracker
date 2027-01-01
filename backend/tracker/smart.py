@@ -118,7 +118,7 @@ def _monthly_habit(ts: list[dict], today: date) -> tuple[float, int] | None:
     """(amount, day of month) when the last three months each have one similar purchase, else None."""
     by = defaultdict(list)
     for t in ts:
-        if t["type"] == d.BUY and not t.get("kind"):
+        if t["type"] == d.BUY and not t.get("kind") and not d.carried_money(t):
             by[str(t["date"])[:7]].append(t)
     for shift in (0, 1, 2):          # this month's may not be in yet; statements can lag a month more
         rows = [by.get(_months_back(today, k + shift)) for k in range(3)]
@@ -220,6 +220,17 @@ def replaces(real: dict, guess: dict) -> bool:
     a, b = _f(real["amount"]), _f(guess["amount"])
     return (real["type"] == guess["type"] and abs((to_date(real["date"]) - to_date(guess["date"])).days) <= window
             and b > 0 and abs(a - b) / b <= 0.15)
+
+
+def covered_guesses(held: list[dict], real: list[dict]) -> set[int]:
+    """Ids of the entries confirmed from the expected list that the real ones stand for, each real one used once."""
+    left, out = list(real), set()
+    for t in (t for t in held if t.get("source") == SOURCE):
+        hit = next((r for r in left if replaces(r, t)), None)
+        if hit:
+            left.remove(hit)
+            out.add(t["id"])
+    return out
 
 
 # ── 3 · one typed sentence ──

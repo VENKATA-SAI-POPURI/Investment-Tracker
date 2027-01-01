@@ -541,10 +541,12 @@ def epf_year_end(day: date) -> date:
 def fund_effective(t: dict, ppf: bool) -> date:
     """The day a contribution starts, or a withdrawal stops, earning. EPF pays each month on the balance it opened
     with, so a contribution earns from the next month. PPF pays on the lowest balance after the 5th, so a deposit
-    by the 5th earns for that month. Money withdrawn earns nothing in the month it leaves."""
+    by the 5th earns for that month. Money withdrawn earns nothing in the month it leaves. A balance brought in on
+    1 April is what the year opened with, so it earns from April."""
     day = to_date(t["date"])
     first = day.replace(day=1)
-    if t["type"] == d.SELL or (ppf and day.day <= 5):
+    opened = day == first and str(t.get("notes") or "").startswith("Opening balance")
+    if t["type"] == d.SELL or opened or (ppf and day.day <= 5):
         return first
     return date(first.year + first.month // 12, first.month % 12 + 1, 1)
 

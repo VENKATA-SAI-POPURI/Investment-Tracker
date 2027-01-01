@@ -14,7 +14,7 @@ export interface Position {
   value: number; day_change: number; unrealized: number; unrealized_pct: number | null; realized: number; income: number; total_return: number;
   xirr: number | null; is_open: boolean; first_date: string | null; open_lots: Lot[]; invested: number;
   outstanding?: number; interest?: number; overdue_days?: number; emis_total?: number; emis_paid?: number; emis_behind?: number; next_due?: string | null;
-  data_as_of?: string; accrued_interest?: number; interest_credited?: number; maturity_value?: number | null; days_to_maturity?: number | null;
+  data_as_of?: string; proceeds?: number; accrued_interest?: number; interest_credited?: number; maturity_value?: number | null; days_to_maturity?: number | null;
   elss?: { unlocked_qty: number; locked_qty: number; next_unlock: string | null };
   balance_usd?: number; avg_rate?: number | null; stock_gain?: number; fx_gain?: number;
 }

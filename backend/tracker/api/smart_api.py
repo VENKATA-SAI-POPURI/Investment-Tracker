@@ -62,12 +62,15 @@ def _preview(kind: str, files: list[dict], password: str) -> dict:
                          "otherwise they stay at their last known units.")
     elif kind == "epf":
         raw = _call(led.epf_preview, {"files": files})
-        new = raw["new_count"]
+        twice = [t for t in raw["removed"] if t["source"] != smart.SOURCE]
+        new = raw["new_count"] + len(twice)
         fresh = [t for t in raw["transactions"] if not t["duplicate"]]
         for typ, label in (("BUY", "Contributions"), ("CREDIT", "Interest credited"), ("SELL", "Withdrawals")):
             rows = [t for t in fresh if t["type"] == typ]
             if rows:
                 lines.append({"text": label, "value": f"{len(rows)} · ₹{sum(t['amount'] for t in rows):,.0f}", "fresh": False})
+        if twice:
+            lines.append({"text": "Earlier entries replaced", "value": f"{len(twice)} · ₹{sum(t['amount'] for t in twice):,.0f}", "fresh": False})
         notes = [f"Balance in the passbook: ₹{raw['closing_balance']:,.0f}", *raw.get("notes", [])]
         if raw.get("pension_total"):
             notes.append(f"Pension (EPS) contributions in these passbooks: {d.inr(raw['pension_total'])}. "
@@ -167,7 +170,8 @@ def save_statement():
         funds = [{**f, "transactions": [t for t in f["transactions"] if not t["duplicate"]]} for f in raw["funds"] if f["new_count"]]
         out = _call(led.cas_commit, {"funds": funds, "nps": raw["nps"], "as_of": (raw.get("period") or {}).get("to")})["imported"]
     elif kind == "epf":
-        out = _call(led.epf_commit, {"files": files})["imported"]
+        r = _call(led.epf_commit, {"files": files})
+        return jsonify({"saved": r["imported"], "replaced": r["replaced"], "problems": []})
     elif kind == "kite":
         stocks = [{**{k: s[k] for k in ("symbol", "instrument_id", "new_instrument", "add", "split")},
                    "corrections": [c for k, c in enumerate(s["corrections"]) if f"{s['symbol']}:c:{k}" in accept],

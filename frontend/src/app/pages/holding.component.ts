@@ -125,10 +125,10 @@ export class HoldingComponent {
     if (!x.is_open) return null;
     if (x.asset_class === 'p2p' && x.outstanding !== undefined && x.invested > 0) return two(x.invested - x.outstanding, x.outstanding);
     if (x.asset_class === 'fixed_deposit' && x.maturity_date && x.first_date) { const t = (d: string) => new Date(d).getTime(); return two(Date.now() - t(x.first_date), t(x.maturity_date) - Date.now()); }
-    if (x.asset_class === 'epf' && x.value > x.invested) return [{ id: 1, value: x.invested, color: c }, { id: 2, value: x.value - x.invested, color: 'var(--good)' }];
+    if (x.asset_class === 'epf' && x.total_return > 0) { const interest = Math.min(x.total_return, x.value); return [{ id: 1, value: x.value - interest, color: c }, { id: 2, value: interest, color: 'var(--s4)' }]; }
     return null;
   });
-  ringSays = computed(() => ({ p2p: 'The coloured part has been repaid.', fixed_deposit: 'The coloured part is the time gone.', epf: 'Green is interest; the rest you paid in.' } as Record<string, string>)[this.p()!.asset_class] ?? '');
+  ringSays = computed(() => ({ p2p: 'The coloured part has been repaid.', fixed_deposit: 'The coloured part is the time gone.', epf: 'The amber part is interest; the green is what you paid in.' } as Record<string, string>)[this.p()!.asset_class] ?? '');
 
   facts = computed<[string, string][]>(() => {
     const x = this.p()!, f: [string, string][] = [], add = (k: string, v: string | null | undefined) => { if (v && v !== '–') f.push([k, v]); };
@@ -142,7 +142,7 @@ export class HoldingComponent {
       if (this.us()) add("From the dollar's move", rupees(x.fx_gain));
     } else if (x.asset_class === 'fixed_deposit') { add('Deposited', rupees(x.invested)); add('Interest rate', pct(x.rate, 2)); add('Matures', day(x.maturity_date)); add('At maturity you get', rupees(x.maturity_value)); add('Interest so far', rupees((x.accrued_interest ?? 0) + x.income)); }
     else if (x.asset_class === 'p2p') { add('Lent', rupees(x.invested)); add('Still owed', rupees(x.outstanding)); add('Interest received', rupees(x.interest)); add('EMIs', x.emis_total ? `${x.emis_paid} of ${x.emis_total}` : null); if (x.overdue_days) add('Late since', day(x.next_due ?? x.maturity_date)); else add(x.next_due && x.next_due < today() ? 'EMI due' : 'Next EMI', day(x.next_due)); }
-    else if (x.asset_class === 'epf') { add('Paid in', rupees(x.invested)); add('Interest added', rupees(x.interest_credited)); add('Interest not credited yet', rupees(x.accrued_interest)); add('Rate', pct(x.rate, 2)); }
+    else if (x.asset_class === 'epf') { add('Paid in', rupees(x.invested)); if (x.proceeds) add('Withdrawn', rupees(x.proceeds)); add('Interest added', rupees(x.interest_credited)); add('Interest not credited yet', rupees(x.accrued_interest)); add('Rate', pct(x.rate, 2)); }
     else if (x.asset_class === 'cash') { add('Average rate you paid', x.avg_rate ? price(x.avg_rate) + ' for $1' : null); }
     return f;
   });

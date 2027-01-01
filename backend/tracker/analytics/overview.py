@@ -19,7 +19,7 @@ from datetime import date, timedelta
 
 from .. import domain as d
 from .. import rates
-from .portfolio import EPS, _f, external_flows, to_date, wallet_owners
+from .portfolio import EPS, _f, epf_accrued, external_flows, to_date, wallet_owners
 from .xirr import xirr
 
 # ── market comparison ──
@@ -119,11 +119,23 @@ class Prices:
         return px
 
 
+def _fund_worth(flows: list[tuple[date, float]], key: str, day: date) -> float:
+    """The same money in an EPF or PPF account at the declared rates: interest by the month and credited each 31 March,
+    exactly as the account itself is worked out, so a real one is not shown ahead or behind for the day it is paid in."""
+    ts = [{"type": d.BUY if amt < 0 else d.SELL, "date": dt.isoformat(), "amount": abs(amt),
+           "notes": "Opening balance" if (dt.month, dt.day) == (4, 1) else None} for dt, amt in sorted(flows) if dt <= day]
+    return sum(-amt for dt, amt in flows if dt <= day) + epf_accrued(ts, None, day, key == "PPF")
+
+
 def _pme(routed: list[tuple[date, float, str]], prices: Prices, today: date) -> float | None:
     """End value today of putting each flow into its market. `routed` = (date, amount, bench key) with the
     investor's sign (negative = money put in). None when a needed market price is missing."""
     units: dict[str, float] = defaultdict(float)
+    funds: dict[str, list[tuple[date, float]]] = defaultdict(list)
     for day, amt, key in routed:
+        if key in ("EPF", "PPF"):
+            funds[key].append((day, amt))
+            continue
         for leg, w in LEGS[key]:
             px = prices.price(leg, day)
             if not px:
@@ -135,12 +147,14 @@ def _pme(routed: list[tuple[date, float, str]], prices: Prices, today: date) -> 
         if not px:
             return None
         end += u * px
-    return end
+    return end + sum(_fund_worth(fl, key, today) for key, fl in funds.items())
 
 
 def pme_series(routed: list[tuple[date, float, str]], prices: Prices, dates: list[date]) -> list[float | None]:
     """The same-money-in-the-market value on each of `dates` (None where a price is missing)."""
     routed = sorted(routed, key=lambda r: r[0])
+    funds = {k: [(dt, amt) for dt, amt, key in routed if key == k] for k in ("EPF", "PPF")}
+    routed = [r for r in routed if r[2] not in funds]
     units: dict[str, float] = defaultdict(float)
     out, i = [], 0
     for day in dates:
@@ -159,6 +173,8 @@ def pme_series(routed: list[tuple[date, float, str]], prices: Prices, dates: lis
                 val = None
                 break
             val += u * px
+        if val is not None:
+            val += sum(_fund_worth(fl, key, day) for key, fl in funds.items() if fl)
         out.append(None if val is None else round(val, 2))
     return out
 

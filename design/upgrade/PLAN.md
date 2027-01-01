@@ -79,3 +79,5 @@ Broker holdings report importers (XL), other tradebooks, US order books, bonds, 
 - No commit, push or PR until the user says so.
 
 - Holdings (29 Dec 2026): the group split is back. Buttons for each group (coloured dot, count) replace All / Mutual funds / Demat / Other, and the table has a heading per group with the Dashboard's figures for it. Headings fold; a group of more than 10 starts folded. "Show as one list" gives the plain table for sorting across groups.
+
+- EPF (1 Jan 2027): passbooks can arrive one year at a time, in any order; `importers/epf_passbook.py` checks each opening balance and transfer against the ledger and replaces its own earlier rows (`Opening balance…`, `Carried into FY…`, `Moved into…`; do not reword these notes, they are matched). Tests: `tests/test_epf_joining.py`.
