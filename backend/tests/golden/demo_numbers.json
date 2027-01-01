@@ -5,13 +5,13 @@
    "NIFTY500": 6.32,
    "SP500": 4.77
   },
-  "end_value": 704651.36,
-  "gain": 35978.51,
-  "max_drawdown": -3.39,
+  "end_value": 699735.16,
+  "gain": 32773.75,
+  "max_drawdown": -3.41,
   "net_flows": 5125.0,
-  "start_value": 663547.84,
-  "twr": 5.38,
-  "xirr": 5.39
+  "start_value": 661836.4,
+  "twr": 4.91,
+  "xirr": 4.92
  },
  "history_ALL": {
   "benchmarks": {
@@ -19,13 +19,13 @@
    "NIFTY500": 10.1,
    "SP500": 11.5
   },
-  "end_value": 704651.36,
-  "gain": 102001.36,
-  "max_drawdown": -5.23,
+  "end_value": 699735.16,
+  "gain": 97085.16,
+  "max_drawdown": -5.24,
   "net_flows": 602650.0,
   "start_value": 0.0,
-  "twr": 26.67,
-  "xirr": 7.35
+  "twr": 25.63,
+  "xirr": 7.01
  },
  "positions": {
   "Apple": {
@@ -56,9 +56,9 @@
    "cost": 36000.0,
    "income": 0.0,
    "realized": 0.0,
-   "unrealized": 6016.2,
-   "value": 42016.2,
-   "xirr": 7.44
+   "unrealized": 1100.0,
+   "value": 37100.0,
+   "xirr": 1.41
   },
   "Gold BeES": {
    "cost": 48000.0,
@@ -148,9 +148,9 @@
    "xirr": 10.99
   },
   "EPF": {
-   "total_return": 6016.2,
-   "value": 42016.2,
-   "xirr": 7.44
+   "total_return": 1100.0,
+   "value": 37100.0,
+   "xirr": 1.41
   },
   "Equity (India)": {
    "total_return": -14250.0,
@@ -188,9 +188,9 @@
   "day_change": 2049.0,
   "income": 4330.0,
   "realized": 165.0,
-  "total_gain": 102001.35,
-  "unrealized": 97506.35,
-  "value": 704651.35,
-  "xirr": 7.35
+  "total_gain": 97085.15,
+  "unrealized": 92590.15,
+  "value": 699735.15,
+  "xirr": 7.01
  }
 }

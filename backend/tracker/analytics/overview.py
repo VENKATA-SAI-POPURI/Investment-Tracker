@@ -26,7 +26,7 @@ from .xirr import xirr
 FD_RATE = 7.0          # % a year: a typical 1–3 year bank FD
 DIV_YIELD = {"NIFTY500": 1.2, "SP500": 1.4, "GOLD": 0.0}   # % a year added back to price indices (estimate)
 LEG_NAME = {"NIFTY500": "the Nifty 500", "SP500": "the S&P 500", "GOLD": "gold", "FD": f"a {FD_RATE:g}% FD",
-            "EPF": "EPFO's rate", "PPF": "the PPF rate"}
+            "EPF": "EPF as credited", "PPF": "the PPF rate"}
 # A holding's market as legs (benchmark key, weight). NPS is roughly half equity, half bonds.
 LEGS = {"NIFTY500": [("NIFTY500", 1.0)], "SP500": [("SP500", 1.0)], "GOLD": [("GOLD", 1.0)], "FD": [("FD", 1.0)],
         "EPF": [("EPF", 1.0)], "PPF": [("PPF", 1.0)], "NPS": [("NIFTY500", 0.5), ("FD", 0.5)]}
@@ -34,7 +34,7 @@ EQUIVALENT_PP = 0.1    # within ±0.1 percentage points a group is "in line with
 
 
 def market_name(weights: dict[str, float]) -> str:
-    """The market a group is compared with, largest part first: 'in the Nifty 500 and a 7% FD', 'at EPFO's rate'."""
+    """The market a group is compared with, largest part first: 'in the Nifty 500 and a 7% FD', 'at the PPF rate'."""
     legs: dict[str, float] = defaultdict(float)
     for key, w in weights.items():
         for leg, share in LEGS[key]:
@@ -61,6 +61,10 @@ def bench_key(p: dict) -> str:
     return "FD"   # P2P and fixed deposits
 
 
+def posted_interest(key: str, ts: list[dict]) -> list[tuple[date, float]]:
+    return [(to_date(t["date"]), _f(t["amount"])) for t in ts if key == "EPF" and t["type"] == d.CREDIT]
+
+
 class Prices:
     """Benchmark price lookups: forward-filled index closes (USD ones converted to rupees), with the dividend
     yield compounded in, a fixed-rate series for FDs, and the declared yearly rates for EPF and PPF."""
@@ -75,6 +79,7 @@ class Prices:
         fx = sorted(fx_hist or [])
         self.fx = ([p[0] for p in fx], [float(p[1]) for p in fx])
         self.rates = {"FD": fd_rate}
+        self.posted: list[tuple[date, float]] = []         # interest the EPF passbooks list
         self._funds: dict[tuple[str, int], float] = {}     # EPF / PPF index at 1 April of each year
         self.anchor = date(2000, 1, 1)
 
@@ -119,12 +124,14 @@ class Prices:
         return px
 
 
-def _fund_worth(flows: list[tuple[date, float]], key: str, day: date) -> float:
-    """The same money in an EPF or PPF account at the declared rates: interest by the month and credited each 31 March,
-    exactly as the account itself is worked out, so a real one is not shown ahead or behind for the day it is paid in."""
+def _fund_worth(flows: list[tuple[date, float]], key: str, day: date, prices: Prices) -> float:
+    """EPF has no market to be compared with: it is its own balance, with the interest its passbook lists. PPF is the
+    same money at the declared rates, worked out exactly as the account itself is."""
+    if key == "EPF":
+        return sum(-amt for dt, amt in flows if dt <= day) + sum(amt for dt, amt in prices.posted if dt <= day)
     ts = [{"type": d.BUY if amt < 0 else d.SELL, "date": dt.isoformat(), "amount": abs(amt),
            "notes": "Opening balance" if (dt.month, dt.day) == (4, 1) else None} for dt, amt in sorted(flows) if dt <= day]
-    return sum(-amt for dt, amt in flows if dt <= day) + epf_accrued(ts, None, day, key == "PPF")
+    return sum(-amt for dt, amt in flows if dt <= day) + epf_accrued(ts, None, day, True)
 
 
 def _pme(routed: list[tuple[date, float, str]], prices: Prices, today: date) -> float | None:
@@ -147,7 +154,7 @@ def _pme(routed: list[tuple[date, float, str]], prices: Prices, today: date) -> 
         if not px:
             return None
         end += u * px
-    return end + sum(_fund_worth(fl, key, today) for key, fl in funds.items())
+    return end + sum(_fund_worth(fl, key, today, prices) for key, fl in funds.items())
 
 
 def pme_series(routed: list[tuple[date, float, str]], prices: Prices, dates: list[date]) -> list[float | None]:
@@ -174,7 +181,7 @@ def pme_series(routed: list[tuple[date, float, str]], prices: Prices, dates: lis
                 break
             val += u * px
         if val is not None:
-            val += sum(_fund_worth(fl, key, day) for key, fl in funds.items() if fl)
+            val += sum(_fund_worth(fl, key, day, prices) for key, fl in funds.items() if fl)
         out.append(None if val is None else round(val, 2))
     return out
 
@@ -266,6 +273,7 @@ def group_view(port: dict, txns: list[dict], settings: dict, bench_hist: dict | 
         k = bench_key(p)
         flows[g] += fl
         routed[g] += [(dt, amt, k) for dt, amt in fl]
+        prices.posted += posted_interest(k, by_inst.get(p["id"], []))
         keys_used[g][k] += sum(-amt for _, amt in fl if amt < 0)
 
     total = sum(a["value"] for a in agg.values())
@@ -283,7 +291,7 @@ def group_view(port: dict, txns: list[dict], settings: dict, bench_hist: dict | 
         put_in = -sum(amt for _, amt in fl)
         own = xirr(fl + ([(today, a["value"])] if a["value"] > EPS else []))
         bench = None
-        if fl and keys_used[g]:
+        if fl and set(keys_used[g]) - {"EPF"}:
             main = max(keys_used[g], key=keys_used[g].get)
             end = _pme(routed[g], prices, today)
             bx = xirr(fl_bench(routed[g], end, today)) if end is not None else None
@@ -307,6 +315,8 @@ def group_view(port: dict, txns: list[dict], settings: dict, bench_hist: dict | 
     # what the owner usually adds a month (last six months, money in only; EPF runs on its own so it is left out)
     recent = sum(-amt for g in d.GROUPS if g != d.GRP_EPF for dt, amt in flows[g] if amt < 0 and 0 <= (today - dt).days <= 182)
     all_routed = [r for g in d.GROUPS for r in routed[g]]
+    if all(k == "EPF" for _, _, k in all_routed):
+        all_routed = []     # only EPF: nothing to compare
     put_in = -sum(a for _, a in all_flows)
     own = xirr(all_flows + ([(today, total)] if total > EPS else []))
     end = _pme(all_routed, prices, today) if all_routed else None
@@ -527,22 +537,25 @@ def group_explain(port: dict, txns: list[dict], key: str, bench_hist: dict | Non
         k = bench_key(p)
         flows += fl
         routed += [(dt, a, k) for dt, a in fl]
+        prices.posted += posted_interest(k, by_inst.get(p["id"], []))
         for dt, a in fl:
             years[dt.year]["put_in" if a < 0 else "taken_out"] += abs(a)
         pin, pout, val = -sum(a for _, a in fl if a < 0), sum(a for _, a in fl if a > 0), _f(p["value"])
         own = xirr(fl + ([(today, val)] if val > EPS else []))
         holdings.append({"id": p["id"], "name": p["name"], "is_open": p.get("is_open"), "put_in": _r(pin), "taken_out": _r(pout),
-                         "value": _r(val), "gain": _r(val + pout - pin), "xirr": _pct(own), "market": market_name({k: 1.0}),
+                         "value": _r(val), "gain": _r(val + pout - pin), "xirr": _pct(own), "market": None if k == "EPF" else market_name({k: 1.0}),
                          "flows": len(fl), "first": min((dt for dt, _ in fl), default=None)})
     value = sum(_f(p["value"]) for p in port["positions"] if key == "all" or p["group"] == key)
     put_in = -sum(a for _, a in flows if a < 0)
     taken_out = sum(a for _, a in flows if a > 0)
     own = xirr(flows + ([(today, value)] if value > EPS else []))
-    end = _pme(routed, prices, today) if routed else None
-    bx = xirr(fl_bench(routed, end, today)) if end is not None else None
     used: dict[str, float] = defaultdict(float)
     for _, a, k in routed:
         used[k] += max(-a, 0.0)
+    if set(used) == {"EPF"}:
+        used.clear()        # nothing to compare an EPF with
+    end = _pme(routed, prices, today) if used else None
+    bx = xirr(fl_bench(routed, end, today)) if end is not None else None
     first = min((dt for dt, _ in flows), default=None)
     years_held = (today - first).days / 365 if first else 0
     for h in holdings:

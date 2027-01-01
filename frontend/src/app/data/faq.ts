@@ -48,11 +48,12 @@ export const FAQ: FaqSection[] = [
       "The dashboard is money-weighted: XIRR weights every rupee by how long it was invested, so a large SIP just before a rise or a fall moves it. Both are right; they answer different questions.",
     ] },
     { q: 'What does \u201cvs market\u201d compare with?', a: [
-      "Each rupee you put into a holding is put, on the same day, into that holding's own market, and taken out on the days money came back. Indian shares and equity funds go into the Nifty 500, US shares into the S&P 500 in rupees, gold and silver into gold, debt funds and P2P into a 7% fixed deposit, EPF and PPF at their declared rates, and NPS half into the Nifty 500 and half into the deposit. The market's return on those same flows is then set beside yours.",
+      "Each rupee you put into a holding is put, on the same day, into that holding's own market, and taken out on the days money came back. Indian shares and equity funds go into the Nifty 500, US shares into the S&P 500 in rupees, gold and silver into gold, debt funds and P2P into a 7% fixed deposit, PPF at its declared rate, and NPS half into the Nifty 500 and half into the deposit. EPF has no market to compare with, so it counts as it is. The market's return on those same flows is then set beside yours.",
       "Price indices leave dividends out, so an estimated yield is added back (1.2% a year for the Nifty 500, 1.4% for the S&P 500) and the figure is labelled an estimate. Within a tenth of a point the verdict is in line with the market.",
     ] },
     { q: 'How are EPF, PPF, fixed deposits and P2P loans valued?', a: [
-      "EPF and PPF: contributions plus the interest credited, plus the interest earned since the last credit, worked out month by month the way EPFO and the PPF rules do it (a contribution earns from the next month; a PPF deposit by the 5th earns that month), at each year's declared rate.",
+      "EPF: contributions less withdrawals, plus the interest your passbook lists. Interest is never estimated, so the balance matches EPFO's; the current year's interest appears once EPFO credits it and you upload that passbook.",
+      "PPF: deposits plus the interest credited, plus the interest earned since the last credit, worked out month by month the way the PPF rules do it (a deposit by the 5th earns that month), at the declared rate.",
       "A fixed deposit compounds quarterly from each deposit up to its maturity date, and a payout clears the interest earned so far. A P2P loan is worth the principal still outstanding; a defaulted loan is written down to the share you expect back, set in Settings. When a repayment's platform fee is more than its interest, the cash you get is a little below the principal, and the app records that as a small loss.",
     ] },
   ] },

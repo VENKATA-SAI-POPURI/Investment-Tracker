@@ -77,6 +77,17 @@ def test_checks_find_the_problems_in_the_sample_book():
     assert [c["severity"] for c in checks] == sorted((c["severity"] for c in checks), key={"bad": 0, "warn": 1, "info": 2}.get)
 
 
+def test_months_an_employer_paid_together_are_not_duplicates():
+    insts, txns, _ = setup()
+    epf = next(i["id"] for i in insts if i["asset_class"] == "epf")
+    row = lambda n, month, source="import:epf": {"id": n, "instrument_id": epf, "date": "2026-05-05", "type": "BUY", "amount": 9000.0, "quantity": None,
+                                                 "notes": f"{month} contribution · ACME LLP", "source": source}
+    found = lambda extra: "duplicates" in {c["id"] for c in tr.data_checks(compute_portfolio(insts, txns + extra, USD_INR, today=TODAY), txns + extra, insts, {}, TODAY)}
+    late = [row(901, "Feb-2026"), row(902, "Mar-2026"), row(903, "Apr-2026")]
+    assert not found(late)
+    assert found([*late, row(904, "Apr-2026")]) and found([late[0], row(905, "typed", "manual")])
+
+
 def test_trace_and_checks_api(client):
     h = auth(USER, "user")
     t = client.post("/api/transactions", headers=h, json={"type": "BUY", "date": "2025-01-10", "quantity": 10, "amount": 15000,

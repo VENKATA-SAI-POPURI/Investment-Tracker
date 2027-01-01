@@ -10,7 +10,8 @@ from test_epf_import import HEAD
 
 from tracker import domain as d
 from tracker.analytics.history import build_history
-from tracker.analytics.overview import group_view
+from tracker.analytics.overview import group_explain, group_view
+from tracker.analytics.portfolio import epf_accrued
 from tracker.analytics.simulate import epf_monthly_average
 from tracker.importers import epf_passbook as ep
 
@@ -97,11 +98,11 @@ def test_the_opening_balance_earns_from_april_and_is_not_a_contribution():
     e = inst(d.EPF, rate=8.25)
     first = {**txn(e, d.BUY, "2025-04-01", 500000), "notes": f"Opening balance, FY 2025-26 ({A})"}
     tx = [first] + [txn(e, d.BUY, f"2025-{m:02d}-15", 10000) for m in (4, 5)]
-    assert port([e], tx, today=date(2026, 3, 31))["positions"][0]["accrued_interest"] == pytest.approx((500000 * 12 + 10000 * (11 + 10)) * 8.25 / 1200, abs=0.01)
+    assert epf_accrued(tx, 8.25, date(2026, 3, 31)) == pytest.approx((500000 * 12 + 10000 * (11 + 10)) * 8.25 / 1200, abs=0.01)
     assert epf_monthly_average(tx, date(2025, 5, 20)) == 10000
 
 
-def test_interest_is_a_gain_in_the_history_and_epfo_pays_epfo_s_rate():
+def test_interest_is_a_gain_in_the_history_and_epf_is_compared_with_nothing():
     e = inst(d.EPF, rate=8.25)
     tx = [txn(e, d.BUY, f"{2025 + (m > 12)}-{(m - 1) % 12 + 1:02d}-15", 10000) for m in range(4, 16)] + [txn(e, d.CREDIT, "2026-03-31", 4537.5)]
     now = date(2026, 6, 30)
@@ -109,7 +110,23 @@ def test_interest_is_a_gain_in_the_history_and_epfo_pays_epfo_s_rate():
     last = build_history([e], tx, {}, [], {}, today=now)["series"][-1]
     assert last["cost"] == p["positions"][0]["cost"] == 120000 and last["value"] == pytest.approx(p["positions"][0]["value"], abs=0.05)
     (g,) = [g for g in group_view(p, tx, {}, {}, [], now)["groups"] if g["key"] == d.GRP_EPF]
-    assert g["bench"]["verdict"] == "same"
+    assert g["bench"] is None and g["gain"] == 4537.5
+    assert group_view(p, tx, {}, {}, [], now)["market"]["end_value"] is None
+    # beside other holdings it counts as it is, in the totals and in the market's figure alike
+    f = inst(d.FIXED_DEPOSIT, rate=7)
+    both = [*tx, txn(f, d.BUY, "2025-06-30", 50000)]
+    v = group_view(port([e, f], both, today=now), both, {}, {}, [], now)
+    assert v["market"]["end_value"] == pytest.approx(124537.5 + 50000 * 1.07, abs=0.01)
+    assert group_explain(p, tx, d.GRP_EPF, {}, [], now)["market"]["where"] is None
+
+
+def test_a_gap_is_the_passbooks_own_difference_never_a_worked_out_amount():
+    held, _ = load([[Y23], [Y25]])      # 2024-25 is missing: its contributions and interest arrive as one amount
+    assert total(held) == 2 * C25
+    assert [t["amount"] for t in held if t["type"] == d.CREDIT] == [2 * 2269, 2 * 12967]
+    assert [t["amount"] for t in held if t["notes"].startswith("Carried")] == [2 * (C24 - C23)]
+    held, _ = load([[Y24]], held)       # uploading it replaces that with the real entries
+    assert total(held) == 2 * C25 and total(held, d.CREDIT) == 2 * (2269 + 7406 + 12967)
 
 
 def test_saving_yearly_uploads_through_the_app(client, monkeypatch):
@@ -127,3 +144,23 @@ def test_saving_yearly_uploads_through_the_app(client, monkeypatch):
     assert {p["name"]: p["invested"] for p in ps} == {"PPF": 50000, "EPF": 360000}      # a PPF account is never the EPF one
     (e,) = [p for p in ps if p["name"] == "EPF"]
     assert e["invested"] + e["interest_credited"] == 2 * C25
+
+
+def test_a_move_that_left_as_one_amount_and_arrived_as_two():
+    """EPFO can send the whole balance at once and book it in the new account as the balance, then "INTEREST AMOUNT ONLY"."""
+    sent, extra = 90000, 4000
+    old = pays(2024, 4, 12, 10000) + [("Jan-2025", "26-02-2025", "DR", "Claim Against - PARA 57(2)", sent + extra)]
+    a, left = book(A, 2024, 0, old, extra)
+    who = f"(Old Member Id- :{A} )"
+    new = [("Jan-2025", "01-02-2025", "CR", f"TRANSFER IN - SAME OFFICE {who}", sent), *pays(2024, 14, 14),
+           ("Feb-2025", "01-03-2025", "CR", f"TRANSFER IN - INTEREST AMOUNT ONLY {who}", extra)]
+    b, c1 = book(B, 2024, 0, new, 600)
+    c, c2 = book(B, 2025, c1, pays(2025, 4, 10), 0)
+    assert left == 0
+    for n in (1, 2, 3):
+        for order in itertools.permutations([a, b, c]):
+            held, _ = load([list(order[:n]), *([t] for t in order[n:])])
+            assert total(held) == 2 * c2 and total(held, d.BUY) == 2 * (90000 + 5000 + 35000)
+            for batch in ([a, b, c], [a], [b], [c]):
+                again, p = load([batch], held)
+                assert total(again) == 2 * c2, p["notes"]

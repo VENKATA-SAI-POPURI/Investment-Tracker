@@ -142,7 +142,7 @@ export class HoldingComponent {
       if (this.us()) add("From the dollar's move", rupees(x.fx_gain));
     } else if (x.asset_class === 'fixed_deposit') { add('Deposited', rupees(x.invested)); add('Interest rate', pct(x.rate, 2)); add('Matures', day(x.maturity_date)); add('At maturity you get', rupees(x.maturity_value)); add('Interest so far', rupees((x.accrued_interest ?? 0) + x.income)); }
     else if (x.asset_class === 'p2p') { add('Lent', rupees(x.invested)); add('Still owed', rupees(x.outstanding)); add('Interest received', rupees(x.interest)); add('EMIs', x.emis_total ? `${x.emis_paid} of ${x.emis_total}` : null); if (x.overdue_days) add('Late since', day(x.next_due ?? x.maturity_date)); else add(x.next_due && x.next_due < today() ? 'EMI due' : 'Next EMI', day(x.next_due)); }
-    else if (x.asset_class === 'epf') { add('Paid in', rupees(x.invested)); if (x.proceeds) add('Withdrawn', rupees(x.proceeds)); add('Interest added', rupees(x.interest_credited)); add('Interest not credited yet', rupees(x.accrued_interest)); add('Rate', pct(x.rate, 2)); }
+    else if (x.asset_class === 'epf') { add('Paid in', rupees(x.invested)); if (x.proceeds) add('Withdrawn', rupees(x.proceeds)); add('Interest added', rupees(x.interest_credited)); add(x.category?.toLowerCase() === 'ppf' ? 'Balance' : 'Balance at EPFO', rupees(x.invested - (x.proceeds ?? 0) + (x.interest_credited ?? 0))); if (x.category?.toLowerCase() === 'ppf') { add('Interest not credited yet', rupees(x.accrued_interest)); add('Rate', pct(x.rate, 2)); } }
     else if (x.asset_class === 'cash') { add('Average rate you paid', x.avg_rate ? price(x.avg_rate) + ' for $1' : null); }
     return f;
   });

@@ -169,14 +169,16 @@ def _brought(t: dict) -> bool:
 
 
 def _fill(rows: list[dict], gap: float, day: str) -> list[tuple[str, float]]:
-    """Money a passbook shows that `rows` don't explain: interest as far as EPFO's rule gives it, the rest paid in."""
+    """Money a passbook shows that `rows` don't explain, always the passbooks' own difference and never a worked-out
+    amount. EPFO's rate only tells which it is: no more than a year's interest could be is interest posted late,
+    anything bigger has contributions in it and counts as paid in until the missing passbook is uploaded."""
     if gap <= 1:
         return []
     ts = sorted((t for t in rows if str(t["date"])[:10] <= day), key=lambda t: str(t["date"])[:10])
     due = round(epf_accrued(ts, None, date.fromisoformat(day)), 2)
     if gap <= due * 1.03 + 5:
         return [(d.CREDIT, round(gap, 2))]
-    return [(d.CREDIT, due)] * (due > 1) + [(d.BUY, round(gap - due, 2))]
+    return [(d.BUY, round(gap, 2))]
 
 
 def _own_rows(s: dict) -> list[dict]:
@@ -225,6 +227,10 @@ def _transfers(stmts: list[dict], held: list[dict], notes: list[str]) -> tuple[l
         if hit is not None:
             remove.add(hit)
 
+    def unrecord(parts):
+        for _, x in parts:
+            forget(x["date"], d.BUY, x["amount"])
+
     def nearest(options, day, sent=None, got=None):
         """The other half: (date, amount, …) within 200 days, the new account getting no less than the old one sent."""
         fits = [o for o in options if (0.8 * got <= o[1] <= 1.02 * got if got else 0.98 * sent <= o[1] <= 1.25 * sent)
@@ -232,10 +238,34 @@ def _transfers(stmts: list[dict], held: list[dict], notes: list[str]) -> tuple[l
         return min(fits, key=lambda o: abs(o[1] - (got or sent)), default=None)
 
     def half(t):
-        return (str(t["date"])[:10], float(t["amount"]), t)
+        return (str(t["date"])[:10], float(t["amount"]), [t])
 
-    for s, e in sorted(ins, key=lambda x: x[1]["date"]):
-        mid, day, got = s["member_id"], e["date"], e["amount"]
+    def together(items, who, day_of):
+        """Money sent once can arrive in parts (the balance, then "INTEREST AMOUNT ONLY"): parts from one old account
+        into one new account within 200 days of the first. Each group is a list, in date order."""
+        groups: list[list] = []
+        for x in sorted(items, key=day_of):
+            g = next((g for g in groups if who(x)[1] and who(g[0]) == who(x)
+                      and (date.fromisoformat(day_of(x)) - date.fromisoformat(day_of(g[0]))).days <= 200), None)
+            groups.append([x]) if g is None else g.append(x)
+        return groups
+
+    def old_id(t):
+        m = re.search(r"Old Member\s*Id-?\s*:?\s*(\w+)", text(t), re.I)
+        return m.group(1).upper() if m else None
+
+    def arrived():
+        """Moves into an account that earlier imports recorded as money in, the parts of one move together."""
+        return together(sides(d.BUY), lambda t: (_account(t), old_id(t)), lambda t: str(t["date"])[:10])
+
+    moves = []
+    for g in together(ins, lambda x: (x[0]["member_id"], x[1]["counterpart"]), lambda x: x[1]["date"]):
+        sent_as = sum(o[0]["member_id"] == g[0][1]["counterpart"] for o in outs) or len(sides(d.SELL))
+        moves += [g] if sent_as < len(g) else [[x] for x in g]      # as many out as in: each part has its own other half
+
+    for parts in moves:
+        s, e = parts[0]
+        mid, day, got = s["member_id"], e["date"], round(sum(x["amount"] for _, x in parts), 2)
         out = nearest([(o[1]["date"], o[1]["amount"], o) for o in outs if o[0]["member_id"] != mid
                        and (o[0]["member_id"] == e["counterpart"] if e["counterpart"] in members else not e["counterpart"])], day, got=got)
         sent = None if out else nearest([half(t) for t in sides(d.SELL)], day, got=got)
@@ -244,14 +274,14 @@ def _transfers(stmts: list[dict], held: list[dict], notes: list[str]) -> tuple[l
                 outs.remove(out[2])
                 forget(out[0], d.SELL, out[1])
             else:
-                remove.add(sent[2]["id"])
-            forget(day, d.BUY, got)
+                remove.update(t["id"] for t in sent[2])
+            unrecord(parts)
             extra = got - (out or sent)[1]
             settle(mid, day, got, [(d.CREDIT, extra)] if extra > 1 else [])
             continue
         before = [x for x in stmts if x["member_id"] == e["counterpart"] and x["closing"] and _shares(x["closing"]) > 0.5]
         if before:      # the old account's passbook for the year of the move wasn't uploaded
-            forget(day, d.BUY, got)
+            unrecord(parts)
             emptied.add(e["counterpart"])
             settle(mid, day, got, gap(_own_rows(before[-1]), _shares(before[-1]["closing"]), got, day))
             continue
@@ -259,32 +289,36 @@ def _transfers(stmts: list[dict], held: list[dict], notes: list[str]) -> tuple[l
         if was:         # settled by an earlier import, and nothing here says otherwise
             settle(mid, day, got, [(t["type"], float(t["amount"])) for t in was])
             continue
-        prior, mine = [t for t in held if str(t["date"])[:10] < day], {mid, s["establishment"]}
+        mine, year_end = {mid, s["establishment"]}, f"{int(day[:4]) + (day[5:7] > '03')}-03-31"
+        # The old account's interest for the year of the move is posted on 31 March, after the money has left
+        late = [t for t in held if t["type"] == d.CREDIT and _account(t) and _account(t) not in mine and day <= str(t["date"])[:10] <= year_end]
+        prior = [t for t in held if str(t["date"])[:10] < day and _account(t) not in mine] + late
         have = _total(prior)
-        alive = any(_account(t) and _account(t) not in mine for t in held if str(t["date"])[:10] > day)
-        if (day, d.BUY, round(got)) not in had and not alive and have > 0.5 and SAME_MONEY[0] * have <= got <= SAME_MONEY[1] * have:
+        alive = any(_account(t) and _account(t) not in mine and t not in late for t in held if str(t["date"])[:10] > day)
+        if not any((x["date"], d.BUY, round(x["amount"])) in had for _, x in parts) and not alive and have > 0.5 and SAME_MONEY[0] * have <= got <= SAME_MONEY[1] * have:
             notes.append(f"₹{got:,.0f} moved into {s['establishment'] or mid} on {day} is the balance the app already has, so it isn't added again")
             settle(mid, day, got, gap(prior, have, got, day))
             continue
-        row(s, e, d.BUY, got, "transfer_in")
+        for who, x in parts:
+            row(who, x, d.BUY, x["amount"], "transfer_in")
     gone = {e["member_id"] for e, _ in outs}
-    for t in sides(d.BUY):      # a move into an account already in the app, from one whose passbook is only now here
-        old = re.search(r"Old Member\s*Id-?\s*:?\s*(\w+)", text(t), re.I)
-        last = [x for x in stmts if old and x["member_id"] == old.group(1).upper() and x["closing"] and _shares(x["closing"]) > 0.5]
+    for g in arrived():         # a move into an account already in the app, from one whose passbook is only now here
+        t, old = g[0], old_id(g[0])
+        last = [x for x in stmts if old and x["member_id"] == old and x["closing"] and _shares(x["closing"]) > 0.5]
         if last and last[-1]["member_id"] not in gone:
-            remove.add(t["id"])
+            remove.update(x["id"] for x in g)
             emptied.add(last[-1]["member_id"])
-            day, got = str(t["date"])[:10], float(t["amount"])
+            day, got = str(t["date"])[:10], round(_total(g), 2)
             settle((_account(t) or "account").split()[0], day, got, gap(_own_rows(last[-1]), _shares(last[-1]["closing"]), got, day))
     for s, e in outs:
         day, sent = e["date"], e["amount"]
         settled = {(m.group(1), m.group(2), _n(m.group(3))) for t in held if t["id"] not in remove and (m := MOVED.match(text(t)))}
-        got = nearest([half(t) for t in sides(d.BUY)] + [(x[1], x[2], x[0]) for x in settled if x[0] != s["member_id"]], day, sent=sent)
+        got = nearest([half(t) for t in sides(d.BUY)] + [(str(g[0]["date"])[:10], round(_total(g), 2), g) for g in arrived() if len(g) > 1] + [(x[1], x[2], x[0]) for x in settled if x[0] != s["member_id"]], day, sent=sent)
         if got:
             forget(day, d.SELL, sent)
-            mid = got[2] if isinstance(got[2], str) else str(_account(got[2]) or "account").split()[0]
+            mid = got[2] if isinstance(got[2], str) else str(_account(got[2][0]) or "account").split()[0]
             if not isinstance(got[2], str):
-                remove.add(got[2]["id"])
+                remove.update(t["id"] for t in got[2])
             settle(mid, got[0], got[1], [(d.CREDIT, got[1] - sent)] if got[1] - sent > 1 else [])
             continue
         mine = {s["member_id"], s["establishment"]}

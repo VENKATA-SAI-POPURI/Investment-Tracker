@@ -556,7 +556,8 @@ def is_ppf(inst: dict) -> bool:
 
 
 def epf_accrued(ts: list[dict], rate_pct: float | None, today: date, ppf: bool = False) -> float:
-    """Interest earned but not yet credited, worked out as EPFO and the PPF banks do: each month earns a twelfth of
+    """Interest earned but not yet credited, worked out as EPFO and the PPF banks do (only PPF is valued with it;
+    EPF counts the interest its passbook lists): each month earns a twelfth of
     that year's rate on that month's balance (`fund_effective` says which month money starts in), and a year's
     interest joins the balance on 31 March. The month in progress counts for the days gone by. EPFO often posts
     interest months late, so a credit settles everything up to the 31 March on or before its date."""
@@ -592,7 +593,8 @@ def _epf_position(inst: dict, ts: list[dict], today: date) -> dict:
     ppf = is_ppf(inst)
     rate = rates.fund_rate(today, ppf, _f(inst.get("rate")) or None)
     balance = contributed + credited - withdrawn
-    accrued = epf_accrued(ts, _f(inst.get("rate")) or None, today, ppf) if balance > EPS else 0.0
+    # EPF is what the passbook says: interest counts once it is credited there, never worked out from the rate
+    accrued = epf_accrued(ts, _f(inst.get("rate")) or None, today, ppf) if ppf and balance > EPS else 0.0
     value = max(balance + accrued, 0.0)
     net_in = max(contributed - withdrawn, 0.0)
     flows = [(to_date(t["date"]), -_f(t["amount"]) if t["type"] == d.BUY else _f(t["amount"]))

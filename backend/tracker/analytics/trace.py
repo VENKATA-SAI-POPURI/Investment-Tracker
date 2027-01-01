@@ -268,7 +268,9 @@ def data_checks(port: dict, txns: list[dict], instruments: list[dict], settings:
     seen = defaultdict(list)
     for t in txns:
         seen[(t["instrument_id"], str(t["date"])[:10], t["type"], round(_f(t["amount"]), 2), round(_f(t.get("quantity")), 6))].append(t)
-    dups = [ts for ts in seen.values() if len(ts) > 1]
+    # an employer can pay several months in on one day: passbook entries for different months are not repeats
+    months = lambda ts: all(t.get("source") == "import:epf" for t in ts) and len({t.get("notes") for t in ts}) == len(ts)
+    dups = [ts for ts in seen.values() if len(ts) > 1 and not months(ts)]
     add("duplicates", "info", "Entries that look duplicated",
         "Same holding, date, type, amount and quantity more than once. Fine if real; otherwise delete the extra.",
         [{"instrument_id": ts[0]["instrument_id"], "name": inst_map.get(ts[0]["instrument_id"], {}).get("name", "?"),

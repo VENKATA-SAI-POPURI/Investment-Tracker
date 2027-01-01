@@ -110,8 +110,8 @@ def test_epf_balance_interest_and_exempt_tax():
     p = port["positions"][0]
     assert p["segment"] == d.SEG_EPF and p["tax_class"] == d.TAX_EXEMPT
     assert p["interest_credited"] == 800 and p["cost"] == 20000
-    assert 0 < p["accrued_interest"] < 1100  # ~7 months of 8.25% on ~₹20.8K
-    assert p["value"] == pytest.approx(20800 + p["accrued_interest"], abs=0.01)
+    assert p["accrued_interest"] == 0      # interest counts once the passbook lists it
+    assert p["value"] == 20800
 
 
 def test_nps_units_at_manual_nav():

@@ -177,10 +177,10 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
                     for m, dd in [(3, 31), *((k, 1) for k in range(1, 13))]}
             for dt in sorted({*dates, *(e for e in ends if dates[0] < e <= today_iso)}):
                 upto = [t for t in ts if str(t["date"])[:10] <= dt]
-                acc = epf_accrued(upto, rate, to_date(dt), ppf)
+                acc = epf_accrued(upto, rate, to_date(dt), ppf) if ppf else 0.0      # EPF: only interest the passbook lists
                 # interest per day until the next point (the rate of growth itself is constant between points)
                 put_in = sum(_f(t["amount"]) * (1 if t["type"] == d.BUY else -1) for t in upto if t["type"] in (d.BUY, d.SELL))
-                pts.append((dt, (epf_balance(upto), max(put_in, 0.0), acc, epf_accrued(upto, rate, to_date(dt) + timedelta(days=1), ppf) - acc)))
+                pts.append((dt, (epf_balance(upto), max(put_in, 0.0), acc, epf_accrued(upto, rate, to_date(dt) + timedelta(days=1), ppf) - acc if ppf else 0.0)))
             steps[iid] = Series(pts)
 
     def inst_value(iid: int, iso: str, day: date) -> tuple[float, float]:
@@ -226,7 +226,7 @@ def build_history(instruments: list[dict], txns: list[dict], price_hist: dict[st
             bal, put_in, acc, per_day = steps[iid].vals[i]
             if bal <= EPS:
                 return 0.0, 0.0
-            # between entries the interest due grows on the running balance (as epf_accrued does)
+            # between entries the interest due on a PPF grows on the running balance (as epf_accrued does)
             acc += per_day * (day - to_date(steps[iid].dates[i])).days
             return bal + max(acc, 0.0), put_in      # interest is a gain, not money put in
         if ac == d.FIXED_DEPOSIT:
